@@ -4,18 +4,61 @@
  * - Navbar behavior (scroll background, mobile menu)
  * - Scroll animations
  * - Three.js background animation
- * - Contact form submission status (using Formspree)
+ * - Contact form submission status
  * - Footer year update
+ * - GitHub repository fetching
+ * - Theme toggling
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+
+    // --- Theme Toggle ---
+    const themeToggleButtons = document.querySelectorAll('[data-theme-toggle]');
+    
+    // Function to apply the saved theme or system preference
+    function applyTheme(theme) {
+        document.body.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        updateToggleIcons(theme);
+    }
+
+    // Function to update toggle icons
+    function updateToggleIcons(theme) {
+        themeToggleButtons.forEach(btn => {
+            const icon = btn.querySelector('i');
+            if (icon) {
+                icon.setAttribute('data-lucide', theme === 'dark' ? 'sun' : 'moon');
+            }
+        });
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+    }
+
+    // Function to toggle the theme
+    function toggleTheme() {
+        const currentTheme = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(currentTheme);
+    }
+
+    // Set initial theme
+    const savedTheme = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const initialTheme = savedTheme || (prefersDark ? 'dark' : 'light');
+    applyTheme(initialTheme);
+
+    // Add click listeners to all theme toggle buttons
+    themeToggleButtons.forEach(btn => {
+        btn.addEventListener('click', toggleTheme);
+    });
 
     // --- Navbar Functionality ---
     const navbar = document.getElementById('navbar');
     const menuBtn = document.getElementById('menu-btn');
     const closeMenuBtn = document.getElementById('close-menu-btn');
     const mobileMenu = document.getElementById('mobile-menu');
-    const mobileMenuLinks = mobileMenu.querySelectorAll('.mobile-menu-link');
+    const mobileMenuBackdrop = document.getElementById('mobile-menu-backdrop');
+    const mobileMenuLinks = mobileMenu ? mobileMenu.querySelectorAll('a') : [];
 
     // Toggle navbar background on scroll
     window.addEventListener('scroll', () => {
@@ -27,31 +70,47 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Open mobile menu
-    menuBtn.addEventListener('click', () => {
-        mobileMenu.classList.remove('-translate-x-full');
-        mobileMenu.classList.add('translate-x-0');
-    });
+    if (menuBtn && mobileMenu) {
+        menuBtn.addEventListener('click', () => {
+            mobileMenu.classList.add('is-open');
+            if (mobileMenuBackdrop) {
+                mobileMenuBackdrop.classList.add('is-open');
+            }
+        });
+    }
+
+    // Close mobile menu function
+    function closeMobileMenu() {
+        if (mobileMenu) {
+            mobileMenu.classList.remove('is-open');
+        }
+        if (mobileMenuBackdrop) {
+            mobileMenuBackdrop.classList.remove('is-open');
+        }
+    }
 
     // Close mobile menu
-    closeMenuBtn.addEventListener('click', () => {
-        mobileMenu.classList.add('-translate-x-full');
-        mobileMenu.classList.remove('translate-x-0');
-    });
+    if (closeMenuBtn) {
+        closeMenuBtn.addEventListener('click', closeMobileMenu);
+    }
+
+    // Close mobile menu when backdrop is clicked
+    if (mobileMenuBackdrop) {
+        mobileMenuBackdrop.addEventListener('click', closeMobileMenu);
+    }
 
     // Close mobile menu when a link is clicked
-    mobileMenuLinks.forEach(link => {
-        link.addEventListener('click', () => {
-            mobileMenu.classList.add('-translate-x-full');
-            mobileMenu.classList.remove('translate-x-0');
+    if (mobileMenu) {
+        mobileMenuLinks.forEach(link => {
+            link.addEventListener('click', closeMobileMenu);
         });
-    });
+    }
 
     // --- Scroll Animations ---
-    const scrollElements = document.querySelectorAll('.animate-on-scroll');
+    let scrollElements = document.querySelectorAll('.animate-on-scroll');
 
     const elementInView = (el, dividend = 1) => {
         const elementTop = el.getBoundingClientRect().top;
-        // Trigger animation slightly before element is fully in view
         return (
             elementTop <= (window.innerHeight || document.documentElement.clientHeight) / dividend
         );
@@ -61,187 +120,116 @@ document.addEventListener('DOMContentLoaded', () => {
         element.classList.add('is-visible');
     };
 
-    const hideScrollElement = (element) => {
-        element.classList.remove('is-visible');
-    };
-
     const handleScrollAnimation = () => {
         scrollElements.forEach((el) => {
-            if (elementInView(el, 1.15)) { // Adjust dividend for earlier/later trigger
+            if (elementInView(el, 1.15)) {
                 displayScrollElement(el);
             }
-            // Optional: Uncomment to hide element when scrolled out of view
-            // else {
-            //     hideScrollElement(el);
-            // }
         });
     };
 
-    // Initial check on load
+    // Initial check on load and on scroll
     handleScrollAnimation();
-    // Add scroll event listener
     window.addEventListener('scroll', handleScrollAnimation);
-
 
     // --- Three.js Background Animation ---
     const canvasContainer = document.getElementById('canvas-container');
-    let scene, camera, renderer, particles, particleSystem;
+    if (canvasContainer && typeof THREE !== 'undefined') {
+        let scene = new THREE.Scene();
+        let camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 50;
 
-    function initThreeJS() {
-        // Scene
-        scene = new THREE.Scene();
-
-        // Camera
-        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 50; // Adjusted camera position for better view
-
-        // Renderer
-        renderer = new THREE.WebGLRenderer({ alpha: true }); // alpha: true for transparent background
+        let renderer = new THREE.WebGLRenderer({ alpha: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(window.devicePixelRatio); // Adjust for device pixel ratio
+        renderer.setPixelRatio(window.devicePixelRatio);
         canvasContainer.appendChild(renderer.domElement);
 
-        // Particles
-        const particleCount = 5000; // Increased particle count
+        const particleCount = 5000;
         const geometry = new THREE.BufferGeometry();
         const positions = new Float32Array(particleCount * 3);
-        const colors = new Float32Array(particleCount * 3); // For colored particles
-
+        const colors = new Float32Array(particleCount * 3);
         const color = new THREE.Color();
 
         for (let i = 0; i < particleCount; i++) {
             const i3 = i * 3;
-
-            // Position particles within a larger sphere
-            const radius = 200; // Increased radius
+            const radius = 200;
             const phi = Math.acos(-1 + (2 * Math.random()));
-            const theta = Math.sqrt(particleCount * Math.PI) * phi; // More uniform distribution
+            const theta = Math.sqrt(particleCount * Math.PI) * phi;
             positions[i3] = radius * Math.cos(theta) * Math.sin(phi);
             positions[i3 + 1] = radius * Math.sin(theta) * Math.sin(phi);
             positions[i3 + 2] = radius * Math.cos(phi);
-
-            // Assign colors (e.g., shades of cyan and purple)
-            color.setHSL(0.5 + Math.random() * 0.1, 0.7, 0.5 + Math.random() * 0.2); // Cyan range
-            // color.setHSL(0.75 + Math.random() * 0.1, 0.7, 0.5 + Math.random() * 0.2); // Purple range (optional mix)
+            color.setHSL(0.5 + Math.random() * 0.1, 0.7, 0.5 + Math.random() * 0.2);
             colors[i3] = color.r;
             colors[i3 + 1] = color.g;
             colors[i3 + 2] = color.b;
         }
 
         geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3)); // Add color attribute
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
         const material = new THREE.PointsMaterial({
-            size: 0.5, // Slightly larger particle size
-            vertexColors: true, // Use vertex colors
-            // sizeAttenuation: true, // Particles smaller further away
+            size: 0.5,
+            vertexColors: true,
             transparent: true,
             opacity: 0.7,
-            blending: THREE.AdditiveBlending // Brighter where particles overlap
+            blending: THREE.AdditiveBlending
         });
 
-        particleSystem = new THREE.Points(geometry, material);
+        let particleSystem = new THREE.Points(geometry, material);
         scene.add(particleSystem);
 
-        // Handle window resize
-        window.addEventListener('resize', onWindowResize, false);
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }, false);
 
-        // Start animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = Date.now() * 0.0001;
+            particleSystem.rotation.y = time * 0.5;
+            particleSystem.rotation.x = time * 0.2;
+            renderer.render(scene, camera);
+        }
         animate();
     }
 
-    function onWindowResize() {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-    }
-
-    function animate() {
-        requestAnimationFrame(animate);
-
-        // Subtle rotation animation
-        const time = Date.now() * 0.0001; // Slower rotation speed
-        if (particleSystem) {
-             particleSystem.rotation.y = time * 0.5;
-             particleSystem.rotation.x = time * 0.2;
-        }
-
-
-        renderer.render(scene, camera);
-    }
-
-    // Initialize Three.js only if the container exists
-    if (canvasContainer) {
-        initThreeJS();
-    } else {
-        console.warn("Three.js canvas container not found.");
-    }
-
-
-    // --- Contact Form Handling (Formspree) ---
+    // --- Contact Form Handling ---
     const contactForm = document.getElementById('contact-form');
-    const formStatus = document.getElementById('form-status');
-
-    async function handleSubmit(event) {
-        event.preventDefault();
-        const status = formStatus;
-        const data = new FormData(event.target);
-
-        // Basic validation check (Formspree handles more)
-        if (!data.get('name') || !data.get('email') || !data.get('subject') || !data.get('message')) {
-             status.textContent = "Please fill out all fields.";
-             status.style.color = 'orange';
-             return;
-        }
-
-        fetch(event.target.action, {
-            method: contactForm.method,
-            body: data,
-            headers: {
-                'Accept': 'application/json'
-            }
-        }).then(response => {
-            if (response.ok) {
-                status.textContent = "Thanks for your submission!";
-                status.style.color = 'var(--primary-color)'; // Use CSS variable or a specific color
-                contactForm.reset();
-            } else {
-                response.json().then(data => {
-                    if (Object.hasOwn(data, 'errors')) {
-                        status.textContent = data["errors"].map(error => error["message"]).join(", ");
-                        status.style.color = 'red';
-                    } else {
-                        status.textContent = "Oops! There was a problem submitting your form";
-                        status.style.color = 'red';
-                    }
-                });
-            }
-        }).catch(error => {
-            status.textContent = "Oops! There was a problem submitting your form";
-            status.style.color = 'red';
-            console.error("Form submission error:", error);
-        });
-         // Clear status message after a few seconds
-        setTimeout(() => {
-            status.textContent = "";
-        }, 5000);
-    }
-
     if (contactForm) {
-        // Check if the action URL is the placeholder
-        if (contactForm.action.includes("https://formspree.io/f/manepvkq")) {
-             const warning = document.createElement('p');
-            //  warning.textContent = "Warning: Contact form is not configured. Please replace 'YOUR_FORMSPREE_ENDPOINT' in index.html with your actual Formspree URL.";
-             warning.style.color = 'orange';
-             warning.style.textAlign = 'center';
-             warning.style.fontSize = '0.8rem';
-             contactForm.parentNode.insertBefore(warning, contactForm.nextSibling);
-             console.warn("Contact form action URL is not set. Please configure Formspree.");
-        } else {
-            contactForm.addEventListener("submit", handleSubmit);
-        }
-    }
+        contactForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const formStatus = document.getElementById('form-status');
+            const data = new FormData(event.target);
 
+            try {
+                const response = await fetch(event.target.action, {
+                    method: contactForm.method,
+                    body: data,
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (response.ok) {
+                    formStatus.textContent = "Thanks for your submission!";
+                    formStatus.style.color = 'green';
+                    contactForm.reset();
+                } else {
+                    const responseData = await response.json();
+                    if (Object.hasOwn(responseData, 'errors')) {
+                        formStatus.textContent = responseData["errors"].map(error => error["message"]).join(", ");
+                    } else {
+                        formStatus.textContent = "Oops! There was a problem submitting your form";
+                    }
+                    formStatus.style.color = 'red';
+                }
+            } catch (error) {
+                formStatus.textContent = "Oops! There was a problem submitting your form";
+                formStatus.style.color = 'red';
+            } finally {
+                setTimeout(() => { formStatus.textContent = ""; }, 5000);
+            }
+        });
+    }
 
     // --- Footer Year ---
     const currentYearSpan = document.getElementById('current-year');
@@ -249,12 +237,65 @@ document.addEventListener('DOMContentLoaded', () => {
         currentYearSpan.textContent = new Date().getFullYear();
     }
 
+    // --- GitHub Projects Loader ---
+    async function fetchGitHubRepos(username, perPage = 6) {
+        const url = `https://api.github.com/users/${username}/repos?per_page=${perPage}&sort=updated`;
+        const response = await fetch(url, { headers: { 'Accept': 'application/vnd.github+json' } });
+        if (!response.ok) throw new Error(`GitHub API error: ${response.status}`);
+        const repos = await response.json();
+        return repos.filter(r => !r.fork && !r.archived);
+    }
+
+    function renderRepoCard(repo) {
+        const topics = (repo.topics || []).slice(0, 4).map(t => `<span class="tech-tag">${t}</span>`).join('');
+        const language = repo.language ? `<span class="tech-tag">${repo.language}</span>` : '';
+        return `
+        <div class="card glassmorphic project-card animate-on-scroll">
+            <div>
+                <h3 class="project-title">
+                    <i data-lucide="github"></i>
+                    <a href="${repo.html_url}" target="_blank" rel="noopener noreferrer">${repo.name}</a>
+                </h3>
+                <p class="project-description">${repo.description || ''}</p>
+                <div class="tech-tags">${language}${topics}</div>
+            </div>
+            <div class="project-stats">
+                <span>★ ${repo.stargazers_count}</span>
+                <span>Updated: ${new Date(repo.updated_at).toLocaleDateString()}</span>
+            </div>
+        </div>`;
+    }
+
+    async function hydrateRepoSections() {
+        const containers = document.querySelectorAll('[data-github-repos]');
+        for (const el of containers) {
+            const username = el.getAttribute('data-github-repos');
+            const perPage = Number(el.getAttribute('data-per-page') || '6');
+            try {
+                el.innerHTML = `<p class="loading-text">Loading repositories...</p>`;
+                const repos = await fetchGitHubRepos(username, perPage);
+                el.innerHTML = repos.map(renderRepoCard).join('');
+                
+                // Re-initialize scroll elements and animations
+                scrollElements = document.querySelectorAll('.animate-on-scroll');
+                handleScrollAnimation();
+
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+            } catch (e) {
+                console.error(e);
+                el.innerHTML = `<p class="error-text">Failed to load repositories.</p>`;
+            }
+        }
+    }
+
+    hydrateRepoSections();
+
     // --- Initialize Lucide Icons ---
-    // Ensure this runs after the script tag for lucide.js
     if (typeof lucide !== 'undefined') {
         lucide.createIcons();
-    } else {
-        console.warn("Lucide icons library not loaded.");
     }
 
 }); // End DOMContentLoaded
+
