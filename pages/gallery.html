@@ -64,15 +64,18 @@
     <link rel="stylesheet" href="../assets/css/overrides.css" />
 
     <style>
-      /* Gallery: flat image grid with captions under each image */
+      /* Gallery: a filterable set of live figures, each with an expanded view */
+      .gallery {
+        width: var(--container);
+        max-width: none;
+        margin: 0 auto;
+        padding: 6rem 0 4rem;
+      }
       .page-title {
-        display: flex;
-        align-items: center;
-        justify-content: flex-start;
         font-family: var(--font-display);
         font-stretch: 68%;
         font-weight: 800;
-        font-size: 2.625rem;
+        font-size: clamp(2.125rem, 5vw, 2.75rem);
         line-height: 1;
         letter-spacing: -0.01em;
         color: var(--ink);
@@ -83,11 +86,71 @@
         color: var(--graphite);
         max-width: 68ch;
       }
+      .gallery-tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem 1rem;
+        margin-top: 2rem;
+        padding: 0;
+      }
+      .gallery-tools label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      #gallery-search {
+        flex: 0 1 18rem;
+        min-height: 40px;
+        padding: 0.5rem 0.75rem;
+        font: 400 1rem/1.3 var(--font-body);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .chip {
+        min-height: 40px;
+        padding: 0.25rem 0.875rem;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        font: 500 0.9375rem/1.2 var(--font-body);
+        cursor: pointer;
+        transition:
+          background 0.15s ease,
+          border-color 0.15s ease;
+      }
+      .chip:hover {
+        border-color: var(--ink);
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--nitrogen);
+        border-color: var(--nitrogen);
+        color: var(--on-nitrogen);
+      }
+      .gallery-status:empty {
+        display: none;
+      }
+      .gallery-status {
+        flex-basis: 100%;
+        min-height: 1.5em;
+        font-size: 0.9375rem;
+        color: var(--graphite);
+      }
       .figure-grid {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 24px;
-        margin-top: 40px;
+        margin-top: 1.5rem;
+      }
+      .figure-card[hidden] {
+        display: none;
       }
       .figure-card {
         margin: 0;
@@ -95,6 +158,7 @@
         background: var(--surface);
         border: 1px solid var(--rule);
         border-radius: var(--r-l);
+        scroll-margin-top: 5rem;
       }
       .figure-card canvas {
         display: block;
@@ -125,7 +189,7 @@
         font-size: 0.72em;
         line-height: 0;
       }
-      .figure-card p {
+      .figure-card figcaption p {
         margin-top: 4px;
         color: var(--graphite);
         font-size: 0.9375rem;
@@ -136,6 +200,30 @@
         color: var(--graphite);
         font-weight: 400;
         font-variant-numeric: tabular-nums;
+      }
+      .figure-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+      }
+      .figure-actions button,
+      .lb-actions button {
+        min-height: 36px;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        font: 600 0.9375rem/1.2 var(--font-body);
+        cursor: pointer;
+      }
+      .figure-actions button:hover,
+      .lb-actions button:hover {
+        border-color: var(--ink);
+      }
+      .gallery-empty {
+        margin-top: 2rem;
+        color: var(--graphite);
       }
       .figure-note {
         margin-top: 32px;
@@ -148,6 +236,125 @@
         text-decoration: underline;
         text-underline-offset: 0.18em;
       }
+
+      /* Expanded view */
+      .lb {
+        width: min(960px, calc(100vw - 32px));
+        max-width: none;
+        max-height: calc(100dvh - 32px);
+        margin: auto;
+        padding: 0;
+        overflow: auto;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: var(--r-l);
+        box-shadow: var(--lift);
+      }
+      .lb::backdrop {
+        background: color-mix(in srgb, var(--ink) 55%, transparent);
+      }
+      .lb-head {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem 1.25rem 0;
+      }
+      .lb-count {
+        margin-left: auto;
+        white-space: nowrap;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .lb-close {
+        min-width: 40px;
+        min-height: 40px;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        font: 600 0.9375rem/1 var(--font-body);
+        cursor: pointer;
+      }
+      .lb-close:hover {
+        border-color: var(--ink);
+      }
+      .lb-title {
+        font-family: var(--font-body);
+        font-stretch: 100%;
+        font-size: 1.1875rem;
+        font-weight: 650;
+        color: var(--ink);
+      }
+      .lb-title sub {
+        font-size: 0.72em;
+        line-height: 0;
+      }
+      .lb-qn {
+        margin-left: 0.5rem;
+        color: var(--graphite);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+      }
+      .lb-stage {
+        padding: 0.5rem 1.25rem;
+      }
+      .lb-stage figure {
+        margin: 0;
+      }
+      .lb-stage canvas {
+        display: block;
+        width: 100%;
+        height: min(62dvh, 640px);
+        touch-action: pan-y;
+        cursor: grab;
+      }
+      .lb-stage canvas:active {
+        cursor: grabbing;
+      }
+      .lb-stage canvas:focus-visible {
+        outline: 2px solid var(--nitrogen);
+        outline-offset: 2px;
+      }
+      .lb-stage [hidden] {
+        display: none;
+      }
+      .lb-foot {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.5rem 1.25rem 1.25rem;
+      }
+      .lb-caption {
+        color: var(--graphite);
+        font-size: 0.9375rem;
+        line-height: 1.5;
+      }
+      .lb-nav {
+        min-height: 40px;
+        padding: 0.5rem 1rem;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        font: 600 0.9375rem/1.2 var(--font-body);
+        cursor: pointer;
+      }
+      .lb-nav:hover {
+        border-color: var(--ink);
+      }
+      .lb-hint {
+        grid-column: 1 / -1;
+        color: var(--graphite);
+        font-size: 0.875rem;
+      }
+      .lb-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+      }
       @media (max-width: 1023px) {
         .figure-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -156,6 +363,16 @@
       @media (max-width: 640px) {
         .figure-grid {
           grid-template-columns: minmax(0, 1fr);
+        }
+        .lb-foot {
+          grid-template-columns: 1fr 1fr;
+        }
+        .lb-mid {
+          grid-column: 1 / -1;
+          grid-row: 1;
+        }
+        .lb-stage canvas {
+          height: min(52dvh, 420px);
         }
       }
     </style>
@@ -166,46 +383,64 @@
     <div id="navbar-container"></div>
     <script type="module" src="../assets/js/navbar.js"></script>
 
-    <main class="container section">
+    <main class="gallery">
       <header>
         <h1 class="page-title">Gallery</h1>
         <p class="page-subtitle">
           Figures drawn live in your browser by the same code as the
           homepage. Drag any of them to rotate, or focus one and use the arrow
-          keys.
+          keys. Expand a figure to see it larger, and save it as a PNG for
+          slides.
         </p>
       </header>
 
-      <div class="figure-grid">
-        <figure class="figure-card" data-orbital-root data-static data-orbital="1s">
+      <section class="gallery-tools" aria-label="Find a figure">
+        <label for="gallery-search">Search figures</label>
+        <input
+          type="search"
+          id="gallery-search"
+          placeholder="Search, for example lobes or 3d"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div class="chips" role="group" aria-label="Kind of figure">
+          <button type="button" class="chip" data-kind="all" aria-pressed="true">All</button>
+          <button type="button" class="chip" data-kind="orbital" aria-pressed="false">Orbitals</button>
+          <button type="button" class="chip" data-kind="molecule" aria-pressed="false">Molecules</button>
+        </div>
+        <p class="gallery-status" id="gallery-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <div class="figure-grid" id="figure-grid">
+        <figure class="figure-card" id="fig-1s" data-kind="orbital" data-orbital-root data-static data-orbital="1s">
           <canvas data-orbital-canvas tabindex="0" role="img" aria-label="Hydrogen orbital"></canvas>
           <figcaption>
             <h2>1s orbital<span class="qn">n = 1, l = 0</span></h2>
             <p>Spherical with no nodes. The radial probability peaks at one Bohr radius from the nucleus.</p>
           </figcaption>
         </figure>
-        <figure class="figure-card" data-orbital-root data-static data-orbital="2pz">
+        <figure class="figure-card" id="fig-2pz" data-kind="orbital" data-orbital-root data-static data-orbital="2pz">
           <canvas data-orbital-canvas tabindex="0" role="img" aria-label="Hydrogen orbital"></canvas>
           <figcaption>
             <h2>2p<sub>z</sub> orbital<span class="qn">n = 2, l = 1</span></h2>
             <p>Two lobes of opposite sign along z, separated by the xy nodal plane.</p>
           </figcaption>
         </figure>
-        <figure class="figure-card" data-orbital-root data-static data-orbital="3dz2">
+        <figure class="figure-card" id="fig-3dz2" data-kind="orbital" data-orbital-root data-static data-orbital="3dz2">
           <canvas data-orbital-canvas tabindex="0" role="img" aria-label="Hydrogen orbital"></canvas>
           <figcaption>
             <h2>3d<sub>z²</sub> orbital<span class="qn">n = 3, l = 2</span></h2>
             <p>Two lobes along z and a ring around the nucleus, of opposite sign, divided by two conical nodes.</p>
           </figcaption>
         </figure>
-        <figure class="figure-card" data-orbital-root data-static data-orbital="3dxy">
+        <figure class="figure-card" id="fig-3dxy" data-kind="orbital" data-orbital-root data-static data-orbital="3dxy">
           <canvas data-orbital-canvas tabindex="0" role="img" aria-label="Hydrogen orbital"></canvas>
           <figcaption>
             <h2>3d<sub>xy</sub> orbital<span class="qn">n = 3, l = 2</span></h2>
             <p>Four lobes between the x and y axes. The xz and yz planes are nodes.</p>
           </figcaption>
         </figure>
-        <figure class="figure-card" data-orbital-root data-static data-orbital="4fxyz">
+        <figure class="figure-card" id="fig-4fxyz" data-kind="orbital" data-orbital-root data-static data-orbital="4fxyz">
           <canvas data-orbital-canvas tabindex="0" role="img" aria-label="Hydrogen orbital"></canvas>
           <figcaption>
             <h2>4f<sub>xyz</sub> orbital<span class="qn">n = 4, l = 3</span></h2>
@@ -214,6 +449,8 @@
         </figure>
         <figure
           class="figure-card"
+          id="fig-atp"
+          data-kind="molecule"
           data-molecule-root
           data-src="../assets/pdb/ATP.pdb"
         >
@@ -224,6 +461,9 @@
           </figcaption>
         </figure>
       </div>
+      <p class="gallery-empty" id="gallery-empty" hidden>
+        No figure matches. Clear the search or pick All.
+      </p>
 
       <p class="figure-note">
         Each orbital is 1,600 Monte Carlo samples of |ψ|²: red and blue mark
@@ -233,6 +473,25 @@
         <a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io/blob/main/assets/js/orbital.js">orbital.js</a>.
       </p>
     </main>
+
+    <!-- Expanded view: one dialog, filled from the figure cards by gallery.js -->
+    <dialog class="lb" id="lightbox" aria-labelledby="lb-title">
+      <div class="lb-head">
+        <h2 class="lb-title" id="lb-title"></h2>
+        <span class="lb-count" id="lb-count"></span>
+        <button type="button" class="lb-close" id="lb-close" aria-label="Close expanded view" autofocus>Close</button>
+      </div>
+      <div class="lb-stage" id="lb-stage"></div>
+      <div class="lb-foot">
+        <button type="button" class="lb-nav" id="lb-prev">Previous</button>
+        <div class="lb-mid">
+          <p class="lb-caption" id="lb-caption"></p>
+          <div class="lb-actions"><button type="button" id="lb-save">Save as PNG</button></div>
+        </div>
+        <button type="button" class="lb-nav" id="lb-next">Next</button>
+        <p class="lb-hint">Left and right arrow keys switch figure. Tab to the figure to rotate it with the arrow keys. Escape closes.</p>
+      </div>
+    </dialog>
     <footer>
       <div class="footer-social">
         <a
@@ -283,7 +542,6 @@
     <script>
       if (typeof lucide !== "undefined") lucide.createIcons();
     </script>
-    <script type="module" src="../assets/js/orbital.js"></script>
-    <script type="module" src="../assets/js/molecule-figure.js"></script>
+    <script type="module" src="../assets/js/gallery.js"></script>
   </body>
 </html>

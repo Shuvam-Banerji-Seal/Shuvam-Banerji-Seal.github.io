@@ -62,10 +62,6 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232445c2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E"
     />
     <title>Music player | Shuvam Banerji Seal</title>
-    <script
-      defer
-      src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"
-    ></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -79,32 +75,19 @@
     <link rel="stylesheet" href="../assets/css/animations.css" />
     <link rel="stylesheet" href="../assets/css/mobile.css" />
     <link rel="stylesheet" href="../assets/css/chemistry-theme.css" />
-    <link rel="stylesheet" href="../assets/css/music-player.css?v=2.4" />
-    <style>
-      /* Navbar colours come from the music tokens so light and dark both work */
-      /* Same 60px bar as every other page; the player layout clears it. */
-      #navbar {
-        background: var(--music-nav-bg) !important;
-        border-bottom: 1px solid var(--music-nav-border);
-      }
-
-      .nav-link {
-        color: var(--music-nav-text) !important;
-      }
-
-      .nav-link:hover,
-      .nav-link.active {
-        color: var(--music-nav-text-hover) !important;
-      }
-
-      .nav-logo span {
-        color: var(--music-nav-logo) !important;
-      }
-    </style>
+    <link rel="stylesheet" href="../assets/css/music-player.css?v=3.0" />
     <link rel="stylesheet" href="../assets/css/element.css" />
   </head>
 
   <body>
+    <script>
+      // Known visitors never see the password screen flash up.
+      try {
+        if (sessionStorage.getItem("sbs_music_auth") === "true")
+          document.documentElement.classList.add("music-authed");
+      } catch (e) {}
+    </script>
+
     <!-- Navbar -->
     <div
       id="navbar-container"
@@ -112,211 +95,260 @@
     ></div>
     <script type="module" src="../assets/js/navbar.js?v=1.0"></script>
 
+    <noscript>
+      <p class="noscript-note">The music player needs JavaScript.</p>
+    </noscript>
+
     <!-- Player layout -->
-    <div class="spotify-container">
+    <div class="spotify-container" id="app">
       <!-- Sidebar -->
-      <aside class="sidebar" id="sidebar">
+      <aside class="sidebar" id="sidebar" aria-label="Library">
         <div class="sidebar-logo">
-          <i data-lucide="music" class="w-6 h-6"></i>
+          <i data-icon="music"></i>
           <span>My Music</span>
           <button
+            type="button"
             class="control-btn"
-            onclick="
-              document.getElementById('sidebar').classList.remove('active')
-            "
-            style="margin-left: auto; display: none"
             id="sidebar-close-btn"
+            aria-label="Close library menu"
           >
-            <i data-lucide="x" class="w-5 h-5"></i>
+            <i data-icon="x"></i>
           </button>
         </div>
 
-        <ul class="sidebar-nav">
-          <li class="sidebar-nav-item active">
-            <i data-lucide="home" class="w-5 h-5"></i>
-            <span>Home</span>
-          </li>
-          <li
-            class="sidebar-nav-item"
-            onclick="
-              document.getElementById('search-input').focus();
-              document.getElementById('sidebar').classList.remove('active');
-            "
-          >
-            <i data-lucide="search" class="w-5 h-5"></i>
-            <span>Search</span>
-          </li>
-          <li class="sidebar-nav-item">
-            <i data-lucide="library" class="w-5 h-5"></i>
-            <span>Your library</span>
-          </li>
-          <li
-            class="sidebar-nav-item"
-            onclick="
-              filterByFavorites();
-              document.getElementById('sidebar').classList.remove('active');
-            "
-          >
-            <i data-lucide="heart" class="w-5 h-5"></i>
-            <span>Favorites</span>
-          </li>
-          <li
-            class="sidebar-nav-item"
-            onclick="
-              openProfileModal();
-              document.getElementById('sidebar').classList.remove('active');
-            "
-          >
-            <i data-lucide="user" class="w-5 h-5"></i>
-            <span>My playlists</span>
-          </li>
-        </ul>
+        <nav aria-label="Library views">
+          <ul class="sidebar-nav" id="sidebar-nav">
+            <li>
+              <button type="button" class="sidebar-nav-item active" data-view="all" aria-current="page">
+                <i data-icon="house"></i>
+                <span class="nav-label">All songs</span>
+                <span class="nav-count" id="count-all"></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="sidebar-nav-item" data-action="focus-search">
+                <i data-icon="search"></i>
+                <span class="nav-label">Search</span>
+                <kbd class="nav-key">f</kbd>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="sidebar-nav-item" data-view="favorites">
+                <i data-icon="heart"></i>
+                <span class="nav-label">Favorites</span>
+                <span class="nav-count" id="count-favorites"></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="sidebar-nav-item" data-view="recent">
+                <i data-icon="history"></i>
+                <span class="nav-label">Recently played</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="sidebar-nav-item" data-view="queue">
+                <i data-icon="list-music"></i>
+                <span class="nav-label">Queue</span>
+                <span class="nav-count" id="count-queue"></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="sidebar-nav-item" data-action="profile">
+                <i data-icon="user"></i>
+                <span class="nav-label">My playlists</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
 
         <div
           class="sidebar-playlists"
           role="region"
-          aria-label="Playlists"
+          aria-label="Playlists and shows"
           tabindex="0"
         >
           <div class="playlist-title">Playlists</div>
-          <div id="folder-list">
-            <div class="loading-spinner" style="margin: 20px auto"></div>
+          <div id="sidebar-playlists" class="sidebar-list"></div>
+          <div class="playlist-title">Shows</div>
+          <input
+            type="search"
+            id="folder-filter"
+            class="side-filter"
+            placeholder="Filter shows"
+            aria-label="Filter shows"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div id="folder-list" class="sidebar-list">
+            <div class="loading-spinner" role="status" aria-label="Loading shows"></div>
           </div>
         </div>
       </aside>
-      <div
-        class="sidebar-backdrop"
-        onclick="document.getElementById('sidebar').classList.remove('active')"
-      ></div>
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
-      <!-- Main Content -->
-      <main class="main-content">
+      <!-- Main content -->
+      <main class="main-content" id="main">
         <header class="main-header">
           <h1 class="greeting" id="greeting">Good evening</h1>
-          <div class="search-wrap">
-            <i data-lucide="search" class="search-icon"></i>
-            <input
-              type="text"
-              class="search-bar"
-              placeholder="Search songs, artists..."
-              id="search-input"
-            />
+          <p class="greeting-sub" id="library-summary"></p>
+          <div class="search-row">
+            <div class="search-wrap">
+              <i data-icon="search" class="search-icon"></i>
+              <input
+                type="search"
+                class="search-bar"
+                placeholder="Search songs, artists, shows"
+                id="search-input"
+                aria-label="Search songs, artists and shows"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+            <label class="vh" for="sort-select">Sort songs</label>
+            <select id="sort-select" class="sort-select">
+              <option value="library">Library order</option>
+              <option value="title">Title, A to Z</option>
+              <option value="show">Show, A to Z</option>
+            </select>
           </div>
         </header>
 
-        <section class="content-section">
-          <h2 class="section-title" id="section-title">All songs</h2>
-          <div class="song-grid" id="song-grid">
-            <div class="loading-spinner" style="margin: 40px auto"></div>
+        <section class="content-section" aria-labelledby="section-title">
+          <div class="section-head">
+            <h2 class="section-title" id="section-title">All songs</h2>
+            <div class="section-actions">
+              <button type="button" class="mini-btn" id="play-all-btn" disabled>
+                <i data-icon="play"></i> Play
+              </button>
+              <button type="button" class="mini-btn" id="shuffle-all-btn" disabled>
+                <i data-icon="shuffle"></i> Shuffle
+              </button>
+              <button type="button" class="mini-btn" id="clear-queue-btn" hidden>
+                <i data-icon="list-x"></i> Clear queue
+              </button>
+            </div>
+          </div>
+          <p class="results-note" id="results-note" role="status" aria-live="polite"></p>
+          <div class="song-grid" id="song-grid" role="list" aria-label="Songs">
+            <div class="loading-spinner" role="status" aria-label="Loading songs"></div>
           </div>
         </section>
       </main>
     </div>
 
-    <!-- Player Bar -->
-    <div class="player-bar">
+    <!-- Player bar -->
+    <div class="player-bar" role="region" aria-label="Player">
       <div class="now-playing">
-        <div class="now-playing-art">
-          <i data-lucide="music-2" class="w-6 h-6"></i>
+        <div class="now-playing-art" aria-hidden="true">
+          <i data-icon="music-2"></i>
         </div>
         <div class="now-playing-info">
-          <div class="now-playing-title" id="current-track-title">
-            No track selected
-          </div>
-          <div class="now-playing-artist" id="current-track-artist">
-            Select a song to play
-          </div>
+          <div class="now-playing-title" id="current-track-title">No track selected</div>
+          <div class="now-playing-artist" id="current-track-artist">Select a song to play</div>
         </div>
         <button
+          type="button"
           class="control-btn"
-          title="Add to favorites"
           id="favorite-btn"
-          onclick="toggleFavorite()"
+          aria-pressed="false"
+          aria-label="Add to favorites"
+          title="Add to favorites (l)"
         >
-          <i data-lucide="heart" class="w-5 h-5"></i>
+          <i data-icon="heart"></i>
         </button>
       </div>
 
       <div class="player-controls">
         <div class="control-buttons">
           <button
+            type="button"
             class="control-btn"
-            onclick="toggleShuffle()"
             id="shuffle-btn"
-            title="Shuffle"
-            data-tooltip="Shuffle: Off"
+            aria-pressed="false"
+            aria-label="Shuffle"
+            title="Shuffle: off (s)"
           >
-            <i data-lucide="shuffle" class="w-5 h-5"></i>
+            <i data-icon="shuffle"></i>
+          </button>
+          <button type="button" class="control-btn" id="prev-btn" aria-label="Previous track" title="Previous (p)">
+            <i data-icon="skip-back"></i>
+          </button>
+          <button type="button" class="play-pause-btn" id="play-pause-btn" aria-label="Play" title="Play (Space)">
+            <i data-icon="play" class="i-play"></i>
+            <i data-icon="pause" class="i-pause"></i>
+          </button>
+          <button type="button" class="control-btn" id="next-btn" aria-label="Next track" title="Next (n)">
+            <i data-icon="skip-forward"></i>
           </button>
           <button
+            type="button"
             class="control-btn"
-            onclick="previousTrack()"
-            title="Previous"
-          >
-            <i data-lucide="skip-back" class="w-5 h-5"></i>
-          </button>
-          <button
-            class="play-pause-btn"
-            onclick="togglePlayPause()"
-            title="Play/Pause"
-          >
-            <i
-              data-lucide="play"
-              class="w-5 h-5"
-              id="play-pause-icon"
-            ></i>
-          </button>
-          <button class="control-btn" onclick="nextTrack()" title="Next">
-            <i data-lucide="skip-forward" class="w-5 h-5"></i>
-          </button>
-          <button
-            class="control-btn"
-            onclick="toggleRepeat()"
             id="repeat-btn"
-            title="Repeat Off"
-            data-tooltip="Repeat: Off"
+            aria-pressed="false"
+            aria-label="Repeat"
+            title="Repeat: off (r)"
           >
-            <i data-lucide="repeat" class="w-5 h-5"></i>
+            <i data-icon="repeat" class="i-repeat"></i>
+            <i data-icon="repeat-1" class="i-repeat-one"></i>
           </button>
-          <!-- Mobile Only Equalizer Button -->
           <button
+            type="button"
             class="control-btn mobile-equalizer-btn"
-            onclick="openEqModal()"
+            id="eq-btn-mobile"
+            aria-label="Equalizer"
             title="Equalizer"
-            style="display: none"
           >
-            <i data-lucide="sliders" class="w-5 h-5"></i>
+            <i data-icon="sliders-horizontal"></i>
           </button>
         </div>
         <div class="progress-bar-container">
           <span class="time-label" id="current-time">0:00</span>
-          <div class="progress-bar" onclick="seekTrack(event)">
-            <div
-              class="progress-fill"
-              id="progress-fill"
-              style="width: 0%"
-            ></div>
+          <div
+            class="progress-bar"
+            id="progress-bar"
+            role="slider"
+            tabindex="0"
+            aria-label="Seek"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            aria-valuetext="0:00 of 0:00"
+          >
+            <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
           </div>
           <span class="time-label" id="total-time">0:00</span>
         </div>
       </div>
 
       <div class="volume-controls">
-        <button class="control-btn" onclick="openEqModal()" title="Equalizer">
-          <i data-lucide="sliders" class="w-5 h-5"></i>
+        <button type="button" class="control-btn" id="queue-btn" aria-label="Open queue" title="Queue (q)">
+          <i data-icon="list-music"></i>
         </button>
-        <button
-          class="control-btn"
-          onclick="openModal('stats-modal')"
-          title="Playback stats"
+        <button type="button" class="control-btn" id="eq-btn" aria-label="Equalizer" title="Equalizer (e)">
+          <i data-icon="sliders-horizontal"></i>
+        </button>
+        <button type="button" class="control-btn" id="stats-btn" aria-label="Playback stats" title="Playback stats">
+          <i data-icon="chart-column"></i>
+        </button>
+        <button type="button" class="control-btn" id="keys-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
+          <i data-icon="keyboard"></i>
+        </button>
+        <button type="button" class="control-btn" id="mute-btn" aria-pressed="false" aria-label="Mute" title="Mute (m)">
+          <i data-icon="volume-2" class="i-vol"></i>
+          <i data-icon="volume-x" class="i-mute"></i>
+        </button>
+        <div
+          class="volume-slider"
+          id="volume-slider"
+          role="slider"
+          tabindex="0"
+          aria-label="Volume"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="100"
+          aria-valuetext="100%"
         >
-          <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
-        </button>
-        <button class="control-btn" aria-label="Volume">
-          <i data-lucide="volume-2" class="w-5 h-5"></i>
-        </button>
-        <div class="volume-slider" onclick="setVolume(event)">
-          <div class="volume-fill" style="width: 100%"></div>
+          <div class="volume-fill" id="volume-fill" style="width: 100%"></div>
         </div>
         <!-- Spectrum: docked in the player bar, shown only while playing,
              so it never sits on top of the track list. -->
@@ -338,195 +370,37 @@
       aria-labelledby="eq-modal-title"
     >
       <div class="eq-header">
-        <h3 id="eq-modal-title">Advanced equalizer</h3>
-        <button class="close-btn" onclick="closeEqModal()">
-          <i data-lucide="x" class="w-5 h-5"></i>
+        <h3 id="eq-modal-title">Equalizer</h3>
+        <button type="button" class="close-btn" data-close="eq-modal" aria-label="Close equalizer">
+          <i data-icon="x"></i>
         </button>
       </div>
 
       <div class="eq-presets-container">
-        <label for="eq-preset">Preset:</label>
-        <select
-          id="eq-preset"
-          class="eq-select"
-          onchange="applyEqPreset(this.value)"
-        >
+        <label for="eq-preset">Preset</label>
+        <select id="eq-preset" class="eq-select">
           <option value="flat">Flat</option>
-          <option value="bass-boost">Bass Boost</option>
-          <option value="bass-reduce">Bass Reduce</option>
-          <option value="treble-boost">Treble Boost</option>
+          <option value="bass-boost">Bass boost</option>
+          <option value="bass-reduce">Bass reduce</option>
+          <option value="treble-boost">Treble boost</option>
           <option value="rock">Rock</option>
           <option value="pop">Pop</option>
           <option value="jazz">Jazz</option>
           <option value="classical">Classical</option>
           <option value="electronic">Electronic</option>
-          <option value="custom">Custom</option>
+          <option value="custom">My preset</option>
+          <option value="manual" hidden>Adjusted by hand</option>
         </select>
-        <button class="btn-reset" onclick="resetEq()">Reset</button>
-        <button
-          class="btn-save"
-          onclick="saveCustomPreset()"
-          title="Save current settings"
-        >
-          Save
+        <button type="button" class="btn-reset" id="eq-reset">Reset</button>
+        <button type="button" class="btn-save" id="eq-save" title="Save the sliders as My preset">
+          Save as my preset
         </button>
       </div>
 
-      <div class="eq-sliders">
-        <!-- 10 Bands: 31, 63, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz -->
-        <div class="eq-band">
-          <span class="db-value" id="db-0">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="31"
-              oninput="updateEqBand(0, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">31Hz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-1">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="63"
-              oninput="updateEqBand(1, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">63Hz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-2">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="125"
-              oninput="updateEqBand(2, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">125Hz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-3">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="250"
-              oninput="updateEqBand(3, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">250Hz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-4">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="500"
-              oninput="updateEqBand(4, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">500Hz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-5">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="1000"
-              oninput="updateEqBand(5, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">1kHz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-6">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="2000"
-              oninput="updateEqBand(6, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">2kHz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-7">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="4000"
-              oninput="updateEqBand(7, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">4kHz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-8">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="8000"
-              oninput="updateEqBand(8, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">8kHz</span>
-        </div>
-        <div class="eq-band">
-          <span class="db-value" id="db-9">0dB</span>
-          <div class="slider-wrapper">
-            <input
-              type="range"
-              min="-12"
-              max="12"
-              value="0"
-              data-band="16000"
-              oninput="updateEqBand(9, this.value)"
-            />
-            <div class="slider-track"></div>
-          </div>
-          <span class="band-label">16kHz</span>
-        </div>
+      <div class="eq-sliders" id="eq-sliders">
+        <!-- 10 bands: 31, 63, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz (built by the script) -->
       </div>
     </div>
-
 
     <!-- Playback stats modal -->
     <div
@@ -537,12 +411,8 @@
     >
       <div class="stats-head">
         <h3 id="stats-modal-title">Playback stats</h3>
-        <button
-          class="stats-close-btn"
-          onclick="closeModal('stats-modal')"
-          aria-label="Close"
-        >
-          ✕
+        <button type="button" class="close-btn" data-close="stats-modal" aria-label="Close playback stats">
+          <i data-icon="x"></i>
         </button>
       </div>
       <div id="stats-content">
@@ -558,36 +428,58 @@
       </div>
     </div>
 
-    <!-- Mobile Bottom Navigation -->
-    <div class="mobile-bottom-nav">
-      <div class="mobile-nav-item active">
-        <i data-lucide="home" class="w-5 h-5"></i>
-        <span>Home</span>
+    <!-- Keyboard shortcuts -->
+    <div
+      id="shortcuts-modal"
+      class="shortcuts-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="shortcuts-title"
+    >
+      <div class="stats-head">
+        <h3 id="shortcuts-title">Keyboard shortcuts</h3>
+        <button type="button" class="close-btn" data-close="shortcuts-modal" aria-label="Close keyboard shortcuts">
+          <i data-icon="x"></i>
+        </button>
       </div>
-      <div
-        class="mobile-nav-item"
-        onclick="document.getElementById('search-input').focus()"
-      >
-        <i data-lucide="search" class="w-5 h-5"></i>
-        <span>Search</span>
-      </div>
-      <div
-        class="mobile-nav-item"
-        onclick="
-          document.getElementById('sidebar').classList.toggle('active');
-          if (typeof lucide !== 'undefined') lucide.createIcons();
-        "
-      >
-        <i data-lucide="folder" class="w-5 h-5"></i>
-        <span>Library</span>
-      </div>
-      <div class="mobile-nav-item" onclick="openProfileModal()">
-        <i data-lucide="user" class="w-5 h-5"></i>
-        <span>Profile</span>
-      </div>
+      <dl class="shortcut-list">
+        <div><dt><kbd>Space</kbd></dt><dd>Play or pause</dd></div>
+        <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Back or forward 5 seconds</dd></div>
+        <div><dt><kbd>Shift</kbd> + <kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Previous or next track</dd></div>
+        <div><dt><kbd>p</kbd> <kbd>n</kbd></dt><dd>Previous or next track</dd></div>
+        <div><dt><kbd>s</kbd></dt><dd>Shuffle on or off</dd></div>
+        <div><dt><kbd>r</kbd></dt><dd>Repeat: off, all, one</dd></div>
+        <div><dt><kbd>m</kbd></dt><dd>Mute</dd></div>
+        <div><dt><kbd>Shift</kbd> + <kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Volume up or down</dd></div>
+        <div><dt><kbd>l</kbd></dt><dd>Add the playing song to favorites, or remove it</dd></div>
+        <div><dt><kbd>f</kbd></dt><dd>Search this list</dd></div>
+        <div><dt><kbd>q</kbd></dt><dd>Show the queue</dd></div>
+        <div><dt><kbd>e</kbd></dt><dd>Equalizer</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>This list</dd></div>
+      </dl>
     </div>
 
-    <!-- Profile Modal with Playlists -->
+    <!-- Mobile bottom navigation -->
+    <nav class="mobile-bottom-nav" aria-label="Player navigation">
+      <button type="button" class="mobile-nav-item active" data-view="all">
+        <i data-icon="house"></i>
+        <span>Home</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-action="focus-search">
+        <i data-icon="search"></i>
+        <span>Search</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-action="toggle-sidebar" aria-controls="sidebar" aria-expanded="false">
+        <i data-icon="folder-open"></i>
+        <span>Library</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-action="profile">
+        <i data-icon="user"></i>
+        <span>Profile</span>
+      </button>
+    </nav>
+
+    <!-- Profile modal with playlists -->
     <div
       id="profile-modal"
       class="profile-modal"
@@ -597,27 +489,28 @@
     >
       <div class="profile-header">
         <h3 id="profile-modal-title">My profile</h3>
-        <button class="close-btn" onclick="closeProfileModal()">
-          <i data-lucide="x" class="w-5 h-5"></i>
+        <button type="button" class="close-btn" data-close="profile-modal" aria-label="Close profile">
+          <i data-icon="x"></i>
         </button>
       </div>
 
       <div class="profile-section">
         <h4>My playlists</h4>
-        <div class="create-playlist-container">
+        <form class="create-playlist-container" id="create-playlist-form">
+          <label class="vh" for="new-playlist-name">New playlist name</label>
           <input
             type="text"
             id="new-playlist-name"
-            placeholder="New playlist name..."
+            placeholder="New playlist name"
             maxlength="50"
+            autocomplete="off"
           />
-          <button class="btn-create-playlist" onclick="createPlaylist()">
-            <i data-lucide="plus" class="w-4 h-4"></i> Create
+          <button type="submit" class="btn-create-playlist">
+            <i data-icon="plus"></i> Create
           </button>
-        </div>
+        </form>
         <div id="user-playlists" class="user-playlists">
-          <!-- Playlists will be populated by JavaScript -->
-          <div class="empty-playlists">No playlists yet. Create one above!</div>
+          <div class="empty-playlists">No playlists yet. Create one above.</div>
         </div>
       </div>
 
@@ -630,13 +523,14 @@
           </div>
           <div class="stat-item">
             <span class="stat-value" id="stat-total-time">0m</span>
-            <span class="stat-label">Total time</span>
+            <span class="stat-label">Time listened</span>
           </div>
         </div>
+        <button type="button" class="link-btn" id="reset-stats-btn">Reset stats</button>
       </div>
     </div>
 
-    <!-- Add to Playlist Modal -->
+    <!-- Add to playlist modal -->
     <div
       id="add-to-playlist-modal"
       class="add-playlist-modal"
@@ -646,272 +540,104 @@
     >
       <div class="add-playlist-header">
         <h4 id="add-playlist-title">Add to playlist</h4>
-        <button class="close-btn" onclick="closeAddToPlaylistModal()">
-          <i data-lucide="x" class="w-4 h-4"></i>
+        <button type="button" class="close-btn" data-close="add-to-playlist-modal" aria-label="Close">
+          <i data-icon="x"></i>
         </button>
       </div>
-      <div id="playlist-select-list" class="playlist-select-list">
-        <!-- Will be populated with available playlists -->
-      </div>
+      <p class="add-playlist-track" id="add-playlist-track"></p>
+      <div id="playlist-select-list" class="playlist-select-list"></div>
+      <form class="create-playlist-container" id="quick-playlist-form">
+        <label class="vh" for="quick-playlist-name">New playlist name</label>
+        <input
+          type="text"
+          id="quick-playlist-name"
+          placeholder="New playlist"
+          maxlength="50"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn-create-playlist">
+          <i data-icon="plus"></i> Create and add
+        </button>
+      </form>
     </div>
 
-    <!-- Password Protection Modal -->
-    <div id="password-modal">
+    <!-- Password protection -->
+    <div
+      id="password-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="password-title"
+      aria-describedby="password-desc"
+    >
       <div class="password-modal-content">
-        <i data-lucide="lock" class="password-lock-icon"></i>
-        <h2 class="password-title">Restricted access</h2>
-        <p class="password-description">
-          This music player is password protected. Please enter the password to
+        <i data-icon="lock" class="password-lock-icon"></i>
+        <h2 class="password-title" id="password-title">Restricted access</h2>
+        <p class="password-description" id="password-desc">
+          This music player is password protected. Enter the password to
           continue.
         </p>
-        <form
-          id="password-form"
-          onsubmit="
-            event.preventDefault();
-            checkPassword();
-          "
-        >
+        <form id="password-form">
+          <label class="vh" for="password-input">Password</label>
           <input
             type="password"
             id="password-input"
             class="password-input"
-            placeholder="Enter password"
+            placeholder="Password"
+            autocomplete="off"
           />
-          <button type="submit" class="password-submit-btn">
-            Open player
-          </button>
+          <button type="submit" class="password-submit-btn">Open player</button>
         </form>
-        <p id="password-error" class="password-error">
+        <p id="password-error" class="password-error" role="alert">
           Incorrect password
         </p>
       </div>
     </div>
 
-    <!-- Audio Element -->
-    <audio id="audio-player" crossorigin="anonymous"></audio>
+    <!-- Audio element -->
+    <audio id="audio-player" crossorigin="anonymous" preload="none"></audio>
 
     <script>
-      // Password Protection Logic
-      // NOTE: this is a client-side gate for UX privacy only — it is not
-      // real security; the password is visible in page source to anyone.
-      // (The old unused hash-check code was removed here.)
-
-      function checkAuthentication() {
-        const isAuthenticated =
-          sessionStorage.getItem("sbs_music_auth") === "true";
-        const modal = document.getElementById("password-modal");
-        const appContent = document.querySelector(".spotify-container");
-        const playerBar = document.querySelector(".player-bar");
-
-        if (isAuthenticated) {
-          modal.style.display = "none";
-          if (appContent) appContent.style.filter = "none";
-          if (playerBar) playerBar.style.display = "flex";
-        } else {
-          modal.style.display = "flex";
-          if (appContent) appContent.style.filter = "blur(10px)";
-          if (playerBar) playerBar.style.display = "none";
-        }
-      }
-
-      function checkPassword() {
-        const input = document.getElementById("password-input");
-        const error = document.getElementById("password-error");
-
-        // Password: music
-        if (input.value === "music") {
-          sessionStorage.setItem("sbs_music_auth", "true");
-          checkAuthentication();
-          error.style.display = "none";
-        } else {
-          error.style.display = "block";
-          input.value = "";
-          input.focus();
-        }
-      }
-
-      // Run immediately
-      checkAuthentication();
-    </script>
-
-    <!-- Scripts -->
-    <!-- navbar.js already loaded in <head> (line ~76); duplicate removed -->
-    <script
-      type="module"
-      src="/assets/js/music-player-enhanced.js?v=4.1"
-    ></script>
-    <script>
-      // Initialize Lucide icons (wait for deferred script to load)
-      function initLucide() {
-        if (typeof lucide !== "undefined") {
-          if (typeof lucide !== "undefined") lucide.createIcons();
-        } else {
-          window.addEventListener("load", () => {
-            lucide.createIcons();
+      // Password gate.
+      // NOTE: this is a client-side gate for UX privacy only. It is not real
+      // security: the password is visible in the page source.
+      (function () {
+        var modal = document.getElementById("password-modal");
+        var app = document.getElementById("app");
+        var bar = document.querySelector(".player-bar");
+        var nav = document.querySelector(".mobile-bottom-nav");
+        function lock(on) {
+          modal.style.display = on ? "flex" : "none";
+          [app, bar, nav].forEach(function (el) {
+            if (el) el.inert = on;
           });
+          if (bar) bar.style.display = on ? "none" : "";
+          if (on) document.getElementById("password-input").focus();
         }
-      }
-      initLucide();
-
-      // Set greeting based on time
-      // Set greeting based on time with funny quotes
-      const quotes = {
-        morning: [
-          "Rise and shine! Music time! ☀️",
-          "Coffee in one hand, music in the other. ☕",
-          "Let's start the day on a high note! 🎵",
-          "Debugging life, one song at a time. 🐛",
-        ],
-        afternoon: [
-          "Power through the slump with some beats! 🔋",
-          "Good vibes only this afternoon. 😎",
-          "Keep calm and listen to music. 🎧",
-          "Coding fuel: 90% caffeine, 10% music. 💻",
-        ],
-        evening: [
-          "Time to unwind and relax. 🌙",
-          "Ending the day with the perfect soundtrack. 🌌",
-          "Music is the moonlight in the gloomy night of life. 🌃",
-          "Late night coding sessions require epic tunes. 🦉",
-        ],
-      };
-
-      const hour = new Date().getHours();
-      const greetingEl = document.getElementById("greeting");
-      let timeOfDay = "morning";
-      let greetingText = "Good morning";
-
-      if (hour >= 12 && hour < 18) {
-        timeOfDay = "afternoon";
-        greetingText = "Good afternoon";
-      } else if (hour >= 18) {
-        timeOfDay = "evening";
-        greetingText = "Good evening";
-      }
-
-      const randomQuote =
-        quotes[timeOfDay][Math.floor(Math.random() * quotes[timeOfDay].length)];
-      greetingEl.innerHTML = `${greetingText}<br><span class="greeting-quote">${randomQuote}</span>`;
-
-      // Listen for library loaded event from MusicPlayer
-      document.addEventListener("libraryLoaded", (e) => {
-        const library = e.detail;
-        renderSpotifyUI(library);
-      });
-
-      function renderSpotifyUI(library) {
-        // Render folders in sidebar
-        const folders = [
-          ...new Set(library.map((track) => track.folder)),
-        ].sort();
-        const folderList = document.getElementById("folder-list");
-        folderList.innerHTML = folders
-          .map((folder) => {
-            const escapedFolder = folder.replace(/'/g, "\\'");
-            return `
-                <div class="playlist-item" onclick="filterByFolder('${escapedFolder}'); document.getElementById('sidebar').classList.remove('active')">
-                    📁 ${folder}
-                </div>
-                `;
-          })
-          .join("");
-
-        // Render all songs
-        renderSongs(library);
-      }
-
-      function renderSongs(songs) {
-        const grid = document.getElementById("song-grid");
-        const fullLibrary = window.musicLibrary;
-
-        grid.innerHTML = songs
-          .map((track, index) => {
-            // Find the correct global index from full library
-            const globalIndex = fullLibrary.findIndex(
-              (t) =>
-                t.title === track.title &&
-                t.artist === track.artist &&
-                t.file === track.file,
-            );
-
-            return `
-                <div class="song-card" data-index="${globalIndex}" onclick="playTrackByIndex(${globalIndex})">
-                    <div class="album-art">
-                        ${track.folder === "Ishaan" ? "🎭" : track.folder === "Pokémon" ? "⚡" : track.folder === "Suka suka" ? "💫" : "🎵"}
-                    </div>
-                    <div class="song-info">
-                        <div class="song-title">${track.title}</div>
-                        <div class="song-artist">${track.artist}</div>
-                    </div>
-                    <button class="play-button" onclick="event.stopPropagation(); playTrackByIndex(${globalIndex})" aria-label="Play ${track.title.replace(/"/g, "&quot;")} by ${track.artist.replace(/"/g, "&quot;")}">
-                        <i data-lucide="play" class="w-5 h-5"></i>
-                    </button>
-                </div>
-                    `;
-          })
-          .join("");
-        if (typeof lucide !== "undefined") lucide.createIcons();
-        window.markActiveRow();
-      }
-
-      // Marks the row of the playing track (called on render and on track change)
-      window.markActiveRow = function (track) {
-        const player = window.musicPlayer;
-        const current =
-          track || (player && player.state.playlist[player.state.currentIndex]);
-        const library = window.musicLibrary || [];
-        const libIndex = current
-          ? library.findIndex(
-              (t) =>
-                t.title === current.title &&
-                t.artist === current.artist &&
-                t.file === current.file,
-            )
-          : -1;
-        document.querySelectorAll(".song-card").forEach((card) => {
-          card.classList.toggle(
-            "playing",
-            libIndex !== -1 && Number(card.dataset.index) === libIndex,
-          );
+        var ok = false;
+        try {
+          ok = sessionStorage.getItem("sbs_music_auth") === "true";
+        } catch (e) {}
+        lock(!ok);
+        document.getElementById("password-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var input = document.getElementById("password-input");
+          var error = document.getElementById("password-error");
+          if (input.value === "music") {
+            try {
+              sessionStorage.setItem("sbs_music_auth", "true");
+            } catch (err) {}
+            error.style.display = "none";
+            lock(false);
+            document.dispatchEvent(new Event("music:unlocked"));
+          } else {
+            error.style.display = "block";
+            input.value = "";
+            input.focus();
+          }
         });
-      };
-
-      window.filterByFolder = function (folder) {
-        const filtered = window.musicLibrary.filter((t) => t.folder === folder);
-        document.getElementById("section-title").textContent = folder;
-        renderSongs(filtered);
-      };
-
-      window.filterByFavorites = function () {
-        const favorites = window.musicPlayer.state.favorites;
-        document.getElementById("section-title").textContent = "Favorites";
-        if (favorites.length === 0) {
-          document.getElementById("song-grid").innerHTML =
-            '<div class="empty-favorites-message">No favorites yet. Click the heart icon to add songs!</div>';
-        } else {
-          renderSongs(favorites);
-        }
-      };
-
-      // Search functionality
-      document.getElementById("search-input").addEventListener("input", (e) => {
-        const query = e.target.value.toLowerCase();
-        if (!query) {
-          renderSongs(window.musicLibrary);
-          document.getElementById("section-title").textContent = "All songs";
-          return;
-        }
-
-        const filtered = window.musicLibrary.filter(
-          (track) =>
-            track.title.toLowerCase().includes(query) ||
-            track.artist.toLowerCase().includes(query) ||
-            track.folder.toLowerCase().includes(query),
-        );
-        document.getElementById("section-title").textContent =
-          `Search results (${filtered.length})`;
-        renderSongs(filtered);
-      });
+      })();
     </script>
+
+    <script type="module" src="/assets/js/music-player-enhanced.js?v=5.0"></script>
   </body>
 </html>

@@ -4,8 +4,12 @@
    Spec: plans/design-element.md
    ================================================================ */
 
-html {
+/* `clip` keeps the page from scrolling sideways without making <body> a
+   scroll container, which would stop the section bar from sticking. */
+html,
+body {
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .cv {
@@ -72,9 +76,11 @@ html {
 }
 
 .cv-contacts {
-  display: grid;
-  gap: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
   margin-bottom: 1.5rem;
+  font-size: 0.9375rem;
 }
 
 .cv-actions {
@@ -116,9 +122,120 @@ html {
   border-color: var(--nitrogen-hover);
 }
 
+/* ---------- Filter and section bar ---------- */
+.cv-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 1.25rem 0 0;
+}
+
+.cv-filter-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.cv-filter-input {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  min-height: 40px;
+  padding: 0.5rem 0.75rem;
+  font: 400 0.9375rem/1.3 var(--font-body);
+  border-radius: var(--r-m);
+}
+
+.cv-filter-status {
+  flex-basis: 100%;
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 0.9375rem;
+  color: var(--graphite);
+}
+
+/* Sits under the site bar; moves to the top edge when that bar slides away */
+.cv-toc {
+  position: sticky;
+  top: 60px;
+  z-index: 5;
+  display: flex;
+  gap: 0;
+  margin-top: 0.75rem;
+  padding: 0.5rem 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  transition: top 0.2s ease;
+}
+
+body:has(#site-nav.is-hidden) .cv-toc {
+  top: 0;
+}
+
+.cv .cv-toc a {
+  flex: none;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--r-s);
+  color: var(--graphite);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.cv .cv-toc a:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+
+.cv .cv-toc a[aria-current] {
+  color: var(--nitrogen);
+  background: var(--nitrogen-wash);
+}
+
+.cv .tag[role="button"] {
+  cursor: pointer;
+}
+
+.cv .tag[role="button"]:hover,
+.cv .tag[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
 /* ---------- Sections ---------- */
 .cv-section {
   margin-top: 4.5rem;
+  padding: 0;
+  overflow: visible;
+  scroll-margin-top: 7rem;
+}
+
+.cv [hidden] {
+  display: none !important;
+}
+
+/* "#" link that appears beside a section heading on hover or focus */
+.cv-anchor {
+  margin-left: 0.5rem;
+  color: var(--graphite);
+  font-family: var(--font-body);
+  font-weight: 500;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.cv-section > h2:hover .cv-anchor,
+.cv-anchor:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .cv-anchor {
+    display: none;
+  }
 }
 
 .cv-section > h2 {
@@ -234,9 +351,7 @@ html {
 
 .skill-bar-fill {
   height: 100%;
-  width: 0%;
   background: var(--nitrogen);
-  transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ---------- Awards ---------- */
@@ -245,6 +360,14 @@ html {
 }
 
 /* ---------- PDF ---------- */
+#pdf .cv-desc {
+  margin-bottom: 1rem;
+}
+
+.cv-pdf-frame {
+  margin-top: 1rem;
+}
+
 .cv-pdf {
   display: block;
   width: 100%;
@@ -314,8 +437,163 @@ html {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .skill-bar-fill {
-    transition: none;
+
+
+/* ---------- Print ----------
+   Black on white whatever the palette, no controls, compact rows.
+   "Print summary" (html.cv-print-brief) keeps titles and dates only. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 13mm 14mm;
+  }
+
+  /* Print tokens: the palette is overridden so a dark theme never prints dark */
+  html,
+  html[data-theme],
+  html[data-theme][data-palette],
+  body,
+  body[data-theme],
+  body[data-theme][data-palette] {
+    color-scheme: light;
+    --paper: white;
+    --surface: white;
+    --surface-2: white;
+    --ink: black;
+    --graphite: color-mix(in srgb, black 72%, white);
+    --rule: color-mix(in srgb, black 22%, white);
+    --rule-strong: color-mix(in srgb, black 45%, white);
+    --nitrogen: black;
+    --nitrogen-wash: white;
+    background: white !important;
+    color: black !important;
+  }
+
+  #navbar-container,
+  #navbar,
+  .cv-actions,
+  .cv-filter,
+  .cv-toc,
+  .cv-anchor,
+  .cv-footer,
+  .skill-bars,
+  .cv-skill-bars,
+  #pdf {
+    display: none !important;
+  }
+
+  .cv {
+    width: 100%;
+    padding: 0;
+    font-size: 9.5pt;
+    line-height: 1.38;
+  }
+
+  .cv-header {
+    padding-bottom: 8pt;
+  }
+
+  .cv-name {
+    font-size: 24pt;
+    margin-bottom: 4pt;
+  }
+
+  .cv-role,
+  .cv-affil {
+    font-size: 10.5pt;
+    margin-bottom: 2pt;
+  }
+
+  .cv-contacts {
+    margin: 4pt 0 0;
+    gap: 0 14pt;
+    font-size: 9pt;
+  }
+
+  .cv a {
+    color: black;
+    text-decoration: none;
+  }
+
+  .cv-section {
+    margin-top: 12pt;
+    break-inside: auto;
+  }
+
+  .cv-section > h2 {
+    margin-bottom: 4pt;
+    font-size: 13pt;
+    break-after: avoid;
+  }
+
+  .cv-group-title {
+    margin: 8pt 0 2pt;
+    font-size: 10pt;
+    break-after: avoid;
+  }
+
+  .cv-row {
+    grid-template-columns: 27mm minmax(0, 1fr);
+    gap: 0 10pt;
+    padding: 4pt 0;
+    break-inside: avoid;
+  }
+
+  .cv-date,
+  .cv-meta,
+  .cv-desc,
+  .cv-list-text {
+    font-size: 9pt;
+    line-height: 1.35;
+  }
+
+  .cv-title {
+    font-size: 10pt;
+    margin-bottom: 1pt;
+  }
+
+  .cv-meta {
+    margin-bottom: 2pt;
+  }
+
+  .cv-desc {
+    max-width: none;
+    margin-bottom: 2pt;
+    color: black;
+  }
+
+  .cv-tags {
+    display: block;
+    font-size: 8pt;
+    color: var(--graphite);
+  }
+
+  .cv .tag {
+    display: inline;
+    padding: 0;
+    border: 0;
+    font-size: 8pt;
+    color: var(--graphite);
+  }
+
+  .cv-tags .tag + .tag::before {
+    content: " \00b7  ";
+  }
+
+  .cv-pdf-frame {
+    display: none !important;
+  }
+
+  .cv-print-brief .cv-desc,
+  .cv-print-brief .cv-tags {
+    display: none !important;
+  }
+
+  .cv-print-brief .cv-row {
+    padding: 2pt 0;
+  }
+
+  .cv-print-brief .cv-section {
+    margin-top: 8pt;
   }
 }

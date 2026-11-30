@@ -64,6 +64,25 @@
         ]
       }
     </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Shuvam Banerji Seal",
+        "url": "https://shuvam-banerji-seal.github.io/",
+        "email": "mailto:sbs22ms076@iiserkol.ac.in",
+        "jobTitle": "BS-MS student, chemistry major and computer science minor",
+        "affiliation": {
+          "@type": "CollegeOrUniversity",
+          "name": "Indian Institute of Science Education and Research, Kolkata"
+        },
+        "sameAs": [
+          "https://github.com/Shuvam-Banerji-Seal",
+          "https://linkedin.com/in/mastersbs",
+          "https://orcid.org/0009-0000-0714-569X"
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="navbar-container"></div>
@@ -94,6 +113,8 @@
             class="btn btn-primary"
             >Download PDF</a
           >
+          <button type="button" class="btn" id="cv-print">Print full CV</button>
+          <button type="button" class="btn" id="cv-print-brief">Print summary</button>
           <a
             href="https://github.com/Shuvam-Banerji-Seal/My-CV"
             target="_blank"
@@ -104,7 +125,35 @@
         </div>
       </header>
 
-      <section class="cv-section" aria-labelledby="research-heading">
+      <div class="cv-filter" role="search">
+        <label class="cv-filter-label" for="cv-filter">Filter entries</label>
+        <input
+          type="search"
+          id="cv-filter"
+          class="cv-filter-input"
+          placeholder="Try RAG, LAMMPS, ECIR or 2025"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="cv-filter-status" id="cv-filter-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <nav class="cv-toc" id="cv-toc" aria-label="CV sections">
+        <a href="#research">Research</a>
+        <a href="#publications">Publications</a>
+        <a href="#thesis">Thesis</a>
+        <a href="#datasets">Datasets</a>
+        <a href="#companies">Companies</a>
+        <a href="#projects">Projects</a>
+        <a href="#leadership">Leadership</a>
+        <a href="#talks">Talks</a>
+        <a href="#education">Education</a>
+        <a href="#skills">Skills</a>
+        <a href="#honors">Honors</a>
+        <a href="#languages">Languages</a>
+      </nav>
+
+      <section class="cv-section" id="research" aria-labelledby="research-heading">
         <h2 id="research-heading">Research experience</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -170,7 +219,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="publications-heading">
+      <section class="cv-section" id="publications" aria-labelledby="publications-heading">
         <h2 id="publications-heading">Publications</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -270,7 +319,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="thesis-heading">
+      <section class="cv-section" id="thesis" aria-labelledby="thesis-heading">
         <h2 id="thesis-heading">Master's thesis (ongoing)</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -314,7 +363,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="datasets-heading">
+      <section class="cv-section" id="datasets" aria-labelledby="datasets-heading">
         <h2 id="datasets-heading">Open datasets</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -358,7 +407,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="companies-heading">
+      <section class="cv-section" id="companies" aria-labelledby="companies-heading">
         <h2 id="companies-heading">Companies</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -400,7 +449,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="projects-heading">
+      <section class="cv-section" id="projects" aria-labelledby="projects-heading">
         <h2 id="projects-heading">Projects</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -638,7 +687,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="leadership-heading">
+      <section class="cv-section" id="leadership" aria-labelledby="leadership-heading">
         <h2 id="leadership-heading">Professional and leadership</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -770,7 +819,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="talks-heading">
+      <section class="cv-section" id="talks" aria-labelledby="talks-heading">
         <h2 id="talks-heading">Talks and judging</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -836,7 +885,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="education-heading">
+      <section class="cv-section" id="education" aria-labelledby="education-heading">
         <h2 id="education-heading">Education</h2>
         <div class="cv-entries">
           <article class="cv-row">
@@ -870,7 +919,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="skills-heading">
+      <section class="cv-section" id="skills" aria-labelledby="skills-heading">
         <h2 id="skills-heading">Technical expertise</h2>
         <div class="cv-skill-bars">
           <h3 class="cv-group-title">Core proficiency</h3>
@@ -880,7 +929,7 @@
                 <span>Python</span><span>95%</span>
               </div>
               <div class="skill-bar-track">
-                <div class="skill-bar-fill" data-width="95"></div>
+                <div class="skill-bar-fill" style="width: 95%"></div>
               </div>
             </div>
             <div class="skill-bar-row">
@@ -888,7 +937,7 @@
                 <span>Machine learning and AI</span><span>90%</span>
               </div>
               <div class="skill-bar-track">
-                <div class="skill-bar-fill" data-width="90"></div>
+                <div class="skill-bar-fill" style="width: 90%"></div>
               </div>
             </div>
             <div class="skill-bar-row">
@@ -896,7 +945,7 @@
                 <span>Information retrieval</span><span>88%</span>
               </div>
               <div class="skill-bar-track">
-                <div class="skill-bar-fill" data-width="88"></div>
+                <div class="skill-bar-fill" style="width: 88%"></div>
               </div>
             </div>
             <div class="skill-bar-row">
@@ -904,7 +953,7 @@
                 <span>Computational chemistry</span><span>85%</span>
               </div>
               <div class="skill-bar-track">
-                <div class="skill-bar-fill" data-width="85"></div>
+                <div class="skill-bar-fill" style="width: 85%"></div>
               </div>
             </div>
             <div class="skill-bar-row">
@@ -912,7 +961,7 @@
                 <span>C / C++</span><span>82%</span>
               </div>
               <div class="skill-bar-track">
-                <div class="skill-bar-fill" data-width="82"></div>
+                <div class="skill-bar-fill" style="width: 82%"></div>
               </div>
             </div>
           </div>
@@ -945,7 +994,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="awards-heading">
+      <section class="cv-section" id="honors" aria-labelledby="awards-heading">
         <h2 id="awards-heading">Achievements and honors</h2>
         <div class="cv-award-group">
           <h3 class="cv-group-title">Hackathons</h3>
@@ -1021,7 +1070,7 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="languages-heading">
+      <section class="cv-section" id="languages" aria-labelledby="languages-heading">
         <h2 id="languages-heading">Languages</h2>
         <div class="cv-entries">
           <div class="cv-row">
@@ -1039,14 +1088,23 @@
         </div>
       </section>
 
-      <section class="cv-section" aria-labelledby="pdf-heading">
+      <section class="cv-section" id="pdf" aria-labelledby="pdf-heading">
         <h2 id="pdf-heading">Full CV (PDF)</h2>
-        <iframe
-          src="https://docs.google.com/viewer?url=https%3A%2F%2Fgithub.com%2FShuvam-Banerji-Seal%2FMy-CV%2Fraw%2Fmain%2FShuvam_Banerji_Seal_CV.pdf&embedded=true"
-          title="Resume PDF"
-          class="cv-pdf"
-          loading="lazy"
-        ></iframe>
+        <p class="cv-desc">
+          The PDF is the same CV typeset in LaTeX. The preview loads from
+          Google Docs only when you ask for it.
+        </p>
+        <div class="cv-actions" id="cv-pdf-actions">
+          <button type="button" class="btn" id="cv-pdf-toggle" aria-expanded="false" aria-controls="cv-pdf-frame">Show PDF preview</button>
+          <a
+            href="https://github.com/Shuvam-Banerji-Seal/My-CV/raw/main/Shuvam_Banerji_Seal_CV.pdf"
+            class="btn"
+            target="_blank"
+            rel="noopener"
+            >Open PDF in a new tab</a
+          >
+        </div>
+        <div id="cv-pdf-frame" class="cv-pdf-frame" hidden></div>
       </section>
     </main>
 
@@ -1072,30 +1130,6 @@
 
     <script type="module" src="../assets/js/main.js"></script>
     <script type="module" src="../assets/js/enhanced.js"></script>
-    <script>
-      document.getElementById("year").textContent = new Date().getFullYear();
-      if (typeof lucide !== "undefined") lucide.createIcons();
-      (function () {
-        var bars = document.querySelector(".skill-bars");
-        if (!bars) return;
-        var fills = bars.querySelectorAll(".skill-bar-fill");
-        var io = new IntersectionObserver(
-          function (entries) {
-            if (
-              entries.some(function (e) {
-                return e.isIntersecting;
-              })
-            ) {
-              fills.forEach(function (el) {
-                el.style.width = (el.getAttribute("data-width") || "0") + "%";
-              });
-              io.disconnect();
-            }
-          },
-          { threshold: 0.15 },
-        );
-        io.observe(bars);
-      })();
-    </script>
+    <script type="module" src="../assets/js/resume.js"></script>
   </body>
 </html>

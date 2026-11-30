@@ -68,7 +68,7 @@
     <!-- Marked.js for Markdown parsing -->
     <script
       defer
-      src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"
+      src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"
     ></script>
     <!-- KaTeX for math rendering -->
     <link
@@ -91,48 +91,80 @@
     <link rel="stylesheet" href="../assets/css/chemistry-theme.css" />
     <link rel="stylesheet" href="../assets/css/overrides.css" />
 
-    <!-- Cache Control -->
-    <meta
-      http-equiv="Cache-Control"
-      content="no-cache, no-store, must-revalidate"
-    />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
     <style>
+      /* Reader: a toolbar, a side panel (find, contents, bookmarks) and the text */
       .reader-wrapper {
         width: var(--container);
+        max-width: none;
         margin: 0 auto;
-        padding: 6rem 0 3rem;
+        padding: 5.5rem 0 3rem;
       }
+      /* theme.css clips sideways overflow with `hidden`, which turns <body> into a
+         scroll container and stops the side panel sticking. `clip` does not. */
+      html,
+      body {
+        overflow-x: hidden;
+        overflow-x: clip;
+      }
+      /* chemistry-theme.css numbers every <ol> with a ::before; the reader uses
+         real list markers (book text) and plain rows (contents) instead. */
+      .reader-wrapper ol li {
+        padding-left: 0;
+        counter-increment: none;
+      }
+      .reader-wrapper ol li::before {
+        content: none;
+      }
+      .read-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        z-index: 60;
+        background: transparent;
+        pointer-events: none;
+      }
+      .read-progress-fill {
+        height: 100%;
+        width: 0;
+        background: var(--nitrogen);
+      }
+      .vh {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      /* Toolbar */
       .reader-controls {
+        position: relative;
+        display: grid;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        margin-bottom: 1.5rem;
         background: var(--surface);
         border: 1px solid var(--rule);
         border-radius: var(--r-l);
-        padding: 1.25rem 1.5rem;
-        margin-bottom: 1.5rem;
       }
       .control-row {
         display: flex;
-        gap: 0.75rem 1rem;
-        align-items: center;
-        margin-bottom: 1rem;
         flex-wrap: wrap;
-      }
-      .control-row:last-child {
-        margin-bottom: 0;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
       }
       .control-label {
         font-weight: 600;
-        min-width: 120px;
         color: var(--ink);
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
       }
       .book-select,
       .chapter-select {
-        flex: 1;
-        min-width: 200px;
+        flex: 1 1 14rem;
+        min-width: 0;
+        min-height: 40px;
         padding: 0.5rem 0.75rem;
         border: 1px solid var(--rule-strong);
         border-radius: var(--r-m);
@@ -146,62 +178,266 @@
         opacity: 0.5;
         cursor: not-allowed;
       }
-      .book-select:focus,
-      .chapter-select:focus,
-      .setting-btn:focus-visible,
-      .pagination-btn:focus-visible {
-        outline: 2px solid var(--nitrogen);
-        outline-offset: 2px;
-      }
-      .reader-settings {
-        display: flex;
-        gap: 1rem;
-        flex-wrap: wrap;
+      .tool-btn,
+      .setting-btn,
+      .pagination-btn {
+        display: inline-flex;
         align-items: center;
-      }
-      .setting-group {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .setting-btn {
+        justify-content: center;
+        gap: 0.4rem;
         min-width: 40px;
         min-height: 40px;
         padding: 0.4rem 0.75rem;
         border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
         background: var(--surface);
         color: var(--ink);
-        border-radius: var(--r-m);
+        font: 600 0.9375rem/1.1 var(--font-body);
         cursor: pointer;
-        font: 600 1rem/1 var(--font-body);
-        transition: border-color 0.15s ease;
+        transition:
+          border-color 0.15s ease,
+          background 0.15s ease;
       }
+      .tool-btn:hover:not(:disabled),
       .setting-btn:hover {
         border-color: var(--ink);
+      }
+      .tool-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        background: var(--surface);
+        border-color: var(--rule-strong);
+      }
+      .tool-btn[aria-expanded="true"],
+      .tool-btn[aria-pressed="true"],
+      .setting-btn[aria-pressed="true"] {
+        background: var(--nitrogen-wash);
+        border-color: var(--nitrogen);
+        color: var(--ink);
+      }
+      .tool-btn svg,
+      .setting-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+      .tool-btn:focus-visible,
+      .setting-btn:focus-visible,
+      .pagination-btn:focus-visible,
+      .book-select:focus-visible,
+      .chapter-select:focus-visible {
+        outline: 2px solid var(--nitrogen);
+        outline-offset: 2px;
+      }
+      .reader-status {
+        margin-left: auto;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Text settings (floats over the page) */
+      .settings-panel {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        z-index: 20;
+        width: min(26rem, 100%);
+        display: grid;
+        gap: 1rem;
+        padding: 1.25rem;
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: var(--r-l);
+        box-shadow: var(--lift);
+      }
+      .settings-panel[hidden] {
+        display: none;
+      }
+      .setting-row {
+        display: grid;
+        gap: 0.4rem;
+      }
+      .setting-row > .setting-name {
+        font-weight: 600;
+        font-size: 0.9375rem;
+        color: var(--ink);
+      }
+      .seg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
       }
       .font-size-display {
         min-width: 56px;
         text-align: center;
         font-weight: 600;
         color: var(--graphite);
+        font-variant-numeric: tabular-nums;
       }
+      .size-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      #reader-theme {
+        min-height: 40px;
+        padding: 0.4rem 0.6rem;
+        font: 400 1rem/1.3 var(--font-body);
+      }
+
+      /* Layout: side panel + text */
+      .reader-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.5rem;
+        align-items: start;
+      }
+      .reader-layout[data-doc="open"][data-side="open"] {
+        grid-template-columns: 19rem minmax(0, 1fr);
+      }
+      .reader-side {
+        position: sticky;
+        top: 5rem;
+        max-height: calc(100dvh - 6rem);
+        overflow-y: auto;
+        display: none;
+        gap: 1.5rem;
+        padding-right: 0.5rem;
+      }
+      .reader-layout[data-doc="open"][data-side="open"] .reader-side {
+        display: grid;
+      }
+      .side-block h2 {
+        margin: 0 0 0.5rem;
+        font-family: var(--font-body);
+        font-stretch: 100%;
+        font-size: 0.9375rem;
+        font-weight: 650;
+        color: var(--graphite);
+      }
+      .find-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 0.4rem;
+      }
+      .find-row input {
+        width: 100%;
+        min-width: 0;
+        min-height: 40px;
+        padding: 0.4rem 0.6rem;
+        font: 400 1rem/1.3 var(--font-body);
+      }
+      .find-count {
+        margin-top: 0.4rem;
+        min-height: 1.4em;
+        font-size: 0.875rem;
+        color: var(--graphite);
+      }
+      .toc-list,
+      .bookmark-list,
+      .toc-list li,
+      .bookmark-list li,
+      .start-list,
+      .start-list li {
+        list-style: none;
+      }
+      .toc-list,
+      .bookmark-list {
+        margin: 0;
+        padding: 0;
+      }
+      .toc-list a {
+        display: block;
+        padding: 0.3rem 0.5rem;
+        border-radius: var(--r-s);
+        color: var(--graphite);
+        font-size: 0.9375rem;
+        line-height: 1.35;
+        text-decoration: none;
+      }
+      .toc-list a:hover {
+        background: var(--surface-2);
+        color: var(--ink);
+      }
+      .toc-list a[aria-current="location"] {
+        background: var(--nitrogen-wash);
+        color: var(--ink);
+      }
+      .toc-list .toc-3 a {
+        padding-left: 1.25rem;
+      }
+      .toc-empty,
+      .bookmark-empty {
+        font-size: 0.9375rem;
+        color: var(--graphite);
+      }
+      .bookmark-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.25rem;
+        border-top: 1px solid var(--rule);
+      }
+      .bookmark-list li:first-child {
+        border-top: 0;
+      }
+      .bookmark-go {
+        flex: 1;
+        min-width: 0;
+        padding: 0.4rem 0.5rem;
+        border: 0;
+        background: none;
+        color: var(--ink);
+        text-align: left;
+        font: 400 0.9375rem/1.35 var(--font-body);
+        cursor: pointer;
+        border-radius: var(--r-s);
+      }
+      .bookmark-go:hover {
+        background: var(--surface-2);
+      }
+      .bookmark-go small {
+        display: block;
+        color: var(--graphite);
+        font-size: 0.8125rem;
+      }
+      .bookmark-del {
+        min-width: 36px;
+        min-height: 36px;
+        border: 0;
+        background: none;
+        color: var(--graphite);
+        cursor: pointer;
+        border-radius: var(--r-s);
+        font: 500 0.9375rem/1 var(--font-body);
+      }
+      .bookmark-del:hover {
+        color: var(--oxygen-text);
+        background: var(--surface-2);
+      }
+      .side-add {
+        margin-bottom: 0.5rem;
+      }
+
+      /* The text */
       .reader-content {
+        min-width: 0;
         background: var(--surface);
         border: 1px solid var(--rule);
         border-radius: var(--r-l);
         padding: 3.5rem clamp(1.25rem, 5vw, 4.5rem);
-        min-height: 600px;
-        font-family: var(--font-body);
+        min-height: 520px;
+        font-family: var(--reading-font, var(--font-body));
         font-size: var(--font-size, 18px);
-        line-height: 1.65;
+        line-height: var(--leading, 1.65);
         color: var(--ink);
       }
-      .reader-content > * {
-        max-width: 68ch;
+      .reader-content > .chapter-content > * {
+        max-width: var(--measure, 68ch);
       }
       .reader-content h1,
       .reader-content h2,
-      .reader-content h3 {
+      .reader-content h3,
+      .reader-content h4 {
         font-family: var(--font-display);
         font-stretch: 68%;
         font-weight: 760;
@@ -209,6 +445,7 @@
         letter-spacing: -0.01em;
         color: var(--ink);
         margin: 1.8em 0 0.6em;
+        scroll-margin-top: 5rem;
       }
       .reader-content h1 {
         font-size: 2.125rem;
@@ -219,14 +456,34 @@
       .reader-content h3 {
         font-size: 1.3125rem;
       }
+      .reader-content h4 {
+        font-size: 1.125rem;
+      }
       .reader-content p {
         margin-bottom: 1.2em;
+      }
+      .reader-content ul,
+      .reader-content ol {
+        margin: 0 0 1.2em 1.4em;
+      }
+      .reader-content ul {
+        list-style: disc;
+      }
+      .reader-content ol {
+        list-style: decimal;
+      }
+      .reader-content li + li {
+        margin-top: 0.3em;
       }
       .reader-content a {
         color: var(--nitrogen);
         text-decoration: underline;
         text-decoration-thickness: 1px;
         text-underline-offset: 0.18em;
+      }
+      .reader-content img {
+        max-width: 100%;
+        height: auto;
       }
       .reader-content code {
         background: var(--surface-2);
@@ -250,6 +507,20 @@
         padding: 0;
         font-size: inherit;
       }
+      .reader-content table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        margin: 1.4em 0;
+        border-collapse: collapse;
+        font-size: 0.9375em;
+      }
+      .reader-content th,
+      .reader-content td {
+        padding: 0.4rem 0.75rem;
+        border: 1px solid var(--rule);
+        text-align: left;
+      }
       .reader-content blockquote {
         border-left: 2px solid var(--rule);
         padding-left: 1.25rem;
@@ -261,6 +532,14 @@
         border-top: 1px solid var(--rule);
         margin: 2em 0;
       }
+      .reader-content .katex-display {
+        overflow-x: auto;
+        overflow-y: hidden;
+      }
+      .reader-content mark.find-hit.current {
+        outline: 2px solid var(--nitrogen);
+        outline-offset: 1px;
+      }
       .chapter-header {
         margin-bottom: 2.5rem;
         padding-bottom: 1.5rem;
@@ -271,41 +550,87 @@
         font-size: 0.9375rem;
         margin-bottom: 0.75rem;
       }
-      .chapter-title-main {
-        font-size: 2.75rem;
+      .reader-content .chapter-title-main {
+        font-size: clamp(2.125rem, 6vw, 2.75rem);
         margin: 0 0 0.5rem;
       }
-      .chapter-subtitle {
+      .reader-content .chapter-subtitle {
         font-size: 1.3125rem;
         font-weight: 500;
         font-stretch: 100%;
         font-family: var(--font-body);
+        letter-spacing: 0;
         color: var(--graphite);
         margin: 0;
       }
-      .reader-status {
+      .chapter-meta {
+        margin-top: 0.75rem;
+        font-size: 0.9375rem;
+        color: var(--graphite);
+      }
+      .reader-status-msg {
         text-align: center;
         padding: 3rem 1rem;
         color: var(--graphite);
       }
       .reader-status-error {
-        color: var(--oxygen);
+        color: var(--oxygen-text);
       }
-      .empty-state {
-        text-align: center;
-        padding: 4rem 1rem;
+      .reader-status-msg .btn {
+        margin-top: 1rem;
+      }
+
+      /* Start screen */
+      .start {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 1rem 0;
+      }
+      .start h2 {
+        margin: 0 0 0.5rem;
+        font-size: 1.875rem;
+      }
+      .start p {
         color: var(--graphite);
       }
-      .empty-state h2 {
-        font-family: var(--font-display);
-        font-stretch: 68%;
-        font-size: 1.625rem;
+      .start-list {
+        margin: 1.5rem 0 0;
+        padding: 0;
+      }
+      .start-list li {
+        border-top: 1px solid var(--rule);
+      }
+      .start-list li:last-child {
+        border-bottom: 1px solid var(--rule);
+      }
+      .start-list button {
+        display: grid;
+        gap: 0.15rem;
+        width: 100%;
+        padding: 0.875rem 0.25rem;
+        border: 0;
+        background: none;
         color: var(--ink);
-        margin: 0.75rem 0 0.5rem;
+        text-align: left;
+        font: 600 1.0625rem/1.3 var(--font-body);
+        cursor: pointer;
       }
-      .empty-state i {
-        opacity: 0.5;
+      .start-list button:hover .start-title {
+        color: var(--nitrogen);
       }
+      .start-list small {
+        font: 400 0.9375rem/1.4 var(--font-body);
+        color: var(--graphite);
+      }
+      .start-hint {
+        margin-top: 1.5rem;
+        font-size: 0.9375rem;
+      }
+      .reader-layout.is-drop .reader-content {
+        border-color: var(--nitrogen);
+        border-style: dashed;
+      }
+
       .pagination {
         display: flex;
         justify-content: space-between;
@@ -315,18 +640,9 @@
         border-top: 1px solid var(--rule);
       }
       .pagination-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        min-height: 40px;
-        padding: 0.5rem 1rem;
         background: var(--nitrogen);
+        border-color: var(--nitrogen);
         color: var(--on-nitrogen);
-        border: 1px solid var(--nitrogen);
-        border-radius: var(--r-m);
-        cursor: pointer;
-        font: 600 0.9375rem/1.2 var(--font-body);
-        transition: background 0.15s ease;
       }
       .pagination-btn:hover:not(:disabled) {
         background: var(--nitrogen-hover);
@@ -336,33 +652,66 @@
         opacity: 0.4;
         cursor: not-allowed;
       }
+
+      /* Narrow screens: the side panel becomes a drawer */
+      @media (max-width: 1023px) {
+        .reader-layout[data-doc="open"][data-side="open"] {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .reader-layout[data-doc="open"][data-side="open"] .reader-side {
+          position: fixed;
+          z-index: 70;
+          top: 60px;
+          right: 0;
+          bottom: 0;
+          width: min(22rem, 100%);
+          max-height: none;
+          padding: 1.25rem;
+          align-content: start;
+          background: var(--surface);
+          border-left: 1px solid var(--rule);
+          box-shadow: var(--lift);
+        }
+      }
       @media (max-width: 768px) {
         .reader-wrapper {
-          padding: 5.5rem 0 1.5rem;
+          padding: 5rem 0 1.5rem;
         }
         .reader-content {
           padding: 2rem 1.25rem;
         }
-        .control-row {
-          flex-direction: column;
-          align-items: stretch;
+        .reader-status {
+          flex-basis: 100%;
+          margin-left: 0;
         }
-        .control-label {
-          min-width: auto;
-        }
-        .reader-settings {
-          justify-content: center;
+        .settings-panel {
+          position: fixed;
+          top: auto;
+          right: 0;
+          bottom: 0;
+          left: 0;
+          width: auto;
+          max-height: 80dvh;
+          overflow-y: auto;
+          border-radius: var(--r-l) var(--r-l) 0 0;
         }
       }
       @media print {
         .reader-controls,
+        .reader-side,
         .pagination,
+        .read-progress,
         #navbar-container {
           display: none !important;
+        }
+        .reader-layout {
+          display: block !important;
         }
         .reader-content {
           border: none;
           padding: 0;
+          color: black;
+          background: white;
         }
       }
     </style>
@@ -373,155 +722,126 @@
     <div id="navbar-container"></div>
     <script type="module" src="../assets/js/navbar.js"></script>
 
+    <div class="read-progress" aria-hidden="true">
+      <div class="read-progress-fill" id="read-progress-fill"></div>
+    </div>
+
     <div class="reader-wrapper">
-      <div class="reader-controls">
+      <div class="reader-controls" role="toolbar" aria-label="Reader controls">
         <div class="control-row">
-          <span class="control-label">
-            <i data-lucide="book-open" class="inline w-5 h-5"></i> Book
-          </span>
+          <label class="control-label" for="book-select">Book</label>
           <select class="book-select" id="book-select">
             <option value="">Select a book</option>
             <option value="sample">Sample book</option>
           </select>
-        </div>
-
-        <div class="control-row">
-          <span class="control-label">
-            <i data-lucide="bookmark" class="inline w-5 h-5"></i> Chapter
-          </span>
+          <label class="control-label" for="chapter-select">Chapter</label>
           <select class="chapter-select" id="chapter-select" disabled>
             <option value="">Select a chapter</option>
           </select>
         </div>
 
         <div class="control-row">
-          <span class="control-label">
-            <i data-lucide="settings" class="inline w-5 h-5"></i> Settings
-          </span>
-          <div class="reader-settings">
-            <div class="setting-group">
-              <button
-                class="setting-btn"
-                onclick="changeFontSize(-2)"
-                title="Decrease font size"
-              >
-                A-
-              </button>
+          <button type="button" class="tool-btn" id="side-toggle" aria-expanded="true" aria-controls="reader-side" disabled>
+            <i data-lucide="list" aria-hidden="true"></i> Contents
+          </button>
+          <button type="button" class="tool-btn" id="bookmark-btn" title="Bookmark this position (b)" disabled>
+            <i data-lucide="bookmark-plus" aria-hidden="true"></i> Bookmark
+          </button>
+          <button type="button" class="tool-btn" id="settings-toggle" aria-expanded="false" aria-controls="settings-panel" title="Text size, font, width and colour">
+            <i data-lucide="a-large-small" aria-hidden="true"></i> Text
+          </button>
+          <button type="button" class="tool-btn" id="open-btn" title="Read a Markdown file from your computer">
+            <i data-lucide="file-up" aria-hidden="true"></i> Open a file
+          </button>
+          <input type="file" id="open-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden />
+          <button type="button" class="tool-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch light and dark">
+            <i data-lucide="moon" aria-hidden="true"></i>
+          </button>
+          <span class="reader-status" id="reader-status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="settings-panel" id="settings-panel" role="group" aria-label="Text settings" hidden>
+          <div class="setting-row">
+            <span class="setting-name" id="size-label">Text size</span>
+            <div class="size-row" role="group" aria-labelledby="size-label">
+              <button class="setting-btn" type="button" data-size="-2" aria-label="Smaller text">A-</button>
               <span class="font-size-display" id="font-size-display">18px</span>
-              <button
-                class="setting-btn"
-                onclick="changeFontSize(2)"
-                title="Increase font size"
-              >
-                A+
-              </button>
+              <button class="setting-btn" type="button" data-size="2" aria-label="Larger text">A+</button>
             </div>
-            <button
-              class="setting-btn"
-              onclick="toggleTheme()"
-              title="Toggle theme"
-            >
-              <i data-lucide="sun"></i>
-            </button>
+          </div>
+          <div class="setting-row">
+            <span class="setting-name" id="font-label">Typeface</span>
+            <div class="seg" role="group" aria-labelledby="font-label">
+              <button class="setting-btn" type="button" data-setting="font" data-value="sans">Sans</button>
+              <button class="setting-btn" type="button" data-setting="font" data-value="serif">Serif</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="setting-name" id="leading-label">Line spacing</span>
+            <div class="seg" role="group" aria-labelledby="leading-label">
+              <button class="setting-btn" type="button" data-setting="leading" data-value="tight">Tight</button>
+              <button class="setting-btn" type="button" data-setting="leading" data-value="normal">Normal</button>
+              <button class="setting-btn" type="button" data-setting="leading" data-value="loose">Loose</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span class="setting-name" id="measure-label">Line length</span>
+            <div class="seg" role="group" aria-labelledby="measure-label">
+              <button class="setting-btn" type="button" data-setting="measure" data-value="narrow">Narrow</button>
+              <button class="setting-btn" type="button" data-setting="measure" data-value="medium">Medium</button>
+              <button class="setting-btn" type="button" data-setting="measure" data-value="wide">Wide</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label class="setting-name" for="reader-theme">Colours</label>
+            <select id="reader-theme"></select>
+          </div>
+          <div class="setting-row seg">
+            <button class="setting-btn" type="button" id="settings-reset">Reset to defaults</button>
+            <button class="setting-btn" type="button" id="settings-close">Done</button>
           </div>
         </div>
       </div>
 
-      <div class="reader-content" id="reader-content">
-        <div class="empty-state">
-          <div>
-            <i
-              data-lucide="book-open"
-              class="w-16 h-16 mx-auto mb-4 opacity-30"
-            ></i>
+      <div class="reader-layout" id="reader-layout" data-doc="none" data-side="open">
+        <aside class="reader-side" id="reader-side" aria-label="Find, contents and bookmarks">
+          <div class="side-block">
+            <h2 id="find-title">Find in chapter</h2>
+            <div class="find-row" role="search">
+              <input type="search" id="find-input" aria-labelledby="find-title" placeholder="Search this chapter" autocomplete="off" spellcheck="false" />
+              <button type="button" class="setting-btn" id="find-prev" aria-label="Previous match">&#8593;</button>
+              <button type="button" class="setting-btn" id="find-next" aria-label="Next match">&#8595;</button>
+            </div>
+            <p class="find-count" id="find-count" role="status" aria-live="polite"></p>
           </div>
-          <h2>Welcome to E-Reader</h2>
-          <p>Select a book from the dropdown above to start reading.</p>
+          <div class="side-block">
+            <h2>Contents</h2>
+            <ol class="toc-list" id="toc-list"></ol>
+          </div>
+          <div class="side-block">
+            <h2>Bookmarks</h2>
+            <ul class="bookmark-list" id="bookmark-list"></ul>
+          </div>
+          <p class="toc-empty">
+            Keys: [ and ] change chapter, f finds, b bookmarks, c shows or
+            hides this panel, + and - change the text size.
+          </p>
+        </aside>
+
+        <div class="reader-content" id="reader-content">
+          <div class="start">
+            <h2>Choose something to read</h2>
+            <p>
+              Pick a book above, or open a Markdown file from your computer, or
+              drop one here. Maths and code are rendered. The reader remembers
+              where you stopped, and keeps your bookmarks and text settings in
+              this browser.
+            </p>
+          </div>
         </div>
       </div>
     </div>
 
     <script type="module" src="../assets/js/reader.js"></script>
-    <script>
-      // Initialize Lucide icons (wait for deferred CDN script to load)
-      if (typeof lucide !== "undefined") {
-        lucide.createIcons();
-      } else {
-        window.addEventListener("load", () => {
-          if (typeof lucide !== "undefined") lucide.createIcons();
-        });
-      }
-
-      let currentFontSize = 18;
-      let currentBook = null;
-
-      function changeFontSize(delta) {
-        currentFontSize = Math.max(14, Math.min(28, currentFontSize + delta));
-        document
-          .getElementById("reader-content")
-          .style.setProperty("--font-size", currentFontSize + "px");
-        document.getElementById("font-size-display").textContent =
-          currentFontSize + "px";
-      }
-
-      function toggleTheme() {
-        const root = document.documentElement;
-        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        root.setAttribute("data-theme", next);
-        document.body.setAttribute("data-theme", next);
-        root.style.colorScheme = next;
-        try {
-          localStorage.setItem("theme", next);
-        } catch (e) {}
-      }
-
-      // Initialize
-      document
-        .getElementById("book-select")
-        .addEventListener("change", function () {
-          const bookId = this.value;
-          if (bookId === "sample") {
-            // Load sample content
-            const content = `
-# Sample Chapter
-
-This is a sample book to demonstrate the E-Reader functionality.
-
-## Introduction
-
-The E-Reader shows chapters as formatted text with:
-
-- Clean, book-like typography
-- Adjustable font sizes
-- Dark/light theme toggle
-- Markdown support with math rendering
-
-## Features
-
-You can write **bold text**, *italic text*, and even \`inline code\`.
-
-### Code Blocks
-
-\`\`\`python
-def hello_world():
-    print("Hello from E-Reader!")
-\`\`\`
-
-### Mathematics
-
-KaTeX renders equations such as:
-$$E = mc^2$$
-
-> "The best way to predict the future is to invent it." - Alan Kay
-
-Enjoy reading!
-                `;
-
-            document.getElementById("reader-content").innerHTML =
-              marked.parse(content);
-            document.getElementById("chapter-select").disabled = false;
-          }
-        });
-    </script>
   </body>
 </html>
