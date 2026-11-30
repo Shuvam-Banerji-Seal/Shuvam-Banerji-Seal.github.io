@@ -229,6 +229,11 @@
         flex-wrap: wrap;
         pointer-events: none;
       }
+      /* the air guitar's chord pad sits along the top edge */
+      .wc-stage.guitar-view .wc-hud {
+        top: auto;
+        bottom: 0.75rem;
+      }
       .hud-chip {
         font-family: var(--font-mono);
         font-size: 0.75rem;
@@ -1026,6 +1031,113 @@
               />
             </label>
           </div>
+          <div class="guitar-bar" role="group" aria-label="Sound and playing options">
+            <label class="guitar-slider" for="voice-select">
+              Sound
+              <select class="wc-select" id="voice-select">
+                <option value="steel">Steel acoustic</option>
+                <option value="nylon">Nylon</option>
+                <option value="electric">Clean electric</option>
+                <option value="overdrive">Overdrive</option>
+              </select>
+            </label>
+            <label class="guitar-slider" for="capo-select">
+              Capo
+              <select class="wc-select" id="capo-select">
+                <option value="0">None</option>
+                <option value="1">Fret 1</option>
+                <option value="2">Fret 2</option>
+                <option value="3">Fret 3</option>
+                <option value="4">Fret 4</option>
+                <option value="5">Fret 5</option>
+                <option value="6">Fret 6</option>
+                <option value="7">Fret 7</option>
+              </select>
+            </label>
+            <label class="guitar-slider" for="chord-more">
+              More chords
+              <select class="wc-select" id="chord-more">
+                <option value="">Choose a chord</option>
+                <optgroup label="Major and minor">
+                  <option value="A">A</option>
+                  <option value="F">F</option>
+                  <option value="Bm">Bm</option>
+                </optgroup>
+                <optgroup label="Sevenths">
+                  <option value="A7">A7</option>
+                  <option value="B7">B7</option>
+                  <option value="C7">C7</option>
+                  <option value="D7">D7</option>
+                  <option value="E7">E7</option>
+                  <option value="G7">G7</option>
+                  <option value="Am7">Am7</option>
+                  <option value="Cmaj7">Cmaj7</option>
+                  <option value="Fmaj7">Fmaj7</option>
+                </optgroup>
+                <optgroup label="Suspended and added">
+                  <option value="Asus2">Asus2</option>
+                  <option value="Dsus4">Dsus4</option>
+                  <option value="Gsus4">Gsus4</option>
+                  <option value="Cadd9">Cadd9</option>
+                </optgroup>
+              </select>
+            </label>
+            <label class="guitar-slider" for="strum-side">
+              Strumming hand
+              <select class="wc-select" id="strum-side">
+                <option value="either">Either hand</option>
+                <option value="right">Right side of the screen</option>
+                <option value="left">Left side of the screen</option>
+              </select>
+            </label>
+            <button class="wc-btn" id="rock-btn" type="button" aria-pressed="false" title="Power chords and overdrive. Hold index and little finger up for half a second, or press R.">
+              <i data-lucide="zap" aria-hidden="true"></i> Rock mode
+            </button>
+          </div>
+          <div class="guitar-bar" role="group" aria-label="Effects and string position">
+            <label class="guitar-slider" for="guitar-reverb">
+              Reverb
+              <input type="range" id="guitar-reverb" min="0" max="100" value="15" />
+            </label>
+            <label class="guitar-slider" for="guitar-drive">
+              Drive
+              <input type="range" id="guitar-drive" min="0" max="100" value="0" />
+            </label>
+            <label class="guitar-slider" for="guitar-top">
+              Strings start
+              <input type="range" id="guitar-top" min="14" max="60" value="34" />
+            </label>
+            <label class="guitar-slider" for="guitar-span">
+              Strings span
+              <input type="range" id="guitar-span" min="30" max="80" value="56" />
+            </label>
+          </div>
+          <div class="guitar-bar" role="group" aria-label="Practice">
+            <label class="guitar-slider" for="prog-select">
+              Progression
+              <select class="wc-select" id="prog-select">
+                <option value="">None</option>
+                <option value="G D Em C">G D Em C</option>
+                <option value="C G Am F">C G Am F</option>
+                <option value="Am F C G">Am F C G</option>
+                <option value="Am G F E">Am G F E</option>
+                <option value="Em C G D">Em C G D</option>
+                <option value="12-bar blues in E">12-bar blues in E</option>
+              </select>
+            </label>
+            <label class="guitar-slider" for="prog-beats">
+              Beats per chord
+              <select class="wc-select" id="prog-beats">
+                <option value="2">2</option>
+                <option value="4" selected>4</option>
+                <option value="8">8</option>
+              </select>
+            </label>
+            <button class="wc-btn" id="prog-btn" type="button" aria-pressed="false" title="Change chords with the metronome and show the next one">
+              <i data-lucide="repeat" aria-hidden="true"></i> Follow progression
+            </button>
+            <button class="wc-btn" id="rhythm-reset-btn" type="button">Reset timing score</button>
+          </div>
           <div class="wc-controls">
             <button class="wc-btn primary" id="guitar-enable-btn" type="button">
               <i data-lucide="hand" aria-hidden="true"></i> Enable hand tracking
@@ -1057,6 +1169,12 @@
             >
               <i data-lucide="disc-3" aria-hidden="true"></i> Record session
             </button>
+            <button class="wc-btn" id="export-midi-btn" type="button" disabled title="Save the notes you played as a MIDI file">
+              <i data-lucide="music" aria-hidden="true"></i> Export MIDI
+            </button>
+            <button class="wc-btn" id="guitar-reset-btn" type="button" title="Restore the default sound and settings">
+              Reset settings
+            </button>
           </div>
           <div
             class="guitar-status"
@@ -1066,10 +1184,19 @@
           >
             Point your hand at the camera and strum through the strings.
           </div>
+          <div class="guitar-status" id="rhythm-readout" role="status" aria-live="off">
+            Timing: turn on the metronome and strum to see how close you are to the beat.
+          </div>
           <p class="wc-hint">
-            Gestures: strum to play, tap a string to pick it, a flat palm
-            mutes, hold a note and wiggle for vibrato, raise two to five
-            fingers near the top of the frame to switch chord.
+            Strum across the strings, or tap a string to pick it. A closed fist
+            mutes. Pinch a string with thumb and index finger, then raise or
+            lower your hand to bend the note. Hold a fingertip on a ringing
+            string and wiggle it for vibrato. Point at a chord on the strip at
+            the top and hold, or raise two to five fingers. Hold index and
+            little finger up for half a second for rock mode. Choose a
+            strumming hand to play with both hands: one strums while the other
+            picks chords and bends. No camera model? Keys 1 to 8 pick a chord,
+            Up and Down strum and R toggles rock mode.
           </p>
         </div>
 
