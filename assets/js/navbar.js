@@ -97,7 +97,7 @@ const TOOL_GROUPS = [
     group: "Documents and research",
     items: [
       ["PDF Studio", "/pages/tools/pdf-studio.html", "Compress, merge, split, convert"],
-      ["Paper finder", "/pages/tools/paper-finder.html", "Semantic Scholar and arXiv"],
+      ["Paper finder", "/pages/tools/paper-finder.html", "Search eight scholarly indexes"],
       ["Reader", "/pages/reader.html", "Markdown, maths and e-books"],
       ["Mermaid editor", "/pages/mermaid-tool.html", "Diagrams from text"],
       ["Unit converter", "/pages/tools/unit-converter.html", "Scientific units"],
@@ -702,6 +702,12 @@ function initThemeToggle() {
       menuOpen = v;
       wrap.classList.toggle("is-open", v);
       btn.setAttribute("aria-expanded", String(v));
+      if (v) {
+        // Keep the popover inside the viewport on narrow screens.
+        pop.style.right = "";
+        const left = pop.getBoundingClientRect().left;
+        if (left < 12) pop.style.right = left - 12 + "px";
+      }
       if (v) (pop.querySelector('[aria-checked="true"]') || items()[0]).focus();
       else if (focusBtn) btn.focus();
     };

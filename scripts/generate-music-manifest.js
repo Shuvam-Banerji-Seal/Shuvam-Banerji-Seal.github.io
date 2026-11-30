@@ -5,7 +5,7 @@
  * Scans the assets_for_my_website/Music directory and creates a JSON manifest
  */
 
-import { existsSync, readdirSync, mkdirSync, writeFileSync } from 'fs';
+import { existsSync, readdirSync, mkdirSync, writeFileSync, statSync } from 'fs';
 import { join, dirname, extname, basename, relative } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -34,7 +34,8 @@ function scanMusicDirectory(dir, baseFolder = '') {
             } else if (item.isFile()) {
                 // Check if it's a music file
                 const ext = extname(item.name).toLowerCase();
-                if (['.mp3', '.opus', '.m4a', '.ogg', '.wav'].includes(ext)) {
+                // Skip empty files: they cannot play and the CDN answers 404.
+                if (['.mp3', '.opus', '.m4a', '.ogg', '.wav'].includes(ext) && statSync(fullPath).size > 0) {
                     // Extract metadata from filename and path
                     const folder = baseFolder || basename(dir);
                     const title = basename(item.name, ext);

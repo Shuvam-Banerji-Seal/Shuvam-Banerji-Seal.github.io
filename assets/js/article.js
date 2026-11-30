@@ -45,12 +45,24 @@ if (toc && matchMedia("(max-width: 1100px)").matches) toc.open = false;
 const links = new Map(Array.from(document.querySelectorAll(".toc a[href^='#']"), (a) => [decodeURIComponent(a.hash.slice(1)), a]));
 if (links.size) {
   const heads = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+  // A link in the contents scrolls its heading to scroll-padding-top + scroll-margin-top
+  // from the top; the reading line has to sit below that, or the click would leave the
+  // previous section marked.
+  const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   const mark = () => {
-    // The last heading that has scrolled past the top edge is the current one.
+    // The last heading that has scrolled past the reading line is the current one.
     let current = null;
     for (const h of heads) {
-      if (h.getBoundingClientRect().top <= 120) current = h;
+      const line = Math.max(120, pad + (parseFloat(getComputedStyle(h).scrollMarginTop) || 0) + 8);
+      if (h.getBoundingClientRect().top <= line) current = h;
       else break;
+    }
+    // At the very end the last sections cannot reach the reading line: take the
+    // linked heading if it is on screen, else the last heading on screen.
+    if (scrollY > 8 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) {
+      const onScreen = heads.filter((h) => h.getBoundingClientRect().top < innerHeight);
+      const linked = onScreen.find((h) => h.id === decodeURIComponent(location.hash.slice(1)));
+      current = linked || onScreen[onScreen.length - 1] || current;
     }
     links.forEach((a, id) => {
       if (current && id === current.id) a.setAttribute("aria-current", "location");

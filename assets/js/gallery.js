@@ -14,6 +14,15 @@ import { initMolecule } from "./molecule-figure.js";
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+// NFKD turns "3dz²" into "3dz2" and drops accents, so a typed id such as
+// "3dz2" finds the figure whose title shows the superscript.
+const fold = (s) =>
+  String(s || "")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
 const grid = $("#figure-grid");
 const cards = $$(".figure-card", grid).map((el) => ({
   el,
@@ -22,7 +31,7 @@ const cards = $$(".figure-card", grid).map((el) => ({
   titleHtml: $("h2", el).innerHTML.replace(/<span class="qn">.*?<\/span>/, ""),
   qn: ($(".qn", el) || {}).textContent || "",
   caption: ($("figcaption p", el) || {}).textContent || "",
-  text: el.textContent.toLowerCase().replace(/\s+/g, " "),
+  text: fold(`${el.id.replace(/^fig-/, "")} ${el.textContent}`),
 }));
 const byId = new Map(cards.map((c) => [c.id, c]));
 
@@ -35,7 +44,7 @@ const chips = $$(".chip[data-kind]");
 let kind = "all";
 
 function applyFilter() {
-  const terms = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const terms = fold(search.value).split(" ").filter(Boolean);
   let shown = 0;
   for (const c of cards) {
     const hit = (kind === "all" || c.kind === kind) && terms.every((t) => c.text.includes(t));
@@ -254,4 +263,8 @@ function fromHash() {
   if (m && byId.has(m[1])) openBox(m[1], null);
 }
 addEventListener("hashchange", fromHash);
-fromHash();
+// On load, wait for the page to finish starting up. enhanced.js adds its
+// page-transition class on DOMContentLoaded, which would otherwise drop focus
+// from a dialog opened before that and leave the arrow keys with nothing to act on.
+if (document.readyState === "complete") fromHash();
+else addEventListener("load", fromHash, { once: true });

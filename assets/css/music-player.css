@@ -325,7 +325,9 @@ button {
   margin-bottom: 4px;
 }
 
-.section-title {
+/* `.section-head` keeps this ahead of the homepage `.section-title` rules in
+   main.css and element.css, which the build can load after this file. */
+.section-head .section-title {
   flex: 1 1 auto;
   min-width: 0;
   font-family: var(--font-display);
@@ -955,12 +957,13 @@ button {
     padding-bottom: 180px;
   }
 
-  /* mobile-fixes.css restyles every text input at (0,1,1); match it here */
-  input.search-bar {
+  /* mobile-fixes.css restyles every text input at (0,1,1), and the build can
+     load it after this file, so these need to be more specific, not just equal. */
+  .search-wrap input.search-bar {
     padding: 10px 14px 10px 42px;
   }
 
-  input.side-filter {
+  .sidebar input.side-filter {
     width: calc(100% - 24px);
     padding: 6px 10px;
   }

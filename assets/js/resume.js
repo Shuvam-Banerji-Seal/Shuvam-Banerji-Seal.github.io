@@ -150,7 +150,17 @@ function initToc() {
     let found = null;
     for (const t of targets) {
       if (t.section.hidden) continue;
-      if (t.section.getBoundingClientRect().top <= line) found = t.a;
+      // A link in the bar scrolls its section to scroll-margin-top from the top edge;
+      // the reading line has to sit below that, or the click marks the previous section.
+      const landing = (parseFloat(getComputedStyle(t.section).scrollMarginTop) || 0) + 8;
+      if (t.section.getBoundingClientRect().top <= Math.max(line, landing)) found = t.a;
+    }
+    // At the very end of the page the last sections cannot reach the line: take the
+    // linked section if it is on screen, else the last one on screen.
+    if (scrollY > 8 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) {
+      const onScreen = targets.filter((t) => !t.section.hidden && t.section.getBoundingClientRect().top < innerHeight);
+      const linked = onScreen.find((t) => t.section.id === decodeURIComponent(location.hash.slice(1)));
+      found = (linked || onScreen[onScreen.length - 1] || { a: found }).a;
     }
     setCurrent(found);
     // Hide links to sections the filter has emptied.

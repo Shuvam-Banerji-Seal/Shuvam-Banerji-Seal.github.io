@@ -20,8 +20,31 @@ function htmlEntries() {
   return entries;
 }
 
+// Vite moves every extracted stylesheet link to the end of <head>, after any
+// inline <style>, so page-level styles written to follow site.css lose to
+// equal-specificity rules in the live build while dev shows the intended
+// cascade. Put the built stylesheet links back before the first inline style.
+function stylesheetsBeforeInlineStyle() {
+  return {
+    name: "stylesheets-before-inline-style",
+    enforce: "post",
+    transformIndexHtml(html) {
+      const head = /<head[^>]*>([\s\S]*?)<\/head>/i.exec(html);
+      if (!head || head[1].search(/<style[\s>]/i) < 0) return html;
+      const links = [];
+      const linkRe =
+        /\s*<link\b[^>]*rel="stylesheet"[^>]*href="\/assets\/[^"]*"[^>]*>|\s*<link\b[^>]*href="\/assets\/[^"]*"[^>]*rel="stylesheet"[^>]*>/gi;
+      let body = head[1].replace(linkRe, (m) => (links.push(m.trim()), ""));
+      if (!links.length) return html;
+      const at = body.search(/<style[\s>]/i);
+      body = body.slice(0, at) + links.join("\n    ") + "\n    " + body.slice(at);
+      return html.replace(head[1], () => body);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), stylesheetsBeforeInlineStyle()],
   root: ".",
   base: "/",
   publicDir: "public",

@@ -224,6 +224,7 @@ const R = {
   token: 0,
   userMoved: false,
   firstLoad: true,
+  notice: 0, // time until which a message stays in the status line
 };
 
 const els = {};
@@ -231,6 +232,18 @@ const progressKey = () => `${R.book.id}#${R.index}`;
 
 function setStatus(text) {
   els.status.textContent = text || "";
+}
+
+// A message ("Bookmark added.", "Opened notes.md ...") that the reading-progress
+// text, which is rewritten on every scroll and layout change, must not wipe at once.
+function setNotice(text, ms = 4000) {
+  R.notice = Date.now() + ms;
+  setStatus(text);
+  setTimeout(() => {
+    if (Date.now() < R.notice) return;
+    if (R.book) updateProgress();
+    else setStatus("");
+  }, ms + 50);
 }
 
 /* ---------- Start screen ---------- */
@@ -449,7 +462,8 @@ function updateProgress() {
   const seen = seenRatio();
   els.fill.style.width = `${(seen * 100).toFixed(1)}%`;
   const left = Math.ceil(((1 - seen) * R.words) / WORDS_PER_MIN);
-  setStatus(seen >= 0.995 ? "End of chapter" : `${Math.round(seen * 100)}% read, about ${Math.max(1, left)} min left`);
+  if (Date.now() >= R.notice)
+    setStatus(seen >= 0.995 ? "End of chapter" : `${Math.round(seen * 100)}% read, about ${Math.max(1, left)} min left`);
   updateTocCurrent();
   const key = progressKey();
   const entry = { r: topRatio(), done: seen >= 0.98, t: Date.now() };
@@ -604,7 +618,7 @@ function addBookmark() {
   const r = topRatio();
   const near = saved.bookmarks.find((b) => b.book === R.book.id && b.chapter === R.index && Math.abs(b.ratio - r) < 0.015);
   if (near) {
-    setStatus("Already bookmarked here.");
+    setNotice("Already bookmarked here.");
     return;
   }
   saved.bookmarks.push({
@@ -618,7 +632,7 @@ function addBookmark() {
   });
   persist();
   renderBookmarks();
-  setStatus("Bookmark added.");
+  setNotice("Bookmark added.");
   if (els.layout.dataset.side !== "open") toggleSide(true);
 }
 
@@ -731,7 +745,7 @@ async function openLocal(file) {
   try {
     text = await file.text();
   } catch (_) {
-    setStatus("That file could not be read.");
+    setNotice("That file could not be read.");
     return;
   }
   const id = `local:${file.name}:${text.length}`;
@@ -742,7 +756,7 @@ async function openLocal(file) {
     populateBooks();
   }
   await openBook(id, 0);
-  setStatus(`Opened ${file.name}. The file stays on your computer.`);
+  setNotice(`Opened ${file.name}. The file stays on your computer.`);
 }
 
 /* ---------- Events ---------- */

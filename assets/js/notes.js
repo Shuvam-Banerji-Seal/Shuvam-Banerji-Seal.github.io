@@ -5,15 +5,21 @@
  * by course, with search, a file-type filter and a semester filter.
  *
  * Data: /notes-index.json (a snapshot written by scripts/generate-notes-index.mjs)
- * is drawn first, then refreshed from the GitHub trees API when the browser
- * can reach it. The refresh is cached for six hours so a reload costs nothing
- * and the unauthenticated rate limit is never an issue.
+ * is drawn first. When the snapshot is more than a few days old it is refreshed
+ * from the GitHub trees API, if the browser can reach it. A good refresh is cached
+ * for six hours, and a failed one (the unauthenticated limit is 60 requests an hour
+ * per address) is remembered for fifteen minutes, so a reload never hammers the API
+ * and a fresh snapshot costs no request at all.
  */
 
 const REPO = "Shuvam-Banerji-Seal/My-Notes";
 const BRANCH = "main";
 const CACHE_KEY = "notes_tree_v1";
 const CACHE_MS = 6 * 60 * 60 * 1000;
+const FAIL_KEY = "notes_tree_fail_v1";
+const FAIL_MS = 15 * 60 * 1000;
+const FRESH_MS = 3 * 24 * 60 * 60 * 1000; // a snapshot younger than this is not refreshed
+const API_TIMEOUT_MS = 8000;
 const FIRST_ROWS = 40;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -92,7 +98,16 @@ async function loadSnapshot() {
   const res = await fetch("/notes-index.json", { cache: "no-cache" });
   if (!res.ok) throw new Error(`snapshot ${res.status}`);
   const data = await res.json();
-  return { files: data.files, label: `Snapshot from ${data.generated}.` };
+  return { files: data.files, label: `Snapshot from ${data.generated}.`, age: Date.now() - Date.parse(data.generated) };
+}
+
+function recentlyFailed() {
+  try {
+    const t = Number(sessionStorage.getItem(FAIL_KEY));
+    return t > 0 && Date.now() - t < FAIL_MS;
+  } catch (_) {
+    return false;
+  }
 }
 
 async function loadLive() {
@@ -104,12 +119,24 @@ async function loadLive() {
   } catch (_) {
     /* ignore a corrupt cache */
   }
-  const res = await fetch(`https://api.github.com/repos/${REPO}/git/trees/${BRANCH}?recursive=1`, {
-    headers: { Accept: "application/vnd.github+json" },
-  });
-  if (!res.ok) throw new Error(`github ${res.status}`);
-  const tree = await res.json();
-  if (tree.truncated) throw new Error("tree truncated");
+  if (recentlyFailed()) throw new Error("github refresh failed recently");
+  let tree;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/git/trees/${BRANCH}?recursive=1`, {
+      headers: { Accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`github ${res.status}`);
+    tree = await res.json();
+    if (tree.truncated) throw new Error("tree truncated");
+  } catch (err) {
+    try {
+      sessionStorage.setItem(FAIL_KEY, String(Date.now()));
+    } catch (_) {
+      /* storage blocked: the next load will simply try again */
+    }
+    throw err;
+  }
   const files = tree.tree
     .filter((t) => t.type === "blob" && keepFile(t.path))
     .map((t) => [t.path, t.size || 0]);
@@ -333,10 +360,13 @@ async function main() {
   try {
     snapshot = await loadSnapshot();
     setData(snapshot);
+    els.list.removeAttribute("aria-busy"); // the list is usable now; a refresh may follow
   } catch (_) {
     els.status.textContent = "Loading the file list from GitHub.";
   }
   try {
+    // A recent snapshot is good enough: no request, no console noise, no rate limit.
+    if (snapshot && snapshot.age < FRESH_MS) return;
     const live = await loadLive();
     if (!snapshot || live.files.length !== snapshot.files.length) setData(live);
     else {

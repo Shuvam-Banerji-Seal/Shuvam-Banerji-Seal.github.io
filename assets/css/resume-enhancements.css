@@ -5,9 +5,13 @@
    ================================================================ */
 
 /* `clip` keeps the page from scrolling sideways without making <body> a
-   scroll container, which would stop the section bar from sticking. */
-html,
-body {
+   scroll container, which would stop the section bar from sticking.
+   The selectors are deliberately a little more specific than the
+   `html { overflow-x: hidden }` rules in main.css, mobile-fixes.css and
+   theme.css: the build can place those sheets after this one, and any
+   `hidden` that wins turns <body> into a scroll container again. */
+html:root,
+html:root > body {
   overflow-x: hidden;
   overflow-x: clip;
 }

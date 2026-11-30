@@ -47,53 +47,55 @@
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/site.css" />
     <style>
+      /* Every rule is scoped with .site-page so it outranks the generic rules in site.css and
+         element.css whichever order the build loads the stylesheets and this block in. */
       [hidden] { display: none !important; }
-      .page-head { max-width: 760px; }
-      .page-links { flex-wrap: wrap; gap: 6px 20px; font-size: 15px; }
-      nav.page-links { margin: 16px 0 0; }
-      .crumbs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 0 0 20px; font-size: 14px; color: var(--graphite); }
-      .crumbs a { color: var(--graphite); }
-      .crumbs .sibs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-      .finder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 0; }
-      .finder .f-q, .finder .f-cat { grid-column: 1 / -1; }
-      .finder label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
-      .finder input, .finder select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 16px/1.2 var(--font-body); }
+      .site-page .page-head { max-width: 760px; }
+      .site-page .page-links { flex-wrap: wrap; gap: 6px 20px; font-size: 15px; }
+      .site-page nav.page-links { margin: 16px 0 0; }
+      .site-page .crumbs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 0 0 20px; font-size: 14px; color: var(--graphite); }
+      .site-page .crumbs a { color: var(--graphite); }
+      .site-page .crumbs .sibs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+      .site-page .finder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 0; }
+      .site-page .finder .f-q, .site-page .finder .f-cat { grid-column: 1 / -1; }
+      .site-page .finder label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .site-page .finder input, .site-page .finder select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 16px/1.2 var(--font-body); }
       @media (min-width: 900px) {
-        .finder { grid-template-columns: minmax(0, 1fr) 14rem 11rem 11rem; }
-        .finder .f-q, .finder .f-cat { grid-column: auto; }
-        .finder.in-cat { grid-template-columns: minmax(0, 1fr) 11rem 11rem; }
+        .site-page .finder { grid-template-columns: minmax(0, 1fr) 14rem 11rem 11rem; }
+        .site-page .finder .f-q, .site-page .finder .f-cat { grid-column: auto; }
+        .site-page .finder.in-cat { grid-template-columns: minmax(0, 1fr) 11rem 11rem; }
       }
-      .finder-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 8px 0 0; }
-      .finder-line .filter-status { margin: 0; }
-      .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 600 14px/1.4 var(--font-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
-      .link-btn:hover { text-decoration-thickness: 2px; }
-      .empty-note { margin: 32px 0 0; max-width: 60ch; color: var(--graphite); }
-      .api-rows { margin-top: 24px; border-top: 1px solid var(--ink); }
-      .api-rows > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 32px; }
-      .api-rows h2 { margin: 0; font: 650 18px/1.35 var(--font-body); overflow-wrap: anywhere; }
-      .api-rows p { margin: 0; color: var(--graphite); max-width: 68ch; overflow-wrap: anywhere; }
-      .api-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 14px; }
-      .api-meta .ok { color: var(--ink); font-weight: 600; }
+      .site-page .finder-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 8px 0 0; }
+      .site-page .finder-line .filter-status { margin: 0; }
+      .site-page .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 600 14px/1.4 var(--font-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
+      .site-page .link-btn:hover { text-decoration-thickness: 2px; }
+      .site-page .empty-note { margin: 32px 0 0; max-width: 60ch; color: var(--graphite); }
+      .site-page .api-rows { margin-top: 24px; border-top: 1px solid var(--ink); }
+      .site-page .api-rows > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 32px; }
+      .site-page .api-rows h2 { margin: 0; font: 650 18px/1.35 var(--font-body); overflow-wrap: anywhere; }
+      .site-page .api-rows p { margin: 0; color: var(--graphite); max-width: 68ch; overflow-wrap: anywhere; }
+      .site-page .api-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 14px; }
+      .site-page .api-meta .ok { color: var(--ink); font-weight: 600; }
       @media (min-width: 860px) {
-        .api-rows > li { grid-template-columns: minmax(0, 1fr) 19rem; }
-        .api-rows .api-meta { grid-column: 2; grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
+        .site-page .api-rows > li { grid-template-columns: minmax(0, 1fr) 19rem; }
+        .site-page .api-rows .api-meta { grid-column: 2; grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
       }
-      .cats { column-width: 17rem; column-gap: 40px; margin-top: 24px; }
-      .cats li { break-inside: avoid; padding: 0; border: 0; }
-      .cats a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; }
-      .cats a:hover span:first-child { color: var(--nitrogen); text-decoration: underline; }
-      .cats .count { color: var(--graphite); font-size: 14px; font-variant-numeric: tabular-nums; }
-      .try { margin-top: 56px; }
-      .try .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; margin-top: 16px; padding: clamp(16px, 3vw, 28px); }
-      @media (min-width: 900px) { .try .panel { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); } }
-      .try .fields { display: grid; gap: 12px; align-content: start; }
-      .try label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
-      .try select, .try input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 14px/1.2 var(--font-mono); }
-      .try select { font-family: var(--font-body); font-size: 16px; }
-      .try .btns { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-      .try pre { margin: 0; padding: 12px 14px; max-height: 20rem; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--surface-2); font: 400 13px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-      .try .note { margin: 8px 0 0; font-size: 14px; color: var(--graphite); max-width: 68ch; }
-      .attr-note { margin: 48px 0 0; max-width: 68ch; font-size: 14px; color: var(--graphite); }
+      .site-page .cats { column-width: 17rem; column-gap: 40px; margin-top: 24px; }
+      .site-page .cats li { break-inside: avoid; padding: 0; border: 0; }
+      .site-page .cats a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; }
+      .site-page .cats a:hover span:first-child { color: var(--nitrogen); text-decoration: underline; }
+      .site-page .cats .count { color: var(--graphite); font-size: 14px; font-variant-numeric: tabular-nums; }
+      .site-page .try { margin-top: 56px; }
+      .site-page .try .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; margin-top: 16px; padding: clamp(16px, 3vw, 28px); }
+      @media (min-width: 900px) { .site-page .try .panel { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); } }
+      .site-page .try .fields { display: grid; gap: 12px; align-content: start; }
+      .site-page .try label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .site-page .try select, .site-page .try input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 14px/1.2 var(--font-mono); }
+      .site-page .try select { font-family: var(--font-body); font-size: 16px; }
+      .site-page .try .btns { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+      .site-page .try pre { margin: 0; padding: 12px 14px; max-height: 20rem; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--surface-2); font: 400 13px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .site-page .try .note { margin: 8px 0 0; font-size: 14px; color: var(--graphite); max-width: 68ch; }
+      .site-page .attr-note { margin: 48px 0 0; max-width: 68ch; font-size: 14px; color: var(--graphite); }
     </style>
   </head>
 

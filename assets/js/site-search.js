@@ -204,6 +204,10 @@ function ensureDialog() {
       e.preventDefault();
       const it = items[active];
       if (it) location.href = it.u;
+    } else if (e.key === "Escape") {
+      // type=search would clear the box first; close in one press instead.
+      e.preventDefault();
+      dlg.close();
     }
   });
   dlg.querySelector("[data-ss-close]").addEventListener("click", () => dlg.close());
