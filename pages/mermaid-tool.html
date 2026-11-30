@@ -52,7 +52,7 @@
     />
     <meta
       property="og:image"
-      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
+      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png"
     />
     <meta
       property="og:url"
@@ -83,15 +83,9 @@
     />
 
     <!-- Favicon -->
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230e639c'/><text x='50' y='65' font-size='50' text-anchor='middle' fill='white'>SBS</text></svg>"
-    />
-    <link
-      rel="apple-touch-icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230e639c'/><text x='50' y='65' font-size='50' text-anchor='middle' fill='white'>SBS</text></svg>"
-    />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- Structured Data for SEO -->
     <script type="application/ld+json">
@@ -99,7 +93,7 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "SBS's Mermaid Editor",
-        "description": "Free online diagram editor with visual drag-and-drop builder and VS Code-style code editor",
+        "description": "Free online Mermaid diagram editor with a visual builder, a code editor, templates, SVG and PNG export and shareable links",
         "url": "https://shuvam-banerji-seal.github.io/pages/mermaid-tool.html",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Any",
@@ -113,12 +107,13 @@
           "name": "Shuvam Banerji Seal"
         },
         "featureList": [
-          "Visual drag-and-drop flowchart builder",
-          "VS Code-style code editor",
-          "Multiple diagram themes",
-          "Export to PNG, SVG, and code",
-          "Real-time preview",
-          "Mobile responsive"
+          "Visual flowchart builder",
+          "Code editor with Mermaid highlighting",
+          "Diagram templates",
+          "Export to PNG, SVG and code",
+          "Shareable links that hold the diagram in the address",
+          "Live preview with zoom and pan",
+          "Works on phones"
         ]
       }
     </script>
@@ -154,31 +149,16 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
+        gap: 16px;
         background: var(--paper);
         color: var(--ink);
         font-family: var(--font-body);
         z-index: 9999;
       }
 
-      .loader-spinner {
-        width: 48px;
-        height: 48px;
-        border: 3px solid var(--rule);
-        border-top-color: var(--nitrogen);
-        border-radius: 50%;
-        animation: spin 0.8s linear infinite;
-        margin-bottom: 16px;
-      }
-
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
       .loader-text {
         font-size: 14px;
-        opacity: 0.8;
+        color: var(--graphite);
       }
     </style>
     <!-- Real React source entry. Previously this referenced a stale
@@ -186,6 +166,7 @@
           Vite preload manifest pointed at old chunk hashes that only the
           deploy's `cp -r assets` step could satisfy — bare builds 404'd.
           Building from src/mermaid-tool yields a fully consistent graph. -->
+    <script type="module" src="/assets/js/thinking-orb.js"></script>
     <script type="module" src="/src/mermaid-tool/main.jsx"></script>
     <link rel="stylesheet" href="../assets/css/element.css" />
   </head>
@@ -193,8 +174,9 @@
     <div id="root">
       <!-- Initial loading screen (replaced by React) -->
       <div class="initial-loader">
-        <div class="loader-spinner"></div>
-        <div class="loader-text">Loading SBS's Mermaid Editor...</div>
+        <thinking-orb size="40" label="Loading the editor"></thinking-orb>
+        <div class="loader-text">Loading the editor</div>
+        <noscript><div class="loader-text">This editor needs JavaScript.</div></noscript>
       </div>
     </div>
   </body>

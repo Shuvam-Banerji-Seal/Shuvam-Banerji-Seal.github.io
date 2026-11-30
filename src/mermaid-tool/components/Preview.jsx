@@ -17,6 +17,28 @@ const loadMermaid = () => {
   return mermaidPromise;
 };
 
+// The diagram sits on its own sheet, so it reads the same in every editor theme
+// and matches the background of the exported PNG.
+export const diagramBackground = (diagramTheme) => (diagramTheme === "dark" ? "#111827" : "#ffffff");
+
+/**
+ * Render `code` as SVG text without HTML labels. Labels drawn as HTML inside an
+ * SVG foreignObject make some browsers (Safari, older Chrome) refuse to turn the
+ * picture into a PNG, so PNG export falls back to this plain-text version.
+ */
+export async function renderPlainSvg(code) {
+  const mermaid = await loadMermaid();
+  const init = '%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%\n';
+  const id = `mermaid-export-${Date.now()}`;
+  try {
+    const { svg } = await mermaid.render(id, init + code);
+    return svg;
+  } finally {
+    document.getElementById(`d${id}`)?.remove();
+    document.getElementById(id)?.remove();
+  }
+}
+
 function Preview({ code, theme, diagramTheme = "default", onError }) {
   const containerRef = useRef(null);
   const [svg, setSvg] = useState("");
@@ -24,7 +46,11 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
-  const [startPan, setStartPan] = useState({ x: 0, y: 0 });
+  // Latest view, readable from event handlers without re-binding them.
+  const view = useRef({ scale: 1, x: 0, y: 0 });
+  view.current = { scale, x: position.x, y: position.y };
+  const pointers = useRef(new Map());
+  const gesture = useRef(null);
 
   // Initialize mermaid with diagram theme
   useEffect(() => {
@@ -35,8 +61,10 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
         mermaid.initialize({
           startOnLoad: false,
           theme: diagramTheme,
-          securityLevel: "loose",
-          fontFamily: "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+          // Diagrams can arrive through a shared link, so labels and links are
+          // sanitised and click callbacks stay off.
+          securityLevel: "strict",
+          fontFamily: '"Hanken Grotesk", system-ui, -apple-system, sans-serif',
           flowchart: {
             useMaxWidth: true,
             htmlLabels: true,
@@ -71,8 +99,8 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
         return;
       }
 
+      const id = `mermaid-${Date.now()}`;
       try {
-        const id = `mermaid-${Date.now()}`;
         const mermaid = await loadMermaid();
         const { svg } = await mermaid.render(id, code);
         setSvg(svg);
@@ -81,6 +109,10 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
       } catch (err) {
         setError(err.message || "Syntax error in diagram");
         onError?.(err.message);
+      } finally {
+        // A failed render leaves its scratch element in <body>; drop it.
+        document.getElementById(`d${id}`)?.remove();
+        document.getElementById(id)?.remove();
       }
     };
 
@@ -88,39 +120,61 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
     return () => clearTimeout(debounce);
   }, [code, theme, diagramTheme, onError]);
 
-  // Zoom handlers
-  const handleWheel = useCallback((e) => {
-    if (e.ctrlKey || e.metaKey) {
+  // Zoom with Ctrl or Cmd plus the wheel. React registers wheel listeners as
+  // passive, which cannot stop the browser zooming the page, so bind natively.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       const delta = e.deltaY > 0 ? 0.9 : 1.1;
       setScale((prev) => Math.min(Math.max(prev * delta, 0.1), 5));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // One pointer pans, two pointers pinch. Works for mouse, pen and touch.
+  const handlePointerDown = useCallback((e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const v = view.current;
+    if (pointers.current.size === 1) {
+      gesture.current = { kind: "pan", sx: e.clientX - v.x, sy: e.clientY - v.y };
+      setIsPanning(true);
+    } else if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      gesture.current = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y) || 1, scale: v.scale };
     }
   }, []);
 
-  const handleMouseDown = useCallback(
-    (e) => {
-      if (e.button === 0) {
-        setIsPanning(true);
-        setStartPan({ x: e.clientX - position.x, y: e.clientY - position.y });
-      }
-    },
-    [position],
-  );
+  const handlePointerMove = useCallback((e) => {
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gesture.current;
+    if (!g) return;
+    if (g.kind === "pan" && pointers.current.size === 1) {
+      setPosition({ x: e.clientX - g.sx, y: e.clientY - g.sy });
+    } else if (g.kind === "pinch" && pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      setScale(Math.min(Math.max(g.scale * (d / g.d), 0.1), 5));
+    }
+  }, []);
 
-  const handleMouseMove = useCallback(
-    (e) => {
-      if (isPanning) {
-        setPosition({
-          x: e.clientX - startPan.x,
-          y: e.clientY - startPan.y,
-        });
-      }
-    },
-    [isPanning, startPan],
-  );
-
-  const handleMouseUp = useCallback(() => {
-    setIsPanning(false);
+  const handlePointerUp = useCallback((e) => {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size === 0) {
+      gesture.current = null;
+      setIsPanning(false);
+    } else if (pointers.current.size === 1) {
+      // A finger lifted during a pinch: carry on as a pan from where it is.
+      const [p] = [...pointers.current.values()];
+      const v = view.current;
+      gesture.current = { kind: "pan", sx: p.x - v.x, sy: p.y - v.y };
+    }
   }, []);
 
   const resetView = () => {
@@ -128,14 +182,41 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
     setPosition({ x: 0, y: 0 });
   };
 
+  // Scale the diagram so all of it is visible, centred.
+  const fitView = useCallback(() => {
+    const box = containerRef.current;
+    const sheet = box?.querySelector(".mermaid-preview");
+    if (!box || !sheet) return;
+    const r = sheet.getBoundingClientRect();
+    const w0 = r.width / view.current.scale;
+    const h0 = r.height / view.current.scale;
+    if (!w0 || !h0) return;
+    const next = Math.min((box.clientWidth * 0.94) / w0, (box.clientHeight * 0.94) / h0, 5);
+    setScale(Math.max(next, 0.1));
+    setPosition({ x: 0, y: 0 });
+  }, []);
+
   const zoomIn = () => setScale((prev) => Math.min(prev * 1.2, 5));
   const zoomOut = () => setScale((prev) => Math.max(prev / 1.2, 0.1));
+
+  const handleKeyDown = (e) => {
+    const step = 40;
+    if (e.key === "+" || e.key === "=") zoomIn();
+    else if (e.key === "-") zoomOut();
+    else if (e.key === "0") resetView();
+    else if (e.key === "ArrowLeft") setPosition((p) => ({ ...p, x: p.x + step }));
+    else if (e.key === "ArrowRight") setPosition((p) => ({ ...p, x: p.x - step }));
+    else if (e.key === "ArrowUp") setPosition((p) => ({ ...p, y: p.y + step }));
+    else if (e.key === "ArrowDown") setPosition((p) => ({ ...p, y: p.y - step }));
+    else return;
+    e.preventDefault();
+  };
 
   return (
     <div className="preview-container">
       {/* Zoom Controls */}
       <div className="zoom-controls">
-        <button onClick={zoomOut} title="Zoom out (Ctrl + Scroll)">
+        <button onClick={zoomOut} title="Zoom out (Ctrl + Scroll)" aria-label="Zoom out">
           <svg
             width="16"
             height="16"
@@ -150,7 +231,7 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
           </svg>
         </button>
         <span className="zoom-level">{Math.round(scale * 100)}%</span>
-        <button onClick={zoomIn} title="Zoom in (Ctrl + Scroll)">
+        <button onClick={zoomIn} title="Zoom in (Ctrl + Scroll)" aria-label="Zoom in">
           <svg
             width="16"
             height="16"
@@ -166,7 +247,7 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
           </svg>
         </button>
         <div className="zoom-divider"></div>
-        <button onClick={resetView} title="Reset view">
+        <button onClick={resetView} title="Actual size (0)" aria-label="Actual size">
           <svg
             width="16"
             height="16"
@@ -179,10 +260,7 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
             <path d="M3 3v5h5" />
           </svg>
         </button>
-        <button
-          onClick={() => setScale((s) => Math.min(s, 1) || 1)}
-          title="Fit to view"
-        >
+        <button onClick={fitView} title="Fit to view" aria-label="Fit to view">
           <svg
             width="16"
             height="16"
@@ -203,12 +281,15 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
       <div
         className="preview-canvas"
         ref={containerRef}
-        onWheel={handleWheel}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        style={{ cursor: isPanning ? "grabbing" : "grab" }}
+        tabIndex={0}
+        role="group"
+        aria-label="Diagram preview. Arrow keys pan, plus and minus zoom, 0 resets."
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onKeyDown={handleKeyDown}
+        style={{ cursor: isPanning ? "grabbing" : "grab", touchAction: "none" }}
       >
         {error ? (
           <div className="preview-error">
@@ -238,6 +319,9 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
             style={{
               transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
               transformOrigin: "center center",
+              background: diagramBackground(diagramTheme),
+              padding: 16,
+              borderRadius: 8,
             }}
             dangerouslySetInnerHTML={{ __html: svg }}
           />

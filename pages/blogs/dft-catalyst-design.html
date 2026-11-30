@@ -57,13 +57,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.27/dist/katex.min.css" crossorigin="anonymous" />
     <link rel="stylesheet" href="/assets/css/article.css" />
   </head>
   <body class="article-page">
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="navbar-container"></div>
     <script type="module" src="/assets/js/navbar.js"></script>
+    <script type="module" src="/assets/js/article.js"></script>
     <main id="main-content" class="wrap art-layout">
       <article class="art" aria-labelledby="art-title">
         <header class="art-head">
@@ -72,6 +73,7 @@
           <p class="art-desc">How density functional theory is used to design catalysts: the workflow, choosing a functional and basis set, the main pitfalls, and where the field is going.</p>
           <p class="art-meta"><span>Shuvam Banerji Seal</span> <span aria-hidden="true">·</span> <time datetime="2025-01-26">26 Jan 2025</time> <span aria-hidden="true">·</span> <span>updated <time datetime="2026-11-18">18 Nov 2026</time></span> <span aria-hidden="true">·</span> <span>3 min read</span></p>
           <p class="art-tags"><span class="tag">Density functional theory</span> <span class="tag">Catalysis</span> <span class="tag">Quantum chemistry</span></p>
+          <p class="art-actions"><button type="button" class="link-btn" data-copy-link hidden>Copy link</button><a href="/pages/blogs/dft-catalyst-design.md">Markdown</a><a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io/blob/main/content/blog/dft-catalyst-design.md">Source on GitHub</a><a href="/feed.xml">RSS</a></p>
         </header>
         <nav class="toc" aria-labelledby="toc-h"><details open><summary id="toc-h">Contents</summary><ol><li><a href="#what-is-dft">What is DFT?</a></li><li><a href="#dft-in-catalyst-design">DFT in Catalyst Design</a></li><li><a href="#practical-workflow">Practical Workflow</a></li><li><a href="#challenges-and-considerations">Challenges and Considerations</a></li><li><a href="#real-world-impact">Real-World Impact</a></li><li><a href="#future-directions">Future Directions</a></li><li><a href="#conclusion">Conclusion</a></li></ol></details></nav>
         <div class="prose">
@@ -144,12 +146,13 @@
 <p><strong>About the Author:</strong> Shuvam Banerji Seal is a BS-MS student at IISER Kolkata, specializing in computational chemistry and catalysis research. His work focuses on applying quantum chemical methods to understand and design catalysts for sustainable energy applications.</p>
 
         </div>
+        <nav class="art-pager" aria-label="More articles"><a class="pg-older" href="/pages/blogs/python-chemistry-tools.html" rel="prev"><span>Older</span>Python libraries for computational chemistry</a><a class="pg-newer" href="/pages/blogs/llm-deep-dive.html" rel="next"><span>Newer</span>Large Language Models: A Deep Dive into Architecture and Capabilities</a></nav>
         <footer class="art-foot">
           <div class="byline">
             <img src="/assets/img/sbs_001.webp" alt="" width="64" height="64" loading="lazy" />
             <p><b>Shuvam Banerji Seal</b> is a BS-MS student at IISER Kolkata working on information retrieval, language-model evaluation and computational chemistry. <a href="/">More about me</a>, or write to <a href="mailto:sbs22ms076@iiserkol.ac.in">sbs22ms076@iiserkol.ac.in</a>.</p>
           </div>
-          <section aria-labelledby="rel-h"><h2 id="rel-h">Read next</h2><ul class="post-list"><li data-tags="Quantum chemistry"><a href="/pages/blogs/kohn-sham-dft-on-one-page.html">Kohn–Sham DFT on one page</a><time datetime="2026-06-28">28 Jun 2026</time><p class="post-desc">The chain of ideas behind a DFT calculation, from Born–Oppenheimer and the Hohenberg–Kohn theorems to the Kohn–Sham equations, functionals and basis sets.</p></li><li data-tags="Quantum chemistry|Software"><a href="/pages/blogs/benzene-pi-orbitals-huckel.html">Drawing benzene&#39;s π orbitals from Hückel theory</a><time datetime="2026-11-17">17 Nov 2026</time><p class="post-desc">How the benzene figure on the homepage is made: Hückel π orbitals, Slater 2p functions, and points sampled from the probability density, coloured by sign.</p></li><li data-tags="Retrieval"><a href="/pages/blogs/bm25-explained.html">BM25, explained through this site&#39;s search box</a><time datetime="2026-11-18">18 Nov 2026</time><p class="post-desc">How BM25 scores a document, term by term: saturation with k1, length normalisation with b, a never-negative IDF, and a worked example by hand.</p></li></ul></section>
+          <section aria-labelledby="rel-h"><h2 id="rel-h">Read next</h2><ul class="post-list"><li data-topics="quantum-chemistry"><a href="/pages/blogs/kohn-sham-dft-on-one-page.html">Kohn–Sham DFT on one page</a><time datetime="2026-06-28">28 Jun 2026</time><p class="post-desc">The chain of ideas behind a DFT calculation, from Born–Oppenheimer and the Hohenberg–Kohn theorems to the Kohn–Sham equations, functionals and basis sets.</p></li><li data-topics="quantum-chemistry software"><a href="/pages/blogs/benzene-pi-orbitals-huckel.html">Drawing benzene&#39;s π orbitals from Hückel theory</a><time datetime="2026-11-17">17 Nov 2026</time><p class="post-desc">How the benzene figure on the homepage is made: Hückel π orbitals, Slater 2p functions, and points sampled from the probability density, coloured by sign.</p></li><li data-topics="retrieval"><a href="/pages/blogs/bm25-explained.html">BM25, explained through this site&#39;s search box</a><time datetime="2026-11-18">18 Nov 2026</time><p class="post-desc">How BM25 scores a document, term by term: saturation with k1, length normalisation with b, a never-negative IDF, and a worked example by hand.</p></li></ul></section>
         </footer>
       </article>
     </main>

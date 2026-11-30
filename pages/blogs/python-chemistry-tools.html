@@ -57,13 +57,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.27/dist/katex.min.css" crossorigin="anonymous" />
     <link rel="stylesheet" href="/assets/css/article.css" />
   </head>
   <body class="article-page">
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="navbar-container"></div>
     <script type="module" src="/assets/js/navbar.js"></script>
+    <script type="module" src="/assets/js/article.js"></script>
     <main id="main-content" class="wrap art-layout">
       <article class="art" aria-labelledby="art-title">
         <header class="art-head">
@@ -72,6 +73,7 @@
           <p class="art-desc">The Python libraries computational chemists use most (RDKit, ASE, PySCF, MDAnalysis, py3Dmol), what each is for, and a worked example joining them.</p>
           <p class="art-meta"><span>Shuvam Banerji Seal</span> <span aria-hidden="true">·</span> <time datetime="2024-12-08">8 Dec 2024</time> <span aria-hidden="true">·</span> <span>updated <time datetime="2026-11-18">18 Nov 2026</time></span> <span aria-hidden="true">·</span> <span>2 min read</span></p>
           <p class="art-tags"><span class="tag">Python</span> <span class="tag">Quantum chemistry</span> <span class="tag">Software</span></p>
+          <p class="art-actions"><button type="button" class="link-btn" data-copy-link hidden>Copy link</button><a href="/pages/blogs/python-chemistry-tools.md">Markdown</a><a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io/blob/main/content/blog/python-chemistry-tools.md">Source on GitHub</a><a href="/feed.xml">RSS</a></p>
         </header>
         <nav class="toc" aria-labelledby="toc-h"><details open><summary id="toc-h">Contents</summary><ol><li><a href="#introduction">Introduction</a></li><li><a href="#1-rdkit-general-purpose-cheminformatics">1. RDKit: general-purpose cheminformatics</a></li><li><a href="#2-ase-atomic-simulation-environment">2. ASE: Atomic Simulation Environment</a></li><li><a href="#3-pyscf-python-based-simulations-of-chemistry-framework">3. PySCF: Python-based Simulations of Chemistry Framework</a></li><li><a href="#4-mdanalysis-trajectory-analysis">4. MDAnalysis: trajectory analysis</a></li><li><a href="#5-py3dmol-interactive-3d-visualization">5. Py3Dmol: Interactive 3D Visualization</a></li><li><a href="#6-scipy-and-numpy-the-foundation">6. SciPy and NumPy: The Foundation</a></li><li><a href="#7-pandas-data-management">7. Pandas: Data Management</a></li><li><a href="#practical-workflow-example">Practical Workflow Example</a></li><li><a href="#tips-for-getting-started">Tips for Getting Started</a></li><li><a href="#installation-tips">Installation Tips</a></li><li><a href="#conclusion">Conclusion</a></li></ol></details></nav>
         <div class="prose">
@@ -223,12 +225,13 @@ pip install pandas numpy scipy matplotlib
 <p>Happy computing!</p>
 
         </div>
+        <nav class="art-pager" aria-label="More articles"><span></span><a class="pg-newer" href="/pages/blogs/dft-catalyst-design.html" rel="next"><span>Newer</span>Understanding DFT methods in catalyst design</a></nav>
         <footer class="art-foot">
           <div class="byline">
             <img src="/assets/img/sbs_001.webp" alt="" width="64" height="64" loading="lazy" />
             <p><b>Shuvam Banerji Seal</b> is a BS-MS student at IISER Kolkata working on information retrieval, language-model evaluation and computational chemistry. <a href="/">More about me</a>, or write to <a href="mailto:sbs22ms076@iiserkol.ac.in">sbs22ms076@iiserkol.ac.in</a>.</p>
           </div>
-          <section aria-labelledby="rel-h"><h2 id="rel-h">Read next</h2><ul class="post-list"><li data-tags="Quantum chemistry|Software"><a href="/pages/blogs/benzene-pi-orbitals-huckel.html">Drawing benzene&#39;s π orbitals from Hückel theory</a><time datetime="2026-11-17">17 Nov 2026</time><p class="post-desc">How the benzene figure on the homepage is made: Hückel π orbitals, Slater 2p functions, and points sampled from the probability density, coloured by sign.</p></li><li data-tags="Simulation|Software"><a href="/pages/blogs/rdf-and-msd-from-md-trajectories.html">Reading an MD trajectory: radial distribution function and mean squared displacement</a><time datetime="2026-10-25">25 Oct 2026</time><p class="post-desc">How to compute g(r) and the mean squared displacement from a periodic MD trajectory, with a short numpy implementation tested on cases with known answers.</p></li><li data-tags="Simulation|Software"><a href="/pages/blogs/molecule3d-lammps-in-the-browser.html">Molecule3D: a LAMMPS workbench that runs in your browser</a><time datetime="2026-10-04">4 Oct 2026</time><p class="post-desc">What Molecule3D (LAMMPS Web GUI) does, who it is for, and what a first session looks like, from a starter script to a trajectory and its RDF.</p></li></ul></section>
+          <section aria-labelledby="rel-h"><h2 id="rel-h">Read next</h2><ul class="post-list"><li data-topics="quantum-chemistry software"><a href="/pages/blogs/benzene-pi-orbitals-huckel.html">Drawing benzene&#39;s π orbitals from Hückel theory</a><time datetime="2026-11-17">17 Nov 2026</time><p class="post-desc">How the benzene figure on the homepage is made: Hückel π orbitals, Slater 2p functions, and points sampled from the probability density, coloured by sign.</p></li><li data-topics="simulation software"><a href="/pages/blogs/rdf-and-msd-from-md-trajectories.html">Reading an MD trajectory: radial distribution function and mean squared displacement</a><time datetime="2026-10-25">25 Oct 2026</time><p class="post-desc">How to compute g(r) and the mean squared displacement from a periodic MD trajectory, with a short numpy implementation tested on cases with known answers.</p></li><li data-topics="simulation software"><a href="/pages/blogs/molecule3d-lammps-in-the-browser.html">Molecule3D: a LAMMPS workbench that runs in your browser</a><time datetime="2026-10-04">4 Oct 2026</time><p class="post-desc">What Molecule3D (LAMMPS Web GUI) does, who it is for, and what a first session looks like, from a starter script to a trajectory and its RDF.</p></li></ul></section>
         </footer>
       </article>
     </main>

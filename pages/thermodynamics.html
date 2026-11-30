@@ -23,155 +23,324 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Open-source thermodynamics notes: what they cover, the topics, how to use them and the licence. Free to read and download from GitHub."
+      content="Open-source thermodynamics notes, with four calculators: van der Waals gases, Carnot engines, Gibbs energy and equilibrium, and Boltzmann populations. Free to read and download from GitHub."
     />
     <link rel="canonical" href="https://shuvam-banerji-seal.github.io/pages/thermodynamics.html" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Thermodynamics notes" />
-    <meta property="og:description" content="Open-source thermodynamics notes: what they cover, the topics, how to use them and the licence. Free to read and download from GitHub." />
+    <meta property="og:title" content="Thermodynamics notes and calculators" />
+    <meta property="og:description" content="Open-source thermodynamics notes, with calculators for van der Waals gases, Carnot engines, Gibbs energy and Boltzmann populations." />
     <meta property="og:url" content="https://shuvam-banerji-seal.github.io/pages/thermodynamics.html" />
     <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
-    <meta name="twitter:title" content="Thermodynamics Open Source - Shuvam Banerji Seal" />
-    <meta name="twitter:description" content="Open-source thermodynamics notes: what they cover, the topics, how to use them and the licence. Free to read and download from GitHub." />
+    <meta name="twitter:title" content="Thermodynamics notes and calculators | Shuvam Banerji Seal" />
+    <meta name="twitter:description" content="Open-source thermodynamics notes, with calculators for van der Waals gases, Carnot engines, Gibbs energy and Boltzmann populations." />
     <meta name="robots" content="index, follow" />
-    <title>Thermodynamics notes | Shuvam Banerji Seal</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"></script>
+    <title>Thermodynamics notes and calculators | Shuvam Banerji Seal</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="../assets/css/mobile-fixes.css" />
-    <link rel="stylesheet" href="../assets/css/theme.css" />
-    <link rel="stylesheet" href="../assets/css/main.css" />
-    <link rel="stylesheet" href="../assets/css/animations.css" />
-    <link rel="stylesheet" href="../assets/css/mobile.css" />
-    <link rel="stylesheet" href="../assets/css/chemistry-theme.css" />
-    <!-- Overrides - Must be last -->
-    <link rel="stylesheet" href="../assets/css/overrides.css" />
-
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/css/site.css" />
     <style>
-      /* Two-column rhythm shared with the homepage: headings left, content right. */
-      .thermo {
-        width: var(--container);
-        margin: 0 auto;
-        padding: 112px 0 96px;
-      }
-      .thermo-head h1 {
-        font-family: var(--font-display);
-        font-stretch: 66%;
-        font-weight: 800;
-        font-size: clamp(2.5rem, 6vw, 4.5rem);
-        line-height: 0.95;
-        letter-spacing: -0.012em;
-        color: var(--ink);
-      }
-      .thermo-head p {
-        margin-top: 16px;
-        max-width: 60ch;
-        font-size: 1.125rem;
-        line-height: 1.6;
-        color: var(--ink);
-      }
-      .thermo-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-      }
-      .thermo-row {
-        display: grid;
-        grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-        column-gap: clamp(24px, 4vw, 56px);
-        margin-top: 56px;
-      }
-      .thermo-row h2 {
-        font-family: var(--font-body);
-        font-stretch: 100%;
-        font-size: 1.0625rem;
-        font-weight: 650;
-        line-height: 1.4;
-        color: var(--ink);
-      }
-      .thermo-row p,
-      .thermo-row li {
-        max-width: 62ch;
-        color: var(--graphite);
-        line-height: 1.6;
-      }
-      .thermo-row ol {
-        margin: 0;
-        padding-left: 1.25rem;
-        display: grid;
-        gap: 6px;
-      }
-      .thermo-topics {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 6px 24px;
-      }
-      .thermo-topics li {
-        color: var(--ink);
-      }
+      [hidden] { display: none !important; }
+      .page-links { flex-wrap: wrap; gap: 6px 20px; font-size: 15px; }
+      nav.page-links { margin: 16px 0 0; }
+      .site-page a.btn { color: var(--ink); text-decoration: none; }
+      .site-page a.btn-primary { color: var(--on-nitrogen); }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 0; }
+      .lead { max-width: 68ch; margin: 16px 0 0; color: var(--graphite); }
+
+      .calc { margin-top: 48px; }
+      .calc h3 { margin: 0; font: 650 22px/1.3 var(--font-body); }
+      .calc-intro { max-width: 68ch; margin: 6px 0 0; color: var(--graphite); }
+      .calc .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 40px; margin-top: 16px; padding: clamp(16px, 3vw, 28px); }
+      @media (min-width: 900px) { .calc .panel { grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); } }
+      .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+      .fields .wide { grid-column: 1 / -1; }
+      .fields label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .fields input, .fields select, .fields textarea { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 16px/1.2 var(--font-body); }
+      .fields input[type="number"] { font-family: var(--font-mono); font-size: 15px; }
+      .fields input[type="range"] { min-height: 32px; padding: 0; accent-color: var(--nitrogen); }
+      .fields textarea { min-height: 150px; padding: 10px; font: 400 14px/1.5 var(--font-mono); resize: vertical; }
+      .fields .check { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 500; }
+      .fields .check input { width: 20px; min-height: 20px; height: 20px; padding: 0; accent-color: var(--nitrogen); }
+      .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 600 15px/1.4 var(--font-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
+      .link-btn:hover { text-decoration-thickness: 2px; }
+      .out { min-width: 0; }
+      .summary { margin: 0 0 12px; font-weight: 600; }
+      .results { margin: 0; }
+      .results > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+      .results dt { color: var(--graphite); }
+      .results dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+      .problem { color: var(--oxygen-text); font-weight: 600; }
+      .note { max-width: 68ch; margin: 12px 0 0; font-size: 14px; color: var(--graphite); }
+      .plot { min-height: 240px; margin-top: 16px; }
+      .plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+      .plot .grid { stroke: var(--rule); stroke-width: 1; }
+      .plot .axis { stroke: var(--rule-strong); stroke-width: 1; }
+      .plot text { fill: var(--graphite); font: 500 12px var(--font-body); }
+      .plot text.in { fill: var(--ink); }
+      .plot .l1 { fill: none; stroke: var(--nitrogen); stroke-width: 2.5; }
+      .plot .l2 { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 7 5; }
+      .plot .l3 { fill: none; stroke: var(--oxygen); stroke-width: 1.5; stroke-dasharray: 2 4; }
+      .plot .area1 { fill: var(--nitrogen-wash); stroke: var(--nitrogen); stroke-width: 2; }
+      .plot .area2 { fill: var(--surface-2); stroke: var(--rule-strong); stroke-width: 1; }
+      .plot .bar { fill: var(--nitrogen); }
+      .plot .dot { fill: var(--oxygen); stroke: var(--surface); stroke-width: 2; }
+      .plot .dot2 { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+      .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 0; font-size: 14px; color: var(--graphite); }
+      .legend .key { display: inline-block; width: 22px; margin-right: 6px; vertical-align: middle; border-top: 3px solid var(--nitrogen); }
+      .legend .key.k2 { border-top: 3px dashed var(--ink); }
+      .legend .key.k3 { border-top: 3px dotted var(--oxygen); }
+
+      .book { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 8px clamp(24px, 4vw, 56px); margin-top: 32px; }
+      .book h2 { margin: 0; font: 650 17px/1.4 var(--font-body); letter-spacing: 0; }
+      .book p, .book li { max-width: 62ch; margin: 0; color: var(--graphite); }
+      .book ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; }
+      .topics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 24px; }
+      .topics li { color: var(--ink); }
       @media (max-width: 760px) {
-        .thermo {
-          padding-top: 88px;
-        }
-        .thermo-row {
-          grid-template-columns: minmax(0, 1fr);
-          row-gap: 8px;
-          margin-top: 40px;
-        }
-        .thermo-topics {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
+        .book { grid-template-columns: minmax(0, 1fr); }
+        .topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
     </style>
-    <link rel="stylesheet" href="../assets/css/element.css" />
   </head>
 
-  <body>
+  <body class="site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="navbar-container"></div>
-    <script type="module" src="../assets/js/navbar.js"></script>
+    <script type="module" src="/assets/js/navbar.js"></script>
 
-    <div id="mobile-menu-backdrop"></div>
-
-    <main class="thermo">
-      <header class="thermo-head">
+    <main id="main-content" class="wrap page-main">
+      <header class="page-head">
         <h1>Thermodynamics, open source</h1>
         <p>
           A thermodynamics textbook written in LaTeX that anyone can read,
           print or adapt. It covers classical and statistical thermodynamics,
           from basic concepts to partition functions.
         </p>
-        <p class="thermo-actions">
+        <p class="actions">
           <a class="btn btn-primary" href="https://github.com/Shuvam-Banerji-Seal/Thermodynamics-Open-Source" target="_blank" rel="noopener noreferrer">View on GitHub</a>
           <a class="btn" href="https://github.com/Shuvam-Banerji-Seal/Thermodynamics-Open-Source/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
           <a class="btn" href="https://github.com/Shuvam-Banerji-Seal/Thermodynamics-Open-Source/fork" target="_blank" rel="noopener noreferrer">Fork the project</a>
         </p>
+        <nav class="page-links" aria-label="On this page">
+          <a href="#calculators">Calculators</a>
+          <a href="#t-what">What is in the book</a>
+          <a href="#t-topics">Topics</a>
+          <a href="#t-use">How to use it</a>
+          <a href="#t-licence">Licence</a>
+        </nav>
       </header>
 
-      <section class="thermo-row" aria-labelledby="t-what">
-        <h2 id="t-what">What's in it</h2>
-        <div>
-          <p>
-            Explanations and derivations written out in full, worked examples
-            and problems, and figures. The LaTeX source is part of the
-            repository, so instructors can change chapters to suit their
-            course and students can rebuild the PDF themselves.
+      <section id="calculators" aria-labelledby="calc-h">
+        <h2 class="sec-h" id="calc-h">Calculators</h2>
+        <p class="lead">
+          Four calculators for ideas from the topics below: real gases, heat
+          engines, equilibrium and Boltzmann populations. They run in your
+          browser and send nothing anywhere. The assumptions are written
+          under each result.
+        </p>
+        <noscript><p class="note">The calculators need JavaScript.</p></noscript>
+
+        <!-- 1. van der Waals -->
+        <div class="calc" id="calc-vdw">
+          <h3>Real gas or ideal gas</h3>
+          <p class="calc-intro">
+            Pressure of one mole from the van der Waals equation,
+            <i>P</i> = <i>RT</i>/(<i>V</i><sub>m</sub> &minus; <i>b</i>) &minus; <i>a</i>/<i>V</i><sub>m</sub><sup>2</sup>,
+            against the ideal gas law. Cool the gas below its critical
+            temperature to see the loop.
           </p>
+          <div class="panel">
+            <form class="fields" id="vdw-form" autocomplete="off" onsubmit="return false">
+              <div class="wide">
+                <label for="vdw-gas">Gas</label>
+                <select id="vdw-gas"></select>
+              </div>
+              <div>
+                <label for="vdw-a"><i>a</i> (L<sup>2</sup> bar mol<sup>&minus;2</sup>)</label>
+                <input id="vdw-a" type="number" step="any" min="0" inputmode="decimal" />
+              </div>
+              <div>
+                <label for="vdw-b"><i>b</i> (L mol<sup>&minus;1</sup>)</label>
+                <input id="vdw-b" type="number" step="any" min="0" inputmode="decimal" />
+              </div>
+              <div class="wide">
+                <label for="vdw-t">Temperature (K)</label>
+                <input id="vdw-t" type="number" step="any" min="1" value="280" inputmode="decimal" />
+                <input id="vdw-t-range" type="range" min="50" max="800" step="1" value="280" aria-label="Temperature slider" />
+              </div>
+              <div class="wide">
+                <label for="vdw-v">Molar volume <i>V</i><sub>m</sub> (L mol<sup>&minus;1</sup>)</label>
+                <input id="vdw-v" type="number" step="any" min="0" value="0.25" inputmode="decimal" />
+              </div>
+            </form>
+            <div class="out">
+              <p class="summary" id="vdw-summary" aria-live="polite"></p>
+              <dl class="results" id="vdw-results"></dl>
+              <div class="plot" id="vdw-plot"></div>
+              <p class="legend" id="vdw-legend" hidden><span><b class="key"></b>van der Waals</span><span><b class="key k2"></b>ideal gas</span><span><b class="key k3"></b>critical isotherm</span></p>
+              <p class="note">
+                Constants are typical textbook values and can be edited. The
+                van der Waals equation is a model, accurate for dilute gases and
+                only qualitative near the critical point. Where the loop
+                appears at low temperature, the real gas condenses instead
+                (the Maxwell construction), so that part of the curve is not physical.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Carnot -->
+        <div class="calc" id="calc-carnot">
+          <h3>Carnot engine</h3>
+          <p class="calc-intro">
+            The most work any engine can draw from heat moving between two
+            reservoirs. On a temperature&ndash;entropy diagram the cycle is a
+            rectangle, and its area is the work.
+          </p>
+          <div class="panel">
+            <form class="fields" id="carnot-form" autocomplete="off" onsubmit="return false">
+              <div>
+                <label for="c-th">Hot reservoir <i>T</i><sub>h</sub> (K)</label>
+                <input id="c-th" type="number" step="any" min="1" value="600" inputmode="decimal" />
+              </div>
+              <div>
+                <label for="c-tc">Cold reservoir <i>T</i><sub>c</sub> (K)</label>
+                <input id="c-tc" type="number" step="any" min="1" value="300" inputmode="decimal" />
+              </div>
+              <div class="wide">
+                <label for="c-qh">Heat taken from the hot reservoir <i>Q</i><sub>h</sub> (kJ)</label>
+                <input id="c-qh" type="number" step="any" min="0" value="100" inputmode="decimal" />
+              </div>
+            </form>
+            <div class="out">
+              <p class="summary" id="carnot-summary" aria-live="polite"></p>
+              <dl class="results" id="carnot-results"></dl>
+              <div class="plot" id="carnot-plot"></div>
+              <p class="legend" id="carnot-legend" hidden><span><b class="key"></b>work <i>W</i></span><span><b class="key k2"></b>heat rejected <i>Q</i><sub>c</sub></span></p>
+              <p class="note">
+                Reversible cycle, ideal reservoirs. A real engine does worse.
+                Run backwards, the same cycle is a refrigerator or a heat pump,
+                with the coefficients of performance shown.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Gibbs -->
+        <div class="calc" id="calc-gibbs">
+          <h3>Gibbs energy and equilibrium constant</h3>
+          <p class="calc-intro">
+            &Delta;<i>G</i> = &Delta;<i>H</i> &minus; <i>T</i>&Delta;<i>S</i> and
+            <i>K</i> = exp(&minus;&Delta;<i>G</i>/<i>RT</i>) for a reaction or a
+            phase change. The plot shows which side of zero it falls on at each temperature.
+          </p>
+          <div class="panel">
+            <form class="fields" id="gibbs-form" autocomplete="off" onsubmit="return false">
+              <div class="wide">
+                <label for="g-preset">Example</label>
+                <select id="g-preset">
+                  <option value="">Enter your own values</option>
+                  <option value="nh3">N&#8322; + 3 H&#8322; &rarr; 2 NH&#8323;, 298 K data</option>
+                  <option value="melt">H&#8322;O(s) &rarr; H&#8322;O(l), melting</option>
+                  <option value="vap">H&#8322;O(l) &rarr; H&#8322;O(g), boiling</option>
+                </select>
+              </div>
+              <div>
+                <label for="g-h">&Delta;<i>H</i> (kJ mol<sup>&minus;1</sup>)</label>
+                <input id="g-h" type="number" step="any" value="-92.2" inputmode="decimal" />
+              </div>
+              <div>
+                <label for="g-s">&Delta;<i>S</i> (J mol<sup>&minus;1</sup> K<sup>&minus;1</sup>)</label>
+                <input id="g-s" type="number" step="any" value="-198.7" inputmode="decimal" />
+              </div>
+              <div class="wide">
+                <label for="g-t">Temperature (K)</label>
+                <input id="g-t" type="number" step="any" min="1" value="298.15" inputmode="decimal" />
+                <input id="g-t-range" type="range" min="100" max="1000" step="1" value="298" aria-label="Temperature slider" />
+              </div>
+            </form>
+            <div class="out">
+              <p class="summary" id="gibbs-summary" aria-live="polite"></p>
+              <dl class="results" id="gibbs-results"></dl>
+              <div class="plot" id="gibbs-plot"></div>
+              <p class="legend" id="gibbs-legend" hidden><span><b class="key"></b>&Delta;<i>G</i>(<i>T</i>)</span><span><b class="key k3"></b>&Delta;<i>G</i> = 0</span></p>
+              <p class="note">
+                &Delta;<i>H</i> and &Delta;<i>S</i> are taken as constant with
+                temperature, which holds over a modest range. The ammonia
+                example uses the standard values for two moles of NH<sub>3</sub>,
+                so <i>K</i> is for the reaction as written.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Boltzmann -->
+        <div class="calc" id="calc-boltz">
+          <h3>Boltzmann populations and the partition function</h3>
+          <p class="calc-intro">
+            Enter energy levels in wavenumbers (cm<sup>&minus;1</sup>) with their
+            degeneracies. The calculator gives the partition function
+            <i>q</i> = &Sigma; <i>g</i><sub><i>i</i></sub> exp(&minus;<i>&epsilon;</i><sub><i>i</i></sub>/<i>kT</i>),
+            the population of each level and the thermodynamic functions that follow from <i>q</i>.
+          </p>
+          <div class="panel">
+            <form class="fields" id="boltz-form" autocomplete="off" onsubmit="return false">
+              <div class="wide">
+                <label for="b-preset">Example</label>
+                <select id="b-preset">
+                  <option value="rot">Rigid rotor, CO (B = 1.931 cm&#8315;&sup1;)</option>
+                  <option value="vib">Vibration, CO (2143 cm&#8315;&sup1;)</option>
+                  <option value="two">Two levels, upper one threefold degenerate</option>
+                  <option value="">Custom levels</option>
+                </select>
+              </div>
+              <div class="wide">
+                <label for="b-t">Temperature (K)</label>
+                <input id="b-t" type="number" step="any" min="1" value="300" inputmode="decimal" />
+                <input id="b-t-range" type="range" min="20" max="3000" step="10" value="300" aria-label="Temperature slider" />
+              </div>
+              <div class="wide">
+                <label for="b-levels">Levels: energy in cm<sup>&minus;1</sup>, then degeneracy, one level per line</label>
+                <textarea id="b-levels" spellcheck="false" rows="8"></textarea>
+              </div>
+              <div class="wide">
+                <label class="check"><input id="b-log" type="checkbox" /> Logarithmic population axis</label>
+              </div>
+            </form>
+            <div class="out">
+              <p class="summary" id="boltz-summary" aria-live="polite"></p>
+              <dl class="results" id="boltz-results"></dl>
+              <div class="plot" id="boltz-plot"></div>
+              <p class="note">
+                Energies are measured from the lowest level. Molar
+                quantities treat the levels as those of one molecule of an
+                ideal gas, for the internal mode shown only. They are not the
+                total energy of the gas.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section class="thermo-row" aria-labelledby="t-topics">
+      <section class="book" aria-labelledby="t-what">
+        <h2 id="t-what">What is in the book</h2>
+        <p>
+          Explanations and derivations written out in full, worked examples
+          and problems, and figures. The LaTeX source is part of the
+          repository, so instructors can change chapters to suit their
+          course and students can rebuild the PDF themselves.
+        </p>
+      </section>
+
+      <section class="book" aria-labelledby="t-topics">
         <h2 id="t-topics">Topics</h2>
-        <ul class="thermo-topics">
+        <ul class="topics">
           <li>Basic concepts</li>
           <li>First law</li>
           <li>Second law</li>
@@ -187,7 +356,7 @@
         </ul>
       </section>
 
-      <section class="thermo-row" aria-labelledby="t-use">
+      <section class="book" aria-labelledby="t-use">
         <h2 id="t-use">How to use it</h2>
         <ol>
           <li>Open the GitHub repository to see the full source.</li>
@@ -198,7 +367,7 @@
         </ol>
       </section>
 
-      <section class="thermo-row" aria-labelledby="t-licence">
+      <section class="book" aria-labelledby="t-licence">
         <h2 id="t-licence">Licence</h2>
         <p>
           Released under a Creative Commons licence that allows free use,
@@ -207,51 +376,15 @@
       </section>
     </main>
 
-    <footer>
-      <div class="footer-social">
-        <a
-          href="https://github.com/Shuvam-Banerji-Seal"
-          target="_blank"
-          class="social-link"
-          aria-label="GitHub"
-        >
-          <i data-lucide="code-2" class="social-icon"></i>
-        </a>
-        <a
-          href="https://linkedin.com/in/mastersbs"
-          target="_blank"
-          class="social-link"
-          aria-label="LinkedIn"
-        >
-          <i data-lucide="briefcase" class="social-icon"></i>
-        </a>
-        <a
-          href="https://orcid.org/0009-0000-0714-569X"
-          target="_blank"
-          class="social-link"
-          aria-label="ORCID"
-        >
-          <i data-lucide="award" class="social-icon"></i>
-        </a>
-        <a
-          href="mailto:sbs22ms076@iiserkol.ac.in"
-          class="social-link"
-          aria-label="Email"
-        >
-          <i data-lucide="mail" class="social-icon"></i>
-        </a>
+    <footer class="site-foot">
+      <div class="wrap">
+        <p>&copy; <span data-year>2026</span> Shuvam Banerji Seal. Source on <a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io">GitHub</a>.</p>
+        <nav class="foot-nav" aria-label="Footer">
+          <a href="/">Home</a><a href="/pages/research.html">Research</a><a href="/pages/projects.html">Projects</a><a href="/pages/tools.html">Tools</a><a href="/pages/blog.html">Blog</a><a href="/feed.xml">RSS</a>
+        </nav>
       </div>
-      <p>
-        &copy; <span id="year"></span> Shuvam Banerji Seal
-      </p>
     </footer>
-
-    <script>
-      document.getElementById("year").textContent = new Date().getFullYear();
-      if (typeof lucide !== "undefined") lucide.createIcons();
-    </script>
-
-    <script type="module" src="../assets/js/main.js"></script>
-    <script type="module" src="../assets/js/enhanced.js"></script>
+    <script>document.querySelectorAll("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); });</script>
+    <script type="module" src="/assets/js/thermo-calc.js"></script>
   </body>
 </html>

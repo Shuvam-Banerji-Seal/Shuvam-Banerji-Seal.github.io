@@ -27,1043 +27,500 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="69 free Games &amp; Comics APIs that need no API key: AmiiboAPI, Animal Crossing: New Horizons, Astroworld, Autochess VNG, Barter.VG, and more." />
     <link rel="canonical" href="https://shuvam-banerji-seal.github.io/pages/apis/games-and-comics.html" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Games &amp; Comics APIs (No Key Needed) - Shuvam Banerji Seal" />
     <meta property="og:description" content="69 free Games &amp; Comics APIs that need no API key: AmiiboAPI, Animal Crossing: New Horizons, Astroworld, Autochess VNG, Barter.VG, and more." />
     <meta property="og:url" content="https://shuvam-banerji-seal.github.io/pages/apis/games-and-comics.html" />
-    <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
+    <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
+    <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png" />
     <meta name="twitter:title" content="Games &amp; Comics APIs (No Key Needed) - Shuvam Banerji Seal" />
     <meta name="twitter:description" content="69 free Games &amp; Comics APIs that need no API key: AmiiboAPI, Animal Crossing: New Horizons, Astroworld, Autochess VNG, Barter.VG, and more." />
     <meta name="robots" content="index, follow" />
     <title>Games &amp; Comics APIs (No Key Needed) - Shuvam Banerji Seal</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"></script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://shuvam-banerji-seal.github.io/pages/apis/games-and-comics.html#page","url":"https://shuvam-banerji-seal.github.io/pages/apis/games-and-comics.html","name":"Games & Comics APIs (No Key Needed) - Shuvam Banerji Seal","description":"69 free Games & Comics APIs that need no API key: AmiiboAPI, Animal Crossing: New Horizons, Astroworld, Autochess VNG, Barter.VG, and more."},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://shuvam-banerji-seal.github.io/"},{"@type":"ListItem","position":2,"name":"Public APIs","item":"https://shuvam-banerji-seal.github.io/pages/apis.html"},{"@type":"ListItem","position":3,"name":"Games & Comics","item":"https://shuvam-banerji-seal.github.io/pages/apis/games-and-comics.html"}]}]}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
-    <link rel="stylesheet" href="../../assets/css/theme.css" />
-    <link rel="stylesheet" href="../../assets/css/main.css" />
-    <link rel="stylesheet" href="../../assets/css/animations.css" />
-    <link rel="stylesheet" href="../../assets/css/mobile.css" />
-    <link rel="stylesheet" href="../../assets/css/chemistry-theme.css" />
-    <link rel="stylesheet" href="../../assets/css/overrides.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/css/site.css" />
     <style>
-      .apis-container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 2rem 1rem;
+      [hidden] { display: none !important; }
+      .page-head { max-width: 760px; }
+      .page-links { flex-wrap: wrap; gap: 6px 20px; font-size: 15px; }
+      nav.page-links { margin: 16px 0 0; }
+      .crumbs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 0 0 20px; font-size: 14px; color: var(--graphite); }
+      .crumbs a { color: var(--graphite); }
+      .crumbs .sibs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+      .finder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 0; }
+      .finder .f-q, .finder .f-cat { grid-column: 1 / -1; }
+      .finder label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .finder input, .finder select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 16px/1.2 var(--font-body); }
+      @media (min-width: 900px) {
+        .finder { grid-template-columns: minmax(0, 1fr) 14rem 11rem 11rem; }
+        .finder .f-q, .finder .f-cat { grid-column: auto; }
+        .finder.in-cat { grid-template-columns: minmax(0, 1fr) 11rem 11rem; }
       }
-      .apis-hero h1 {
-        font-size: clamp(1.8rem, 4vw, 2.6rem);
+      .finder-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 8px 0 0; }
+      .finder-line .filter-status { margin: 0; }
+      .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 600 14px/1.4 var(--font-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
+      .link-btn:hover { text-decoration-thickness: 2px; }
+      .empty-note { margin: 32px 0 0; max-width: 60ch; color: var(--graphite); }
+      .api-rows { margin-top: 24px; border-top: 1px solid var(--ink); }
+      .api-rows > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 32px; }
+      .api-rows h2 { margin: 0; font: 650 18px/1.35 var(--font-body); overflow-wrap: anywhere; }
+      .api-rows p { margin: 0; color: var(--graphite); max-width: 68ch; overflow-wrap: anywhere; }
+      .api-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 14px; }
+      .api-meta .ok { color: var(--ink); font-weight: 600; }
+      @media (min-width: 860px) {
+        .api-rows > li { grid-template-columns: minmax(0, 1fr) 19rem; }
+        .api-rows .api-meta { grid-column: 2; grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
       }
-      .api-search {
-        width: 100%;
-        max-width: 560px;
-        margin: 1.25rem auto 0;
-        display: block;
-        padding: 0.7rem 1rem;
-        border-radius: var(--r-m);
-        border: 1px solid var(--rule);
-        background: var(--surface);
-        color: var(--ink);
-        font-size: 1rem;
-      }
-      .api-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 2rem;
-      }
-      .api-card {
-        padding: 1rem 0;
-        border-top: 1px solid var(--rule);
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      .api-card h3 {
-        font-size: 1.05rem;
-        margin: 0;
-      }
-      .api-card h3 a {
-        color: var(--nitrogen);
-      }
-      .api-card p {
-        color: var(--graphite);
-        font-size: 0.92rem;
-        margin: 0;
-      }
-      .api-badges {
-        display: flex;
-        gap: 0.4rem;
-        flex-wrap: wrap;
-      }
-      .api-badge {
-        font-size: 0.8125rem;
-        padding: 0.1rem 0.5rem;
-        border-radius: var(--r-s);
-        border: 1px solid var(--rule);
-        color: var(--graphite);
-      }
-      .api-badge.ok {
-        border-color: var(--rule-strong);
-        color: var(--ink);
-      }
-      .api-badge.no {
-        opacity: 0.65;
-      }
-      .cat-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 2rem;
-      }
-      .cat-card {
-        padding: 0.85rem 0;
-        border-top: 1px solid var(--rule);
-        color: var(--ink);
-        text-decoration: none;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-      .cat-card:hover {
-        color: var(--ink);
-        border-top-color: var(--graphite);
-      }
-      .cat-card .count {
-        margin-left: auto;
-        font-size: 0.8125rem;
-        color: var(--graphite);
-        background: var(--surface-2);
-        border-radius: var(--r-s);
-        padding: 0.1rem 0.5rem;
-        white-space: nowrap;
-      }
-      .crumb {
-        font-size: 0.875rem;
-        color: var(--graphite);
-        margin-bottom: 1rem;
-      }
-      .attr-note {
-        margin-top: 2.5rem;
-        font-size: 0.85rem;
-        color: var(--graphite);
-      }
+      .cats { column-width: 17rem; column-gap: 40px; margin-top: 24px; }
+      .cats li { break-inside: avoid; padding: 0; border: 0; }
+      .cats a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; }
+      .cats a:hover span:first-child { color: var(--nitrogen); text-decoration: underline; }
+      .cats .count { color: var(--graphite); font-size: 14px; font-variant-numeric: tabular-nums; }
+      .try { margin-top: 56px; }
+      .try .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; margin-top: 16px; padding: clamp(16px, 3vw, 28px); }
+      @media (min-width: 900px) { .try .panel { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); } }
+      .try .fields { display: grid; gap: 12px; align-content: start; }
+      .try label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .try select, .try input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 14px/1.2 var(--font-mono); }
+      .try select { font-family: var(--font-body); font-size: 16px; }
+      .try .btns { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+      .try pre { margin: 0; padding: 12px 14px; max-height: 20rem; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--surface-2); font: 400 13px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .try .note { margin: 8px 0 0; font-size: 14px; color: var(--graphite); max-width: 68ch; }
+      .attr-note { margin: 48px 0 0; max-width: 68ch; font-size: 14px; color: var(--graphite); }
     </style>
-    <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
 
-  <body>
+  <body class="site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="navbar-container"></div>
-    <script type="module" src="../../assets/js/navbar.js"></script>
+    <script type="module" src="/assets/js/navbar.js"></script>
 
-    <div id="mobile-menu-backdrop"></div>
-
-    <main class="container">
-    <div class="apis-container">
-      <nav class="crumb" aria-label="Breadcrumb">
-        <a href="../apis.html">Public APIs</a> / Games &amp; Comics
-        <span style="float:right"><a href="food-and-drink.html">← Food &amp; Drink</a> · <a href="geocoding.html">Geocoding →</a></span>
+    <main id="main-content" class="wrap page-main">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <span><a href="../apis.html">Public APIs</a> / Games &amp; Comics</span>
+        <span class="sibs"><a href="food-and-drink.html" rel="prev">&larr; Food &amp; Drink</a><a href="geocoding.html" rel="next">Geocoding &rarr;</a></span>
       </nav>
-      <header class="apis-hero">
-        <h1 class="page-title">
-          <i data-lucide="layers" class="inline-block"></i>
-          Games &amp; Comics APIs
-        </h1>
-        <p class="page-subtitle">
-          69 free APIs with <strong>no signup and no API
-          key</strong>. Data from
-          <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener">public-apis</a>
+      <header class="page-head">
+        <h1>Games &amp; Comics APIs</h1>
+        <p>
+          69 free APIs with <b>no signup and no API key</b>. Data from
+          <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener noreferrer">public-apis</a>
           (MIT).
         </p>
       </header>
-      <div class="api-grid">
-          <article class="api-card">
-            <h3>
-              <a href="https://amiiboapi.com/" target="_blank" rel="noopener">AmiiboAPI</a>
-            </h3>
-            <p>Nintendo Amiibo Information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://amiiboapi.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://acnhapi.com/" target="_blank" rel="noopener">Animal Crossing: New Horizons</a>
-            </h3>
-            <p>API for critters, fossils, art, music, furniture and villagers</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://acnhapi.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://api.astroworldmc.com" target="_blank" rel="noopener">Astroworld</a>
-            </h3>
-            <p>Free Minecraft data: mobs, biomes, items, enchantments, structures, commands, versions, achievements, trades</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://api.astroworldmc.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/didadadida93/autochess-vng-api" target="_blank" rel="noopener">Autochess VNG</a>
-            </h3>
-            <p>Rest Api for Autochess VNG</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/didadadida93/autochess-vng-api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/bartervg/barter.vg/wiki" target="_blank" rel="noopener">Barter.VG</a>
-            </h3>
-            <p>Provides information about Game, DLC, Bundles, Giveaways, Trading</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/bartervg/barter.vg/wiki" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://boardgamegeek.com/wiki/page/BGG_XML_API2" target="_blank" rel="noopener">Board Game Geek</a>
-            </h3>
-            <p>Board games, RPG and videogames</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://boardgamegeek.com/wiki/page/BGG_XML_API2" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.bugsnaxapi.com/" target="_blank" rel="noopener">Bugsnax</a>
-            </h3>
-            <p>Get information about Bugsnax</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.bugsnaxapi.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://callofdutymobile.vercel.app/" target="_blank" rel="noopener">Call of Duty Mobile</a>
-            </h3>
-            <p>Unofficial API for CODM player data and daily cache claiming</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://callofdutymobile.vercel.app/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.cheapshark.com/api" target="_blank" rel="noopener">CheapShark</a>
-            </h3>
-            <p>Steam/PC Game Prices and Deals</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.cheapshark.com/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.chess.com/news/view/published-data-api" target="_blank" rel="noopener">Chess.com</a>
-            </h3>
-            <p>Chess.com read-only REST API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.chess.com/news/view/published-data-api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://www.icndb.com/api/" target="_blank" rel="noopener">Chuck Norris Database</a>
-            </h3>
-            <p>Jokes</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://www.icndb.com/api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://comicvine.gamespot.com/api/documentation" target="_blank" rel="noopener">Comic Vine</a>
-            </h3>
-            <p>Comics</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://comicvine.gamespot.com/api/documentation" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://crafatar.com" target="_blank" rel="noopener">Crafatar</a>
-            </h3>
-            <p>API for Minecraft skins and faces</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://crafatar.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://crossuniverse.psychpsyo.com/apiDocs.html" target="_blank" rel="noopener">Cross Universe</a>
-            </h3>
-            <p>Cross Universe Card Data</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://crossuniverse.psychpsyo.com/apiDocs.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://deckofcardsapi.com/" target="_blank" rel="noopener">Deck of Cards</a>
-            </h3>
-            <p>Deck of Cards</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://deckofcardsapi.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://digimon-api.vercel.app/" target="_blank" rel="noopener">Digimon Information</a>
-            </h3>
-            <p>Provides information about digimon creatures</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://digimon-api.vercel.app/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://documenter.getpostman.com/view/14059948/TzecB4fH" target="_blank" rel="noopener">Digimon TCG</a>
-            </h3>
-            <p>Search for Digimon cards in digimoncard.io</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://documenter.getpostman.com/view/14059948/TzecB4fH" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://disneyapi.dev" target="_blank" rel="noopener">Disney</a>
-            </h3>
-            <p>Information of Disney characters</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://disneyapi.dev" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://dotasense.com/cheat-sheet#timing-api" target="_blank" rel="noopener">DotaSense Timings</a>
-            </h3>
-            <p>Reviewed Dota 2 objective timings in JSON and CSV</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://dotasense.com/cheat-sheet#timing-api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.dnd5eapi.co/docs/" target="_blank" rel="noopener">Dungeons and Dragons</a>
-            </h3>
-            <p>Reference for 5th edition spells, classes, monsters, and more</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://www.dnd5eapi.co/docs/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://open5e.com/" target="_blank" rel="noopener">Dungeons and Dragons (Alternate)</a>
-            </h3>
-            <p>Includes all monsters and spells from the SRD (System Reference Document) as well as a search API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://open5e.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://ffxivcollect.com/" target="_blank" rel="noopener">FFXIV Collect</a>
-            </h3>
-            <p>Final Fantasy XIV data on collectables</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://ffxivcollect.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.easports.com/fifa/ultimate-team/api/fut/item" target="_blank" rel="noopener">FIFA Ultimate Team</a>
-            </h3>
-            <p>FIFA Ultimate Team items API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.easports.com/fifa/ultimate-team/api/fut/item" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://xivapi.com/" target="_blank" rel="noopener">Final Fantasy XIV</a>
-            </h3>
-            <p>Final Fantasy XIV Game data API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://xivapi.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://docs.forza-api.tk" target="_blank" rel="noopener">Forza</a>
-            </h3>
-            <p>Show random image of car from Forza</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://docs.forza-api.tk" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.freetogame.com/api-doc" target="_blank" rel="noopener">FreeToGame</a>
-            </h3>
-            <p>Free-To-Play Games Database</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.freetogame.com/api-doc" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://asli-fun-fact-api.herokuapp.com/" target="_blank" rel="noopener">Fun Facts</a>
-            </h3>
-            <p>Random Fun Facts</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://asli-fun-fact-api.herokuapp.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://api.funtranslations.com/" target="_blank" rel="noopener">FunTranslations</a>
-            </h3>
-            <p>Translate Text into funny languages</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://api.funtranslations.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.gamerpower.com/api-read" target="_blank" rel="noopener">GamerPower</a>
-            </h3>
-            <p>Game Giveaways Tracker</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.gamerpower.com/api-read" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://gdbrowser.com/api" target="_blank" rel="noopener">GDBrowser</a>
-            </h3>
-            <p>Easy way to use the Geometry Dash Servers</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://gdbrowser.com/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/sameerkumar18/geek-joke-api" target="_blank" rel="noopener">Geek-Jokes</a>
-            </h3>
-            <p>Fetch a random geeky/programming related joke for use in all sorts of applications</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/sameerkumar18/geek-joke-api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://genshin.dev" target="_blank" rel="noopener">Genshin Impact</a>
-            </h3>
-            <p>Genshin Impact game data</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://genshin.dev" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/favware/graphql-pokemon" target="_blank" rel="noopener">GraphQL Pokemon</a>
-            </h3>
-            <p>GraphQL powered Pokemon API. Supports generations 1 through 8</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/favware/graphql-pokemon" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/rubensayshi/gw2spidy/wiki" target="_blank" rel="noopener">GW2Spidy</a>
-            </h3>
-            <p>GW2Spidy API, Items data on the Guild Wars 2 Trade Market</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/rubensayshi/gw2spidy/wiki" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/gadhagod/Hyrule-Compendium-API" target="_blank" rel="noopener">Hyrule Compendium</a>
-            </h3>
-            <p>Data on all interactive items from The Legend of Zelda: BOTW</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/gadhagod/Hyrule-Compendium-API" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://hytale-api.com/" target="_blank" rel="noopener">Hytale</a>
-            </h3>
-            <p>Hytale blog posts and jobs</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://hytale-api.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://sv443.net/jokeapi/v2/" target="_blank" rel="noopener">JokeAPI</a>
-            </h3>
-            <p>Programming, Miscellaneous and Dark Jokes</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://sv443.net/jokeapi/v2/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://jservice.io" target="_blank" rel="noopener">Jservice</a>
-            </h3>
-            <p>Jeopardy Question Database</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://jservice.io" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://magicthegathering.io/" target="_blank" rel="noopener">Magic The Gathering</a>
-            </h3>
-            <p>Magic The Gathering Game Information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://magicthegathering.io/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://api.mcsrvstat.us" target="_blank" rel="noopener">Minecraft Server Status</a>
-            </h3>
-            <p>API to get Information about a Minecraft Server</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://api.mcsrvstat.us" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.mmobomb.com/api" target="_blank" rel="noopener">MMO Games</a>
-            </h3>
-            <p>MMO Games Database, News and Giveaways</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://www.mmobomb.com/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://docs.mhw-db.com/" target="_blank" rel="noopener">Monster Hunter World</a>
-            </h3>
-            <p>Monster Hunter World data</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://docs.mhw-db.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://opentdb.com/api_config.php" target="_blank" rel="noopener">Open Trivia</a>
-            </h3>
-            <p>Trivia Questions</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://opentdb.com/api_config.php" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://playerdb.co/" target="_blank" rel="noopener">PlayerDB</a>
-            </h3>
-            <p>Query Minecraft, Steam and XBox Accounts</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://playerdb.co/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://pokeapi.co" target="_blank" rel="noopener">Pokéapi</a>
-            </h3>
-            <p>Pokémon Information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://pokeapi.co" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/mazipan/graphql-pokeapi" target="_blank" rel="noopener">PokéAPI (GraphQL)</a>
-            </h3>
-            <p>The Unofficial GraphQL for PokeAPI</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/mazipan/graphql-pokeapi" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://pokemontcg.io" target="_blank" rel="noopener">Pokémon TCG</a>
-            </h3>
-            <p>Pokémon TCG Information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://pokemontcg.io" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://msikma.github.io/pokesprite/" target="_blank" rel="noopener">PokéSprite</a>
-            </h3>
-            <p>Database of Pokémon sprites and icons</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://msikma.github.io/pokesprite/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://psychonauts-api.netlify.app/" target="_blank" rel="noopener">Psychonauts</a>
-            </h3>
-            <p>Psychonauts World Characters Information and PSI Powers</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://psychonauts-api.netlify.app/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/deltadex7/puyodb-api-deno" target="_blank" rel="noopener">Puyo Nexus</a>
-            </h3>
-            <p>Puyo Puyo information from Puyo Nexus Wiki</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/deltadex7/puyodb-api-deno" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://raider.io/api" target="_blank" rel="noopener">Raider</a>
-            </h3>
-            <p>Provides detailed character and guild rankings for Raiding and Mythic+ content in World of Warcraft</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://raider.io/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://rblxdb.com/developers" target="_blank" rel="noopener">Rblxdb</a>
-            </h3>
-            <p>Verified Roblox music codes and decal IDs with live working status</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://rblxdb.com/developers" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://rickandmortyapi.com" target="_blank" rel="noopener">Rick and Morty</a>
-            </h3>
-            <p>All the Rick and Morty information, including images</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://rickandmortyapi.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://rps101.pythonanywhere.com/api" target="_blank" rel="noopener">RPS 101</a>
-            </h3>
-            <p>Rock, Paper, Scissors with 101 objects</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://rps101.pythonanywhere.com/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://runescape.wiki/w/Application_programming_interface" target="_blank" rel="noopener">RuneScape</a>
-            </h3>
-            <p>RuneScape and OSRS RPGs information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://runescape.wiki/w/Application_programming_interface" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/JessVel/sakura-card-captor-api" target="_blank" rel="noopener">Sakura CardCaptor</a>
-            </h3>
-            <p>Sakura CardCaptor Cards Information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/JessVel/sakura-card-captor-api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://scryfall.com/docs/api" target="_blank" rel="noopener">Scryfall</a>
-            </h3>
-            <p>Magic: The Gathering database</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://scryfall.com/docs/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/Revadike/InternalSteamWebAPI/wiki" target="_blank" rel="noopener">Steam</a>
-            </h3>
-            <p>Internal Steam Web API documentation</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://github.com/Revadike/InternalSteamWebAPI/wiki" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://steamgpt.net" target="_blank" rel="noopener">SteamGPT</a>
-            </h3>
-            <p>Steam profiles, SteamID conversion, VAC/game bans, FACEIT stats and friends</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://steamgpt.net" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.tcgdex.net/docs" target="_blank" rel="noopener">TCGdex</a>
-            </h3>
-            <p>Multi languages Pokémon TCG Information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.tcgdex.net/docs" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://tetr.io/about/api/" target="_blank" rel="noopener">TETR.IO</a>
-            </h3>
-            <p>TETR.IO Tetra Channel API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://tetr.io/about/api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.tronalddump.io/" target="_blank" rel="noopener">Tronald Dump</a>
-            </h3>
-            <p>The dumbest things Donald Trump has ever said</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.tronalddump.io/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://universalis.app/docs/index.html" target="_blank" rel="noopener">Universalis</a>
-            </h3>
-            <p>Final Fantasy XIV market board data</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://universalis.app/docs/index.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://valorant-api.com" target="_blank" rel="noopener">Valorant (non-official)</a>
-            </h3>
-            <p>An extensive API containing data of most Valorant in-game items, assets and more</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://valorant-api.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://api.wfstats.cf" target="_blank" rel="noopener">Warface (non-official)</a>
-            </h3>
-            <p>Official API proxy with better data structure and more features</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://api.wfstats.cf" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/DiljotSG/MCU-Countdown/blob/develop/docs/API.md" target="_blank" rel="noopener">When is next MCU film</a>
-            </h3>
-            <p>Upcoming MCU film information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/DiljotSG/MCU-Countdown/blob/develop/docs/API.md" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://worththerip.com/api/" target="_blank" rel="noopener">Worth the Rip</a>
-            </h3>
-            <p>Sealed trading-card product prices and expected value across 10 TCGs, refreshed every 2 hours</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://worththerip.com/api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://xkcd.com/json.html" target="_blank" rel="noopener">xkcd</a>
-            </h3>
-            <p>Retrieve xkcd comics as JSON</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://xkcd.com/json.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://db.ygoprodeck.com/api-guide/" target="_blank" rel="noopener">Yu-Gi-Oh!</a>
-            </h3>
-            <p>Yu-Gi-Oh! TCG Information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://db.ygoprodeck.com/api-guide/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
+
+      <form class="finder in-cat" id="finder" role="search" aria-label="Filter Games &amp; Comics APIs" hidden>
+        <div class="f-q">
+          <label for="q">Search this category</label>
+          <input type="search" id="q" name="q" placeholder="A name or a word from the description" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label for="https">Transport</label>
+          <select id="https" name="https"><option value="">Any</option><option value="yes">HTTPS only</option></select>
+        </div>
+        <div>
+          <label for="cors">Browser calls</label>
+          <select id="cors" name="cors"><option value="">Any</option><option value="yes">CORS enabled</option></select>
+        </div>
+      </form>
+      <div class="finder-line">
+        <p class="filter-status" id="status" role="status" aria-live="polite">69 APIs</p>
+        <button type="button" class="link-btn" id="clear" hidden>Clear filters</button>
       </div>
+      <ul class="rows api-rows" id="api-list">
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://amiiboapi.com/" target="_blank" rel="noopener noreferrer">AmiiboAPI</a></h2>
+            <p>Nintendo Amiibo Information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://amiiboapi.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="http://acnhapi.com/" target="_blank" rel="noopener noreferrer">Animal Crossing: New Horizons</a></h2>
+            <p>API for critters, fossils, art, music, furniture and villagers</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://acnhapi.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://api.astroworldmc.com" target="_blank" rel="noopener noreferrer">Astroworld</a></h2>
+            <p>Free Minecraft data: mobs, biomes, items, enchantments, structures, commands, versions, achievements, trades</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://api.astroworldmc.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/didadadida93/autochess-vng-api" target="_blank" rel="noopener noreferrer">Autochess VNG</a></h2>
+            <p>Rest Api for Autochess VNG</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/didadadida93/autochess-vng-api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/bartervg/barter.vg/wiki" target="_blank" rel="noopener noreferrer">Barter.VG</a></h2>
+            <p>Provides information about Game, DLC, Bundles, Giveaways, Trading</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/bartervg/barter.vg/wiki">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://boardgamegeek.com/wiki/page/BGG_XML_API2" target="_blank" rel="noopener noreferrer">Board Game Geek</a></h2>
+            <p>Board games, RPG and videogames</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://boardgamegeek.com/wiki/page/BGG_XML_API2">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.bugsnaxapi.com/" target="_blank" rel="noopener noreferrer">Bugsnax</a></h2>
+            <p>Get information about Bugsnax</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.bugsnaxapi.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://callofdutymobile.vercel.app/" target="_blank" rel="noopener noreferrer">Call of Duty Mobile</a></h2>
+            <p>Unofficial API for CODM player data and daily cache claiming</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://callofdutymobile.vercel.app/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.cheapshark.com/api" target="_blank" rel="noopener noreferrer">CheapShark</a></h2>
+            <p>Steam/PC Game Prices and Deals</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.cheapshark.com/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.chess.com/news/view/published-data-api" target="_blank" rel="noopener noreferrer">Chess.com</a></h2>
+            <p>Chess.com read-only REST API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.chess.com/news/view/published-data-api">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://www.icndb.com/api/" target="_blank" rel="noopener noreferrer">Chuck Norris Database</a></h2>
+            <p>Jokes</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://www.icndb.com/api/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://comicvine.gamespot.com/api/documentation" target="_blank" rel="noopener noreferrer">Comic Vine</a></h2>
+            <p>Comics</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://comicvine.gamespot.com/api/documentation">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://crafatar.com" target="_blank" rel="noopener noreferrer">Crafatar</a></h2>
+            <p>API for Minecraft skins and faces</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://crafatar.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://crossuniverse.psychpsyo.com/apiDocs.html" target="_blank" rel="noopener noreferrer">Cross Universe</a></h2>
+            <p>Cross Universe Card Data</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://crossuniverse.psychpsyo.com/apiDocs.html">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://deckofcardsapi.com/" target="_blank" rel="noopener noreferrer">Deck of Cards</a></h2>
+            <p>Deck of Cards</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://deckofcardsapi.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://digimon-api.vercel.app/" target="_blank" rel="noopener noreferrer">Digimon Information</a></h2>
+            <p>Provides information about digimon creatures</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://digimon-api.vercel.app/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://documenter.getpostman.com/view/14059948/TzecB4fH" target="_blank" rel="noopener noreferrer">Digimon TCG</a></h2>
+            <p>Search for Digimon cards in digimoncard.io</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://documenter.getpostman.com/view/14059948/TzecB4fH">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://disneyapi.dev" target="_blank" rel="noopener noreferrer">Disney</a></h2>
+            <p>Information of Disney characters</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://disneyapi.dev">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://dotasense.com/cheat-sheet#timing-api" target="_blank" rel="noopener noreferrer">DotaSense Timings</a></h2>
+            <p>Reviewed Dota 2 objective timings in JSON and CSV</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://dotasense.com/cheat-sheet#timing-api">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="no">
+            <h2><a href="https://www.dnd5eapi.co/docs/" target="_blank" rel="noopener noreferrer">Dungeons and Dragons</a></h2>
+            <p>Reference for 5th edition spells, classes, monsters, and more</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://www.dnd5eapi.co/docs/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://open5e.com/" target="_blank" rel="noopener noreferrer">Dungeons and Dragons (Alternate)</a></h2>
+            <p>Includes all monsters and spells from the SRD (System Reference Document) as well as a search API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://open5e.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://ffxivcollect.com/" target="_blank" rel="noopener noreferrer">FFXIV Collect</a></h2>
+            <p>Final Fantasy XIV data on collectables</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://ffxivcollect.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.easports.com/fifa/ultimate-team/api/fut/item" target="_blank" rel="noopener noreferrer">FIFA Ultimate Team</a></h2>
+            <p>FIFA Ultimate Team items API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.easports.com/fifa/ultimate-team/api/fut/item">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://xivapi.com/" target="_blank" rel="noopener noreferrer">Final Fantasy XIV</a></h2>
+            <p>Final Fantasy XIV Game data API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://xivapi.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://docs.forza-api.tk" target="_blank" rel="noopener noreferrer">Forza</a></h2>
+            <p>Show random image of car from Forza</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://docs.forza-api.tk">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.freetogame.com/api-doc" target="_blank" rel="noopener noreferrer">FreeToGame</a></h2>
+            <p>Free-To-Play Games Database</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.freetogame.com/api-doc">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://asli-fun-fact-api.herokuapp.com/" target="_blank" rel="noopener noreferrer">Fun Facts</a></h2>
+            <p>Random Fun Facts</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://asli-fun-fact-api.herokuapp.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://api.funtranslations.com/" target="_blank" rel="noopener noreferrer">FunTranslations</a></h2>
+            <p>Translate Text into funny languages</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://api.funtranslations.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.gamerpower.com/api-read" target="_blank" rel="noopener noreferrer">GamerPower</a></h2>
+            <p>Game Giveaways Tracker</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.gamerpower.com/api-read">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://gdbrowser.com/api" target="_blank" rel="noopener noreferrer">GDBrowser</a></h2>
+            <p>Easy way to use the Geometry Dash Servers</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://gdbrowser.com/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/sameerkumar18/geek-joke-api" target="_blank" rel="noopener noreferrer">Geek-Jokes</a></h2>
+            <p>Fetch a random geeky/programming related joke for use in all sorts of applications</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/sameerkumar18/geek-joke-api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://genshin.dev" target="_blank" rel="noopener noreferrer">Genshin Impact</a></h2>
+            <p>Genshin Impact game data</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://genshin.dev">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/favware/graphql-pokemon" target="_blank" rel="noopener noreferrer">GraphQL Pokemon</a></h2>
+            <p>GraphQL powered Pokemon API. Supports generations 1 through 8</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/favware/graphql-pokemon">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/rubensayshi/gw2spidy/wiki" target="_blank" rel="noopener noreferrer">GW2Spidy</a></h2>
+            <p>GW2Spidy API, Items data on the Guild Wars 2 Trade Market</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/rubensayshi/gw2spidy/wiki">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/gadhagod/Hyrule-Compendium-API" target="_blank" rel="noopener noreferrer">Hyrule Compendium</a></h2>
+            <p>Data on all interactive items from The Legend of Zelda: BOTW</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/gadhagod/Hyrule-Compendium-API">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://hytale-api.com/" target="_blank" rel="noopener noreferrer">Hytale</a></h2>
+            <p>Hytale blog posts and jobs</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://hytale-api.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://sv443.net/jokeapi/v2/" target="_blank" rel="noopener noreferrer">JokeAPI</a></h2>
+            <p>Programming, Miscellaneous and Dark Jokes</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://sv443.net/jokeapi/v2/">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://jservice.io" target="_blank" rel="noopener noreferrer">Jservice</a></h2>
+            <p>Jeopardy Question Database</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://jservice.io">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://magicthegathering.io/" target="_blank" rel="noopener noreferrer">Magic The Gathering</a></h2>
+            <p>Magic The Gathering Game Information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://magicthegathering.io/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://api.mcsrvstat.us" target="_blank" rel="noopener noreferrer">Minecraft Server Status</a></h2>
+            <p>API to get Information about a Minecraft Server</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://api.mcsrvstat.us">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://www.mmobomb.com/api" target="_blank" rel="noopener noreferrer">MMO Games</a></h2>
+            <p>MMO Games Database, News and Giveaways</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://www.mmobomb.com/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://docs.mhw-db.com/" target="_blank" rel="noopener noreferrer">Monster Hunter World</a></h2>
+            <p>Monster Hunter World data</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://docs.mhw-db.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://opentdb.com/api_config.php" target="_blank" rel="noopener noreferrer">Open Trivia</a></h2>
+            <p>Trivia Questions</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://opentdb.com/api_config.php">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://playerdb.co/" target="_blank" rel="noopener noreferrer">PlayerDB</a></h2>
+            <p>Query Minecraft, Steam and XBox Accounts</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://playerdb.co/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://pokeapi.co" target="_blank" rel="noopener noreferrer">Pokéapi</a></h2>
+            <p>Pokémon Information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://pokeapi.co">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/mazipan/graphql-pokeapi" target="_blank" rel="noopener noreferrer">PokéAPI (GraphQL)</a></h2>
+            <p>The Unofficial GraphQL for PokeAPI</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/mazipan/graphql-pokeapi">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://pokemontcg.io" target="_blank" rel="noopener noreferrer">Pokémon TCG</a></h2>
+            <p>Pokémon TCG Information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://pokemontcg.io">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://msikma.github.io/pokesprite/" target="_blank" rel="noopener noreferrer">PokéSprite</a></h2>
+            <p>Database of Pokémon sprites and icons</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://msikma.github.io/pokesprite/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://psychonauts-api.netlify.app/" target="_blank" rel="noopener noreferrer">Psychonauts</a></h2>
+            <p>Psychonauts World Characters Information and PSI Powers</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://psychonauts-api.netlify.app/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/deltadex7/puyodb-api-deno" target="_blank" rel="noopener noreferrer">Puyo Nexus</a></h2>
+            <p>Puyo Puyo information from Puyo Nexus Wiki</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/deltadex7/puyodb-api-deno">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://raider.io/api" target="_blank" rel="noopener noreferrer">Raider</a></h2>
+            <p>Provides detailed character and guild rankings for Raiding and Mythic+ content in World of Warcraft</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://raider.io/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://rblxdb.com/developers" target="_blank" rel="noopener noreferrer">Rblxdb</a></h2>
+            <p>Verified Roblox music codes and decal IDs with live working status</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://rblxdb.com/developers">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://rickandmortyapi.com" target="_blank" rel="noopener noreferrer">Rick and Morty</a></h2>
+            <p>All the Rick and Morty information, including images</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://rickandmortyapi.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://rps101.pythonanywhere.com/api" target="_blank" rel="noopener noreferrer">RPS 101</a></h2>
+            <p>Rock, Paper, Scissors with 101 objects</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://rps101.pythonanywhere.com/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://runescape.wiki/w/Application_programming_interface" target="_blank" rel="noopener noreferrer">RuneScape</a></h2>
+            <p>RuneScape and OSRS RPGs information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://runescape.wiki/w/Application_programming_interface">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/JessVel/sakura-card-captor-api" target="_blank" rel="noopener noreferrer">Sakura CardCaptor</a></h2>
+            <p>Sakura CardCaptor Cards Information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/JessVel/sakura-card-captor-api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://scryfall.com/docs/api" target="_blank" rel="noopener noreferrer">Scryfall</a></h2>
+            <p>Magic: The Gathering database</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://scryfall.com/docs/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://github.com/Revadike/InternalSteamWebAPI/wiki" target="_blank" rel="noopener noreferrer">Steam</a></h2>
+            <p>Internal Steam Web API documentation</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://github.com/Revadike/InternalSteamWebAPI/wiki">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://steamgpt.net" target="_blank" rel="noopener noreferrer">SteamGPT</a></h2>
+            <p>Steam profiles, SteamID conversion, VAC/game bans, FACEIT stats and friends</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://steamgpt.net">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.tcgdex.net/docs" target="_blank" rel="noopener noreferrer">TCGdex</a></h2>
+            <p>Multi languages Pokémon TCG Information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.tcgdex.net/docs">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://tetr.io/about/api/" target="_blank" rel="noopener noreferrer">TETR.IO</a></h2>
+            <p>TETR.IO Tetra Channel API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://tetr.io/about/api/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.tronalddump.io/" target="_blank" rel="noopener noreferrer">Tronald Dump</a></h2>
+            <p>The dumbest things Donald Trump has ever said</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.tronalddump.io/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://universalis.app/docs/index.html" target="_blank" rel="noopener noreferrer">Universalis</a></h2>
+            <p>Final Fantasy XIV market board data</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://universalis.app/docs/index.html">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://valorant-api.com" target="_blank" rel="noopener noreferrer">Valorant (non-official)</a></h2>
+            <p>An extensive API containing data of most Valorant in-game items, assets and more</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://valorant-api.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://api.wfstats.cf" target="_blank" rel="noopener noreferrer">Warface (non-official)</a></h2>
+            <p>Official API proxy with better data structure and more features</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://api.wfstats.cf">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/DiljotSG/MCU-Countdown/blob/develop/docs/API.md" target="_blank" rel="noopener noreferrer">When is next MCU film</a></h2>
+            <p>Upcoming MCU film information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/DiljotSG/MCU-Countdown/blob/develop/docs/API.md">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://worththerip.com/api/" target="_blank" rel="noopener noreferrer">Worth the Rip</a></h2>
+            <p>Sealed trading-card product prices and expected value across 10 TCGs, refreshed every 2 hours</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://worththerip.com/api/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://xkcd.com/json.html" target="_blank" rel="noopener noreferrer">xkcd</a></h2>
+            <p>Retrieve xkcd comics as JSON</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://xkcd.com/json.html">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://db.ygoprodeck.com/api-guide/" target="_blank" rel="noopener noreferrer">Yu-Gi-Oh!</a></h2>
+            <p>Yu-Gi-Oh! TCG Information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://db.ygoprodeck.com/api-guide/">Copy link</button></p>
+          </li>
+      </ul>
+      <p class="empty-note" id="empty" hidden>No API in this category matches. Try fewer words, or clear the filters.</p>
       <p class="attr-note">
-        <a href="../apis.html">← All categories</a> · HTTPS/CORS badges are
+        <a href="../apis.html">All categories</a>. HTTPS and CORS labels are
         as listed upstream and may drift. The linked docs are authoritative.
       </p>
-    </div>
     </main>
 
-    <footer>
-      <div class="footer-social">
-        <a
-          href="https://github.com/Shuvam-Banerji-Seal"
-          target="_blank"
-          class="social-link"
-          aria-label="GitHub"
-        >
-          <i data-lucide="code-2" class="social-icon"></i>
-        </a>
-        <a
-          href="https://linkedin.com/in/mastersbs"
-          target="_blank"
-          class="social-link"
-          aria-label="LinkedIn"
-        >
-          <i data-lucide="briefcase" class="social-icon"></i>
-        </a>
-        <a
-          href="https://orcid.org/0009-0000-0714-569X"
-          target="_blank"
-          class="social-link"
-          aria-label="ORCID"
-        >
-          <i data-lucide="award" class="social-icon"></i>
-        </a>
-        <a
-          href="mailto:sbs22ms076@iiserkol.ac.in"
-          class="social-link"
-          aria-label="Email"
-        >
-          <i data-lucide="mail" class="social-icon"></i>
-        </a>
+    <footer class="site-foot">
+      <div class="wrap">
+        <p>&copy; <span data-year>2026</span> Shuvam Banerji Seal. Source on <a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io">GitHub</a>.</p>
+        <nav class="foot-nav" aria-label="Footer">
+          <a href="/">Home</a><a href="/pages/research.html">Research</a><a href="/pages/projects.html">Projects</a><a href="/pages/tools.html">Tools</a><a href="/pages/blog.html">Blog</a><a href="/feed.xml">RSS</a>
+        </nav>
       </div>
-      <p>
-        &copy; <span id="year"></span> Shuvam Banerji Seal
-      </p>
     </footer>
-
-    <script>
-      document.getElementById("year").textContent = new Date().getFullYear();
-      if (typeof lucide !== "undefined") lucide.createIcons();
+    <script>document.querySelectorAll("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); });</script>
+    <script type="module">
+      import { copyText, flash } from "/assets/js/list-filter.js";
+      document.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-copy]");
+        if (!b) return;
+        flash(b, (await copyText(b.dataset.copy)) ? "Copied" : "Copy failed");
+      });
     </script>
-
-    <script type="module" src="../../assets/js/main.js"></script>
-    <script type="module" src="../../assets/js/enhanced.js"></script>
+    <script type="module">
+      import { listFilter } from "/assets/js/list-filter.js";
+      const $ = (id) => document.getElementById(id);
+      $("finder").hidden = false;
+      listFilter({
+        items: document.querySelectorAll("#api-list > li"),
+        search: $("q"),
+        facets: [
+          { el: $("https"), attr: "https", param: "https" },
+          { el: $("cors"), attr: "cors", param: "cors" },
+        ],
+        status: $("status"),
+        noun: ["API", "APIs"],
+        clear: $("clear"),
+        empty: $("empty"),
+      });
+    </script>
   </body>
 </html>

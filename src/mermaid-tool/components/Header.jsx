@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 // Mermaid diagram themes
 const DIAGRAM_THEMES = [
@@ -17,6 +17,7 @@ function Header({
     onMenuClick, 
     onExport, 
     onCopy, 
+    onShare,
     isMobile,
     mode,
     setMode 
@@ -24,10 +25,27 @@ function Header({
     const [exportOpen, setExportOpen] = useState(false);
     const [themeMenuOpen, setThemeMenuOpen] = useState(false);
 
+    // Ctrl or Cmd + E opens the export menu; Escape closes the open menu.
+    useEffect(() => {
+        const onKey = (e) => {
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'e') {
+                e.preventDefault();
+                setThemeMenuOpen(false);
+                setExportOpen((open) => !open);
+            } else if (e.key === 'Escape') {
+                setExportOpen(false);
+                setThemeMenuOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
     return (
         <header className="header">
+            <h1 className="sr-only">SBS's Mermaid, a diagram editor</h1>
             <div className="header-left">
-                <button className="menu-btn" onClick={onMenuClick} title="Toggle sidebar (Ctrl+B)">
+                <button className="menu-btn" onClick={onMenuClick} title="Templates (Ctrl+B)" aria-label="Open the templates menu">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <line x1="3" y1="6" x2="21" y2="6"/>
                         <line x1="3" y1="12" x2="21" y2="12"/>
@@ -39,12 +57,12 @@ function Header({
                     <div className="logo-icon">
                         <svg width="28" height="28" viewBox="0 0 100 100" fill="none">
                             <rect width="100" height="100" rx="20" fill="var(--accent-primary)"/>
-                            <text x="50" y="62" fontSize="36" fontWeight="bold" textAnchor="middle" fill="white" fontFamily="Inter, sans-serif">SBS</text>
+                            <text x="50" y="62" fontSize="36" fontWeight="bold" textAnchor="middle" fill="white" fontFamily="Hanken Grotesk, sans-serif">SBS</text>
                         </svg>
                     </div>
                     <div className="logo-text-container">
                         <span className="logo-text">SBS's Mermaid</span>
-                        <span className="logo-subtitle">Diagram Editor</span>
+                        <span className="logo-subtitle">Diagram editor</span>
                     </div>
                 </div>
             </div>
@@ -90,12 +108,29 @@ function Header({
             </div>
 
             <div className="header-right">
+                {/* Share: copies a link that holds the diagram */}
+                <button
+                    className="theme-selector-btn share-btn"
+                    onClick={onShare}
+                    title="Copy a link that opens this diagram"
+                    aria-label="Copy a link that opens this diagram"
+                >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                    </svg>
+                    {!isMobile && <span>Share link</span>}
+                </button>
+
                 {/* Diagram Theme Selector */}
                 <div className="theme-dropdown">
                     <button 
                         className="theme-selector-btn"
                         onClick={() => setThemeMenuOpen(!themeMenuOpen)}
                         title="Diagram theme"
+                        aria-label="Diagram theme"
+                        aria-haspopup="true"
+                        aria-expanded={themeMenuOpen}
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <circle cx="12" cy="12" r="10"/>
@@ -112,7 +147,7 @@ function Header({
                         <>
                             <div className="dropdown-overlay" onClick={() => setThemeMenuOpen(false)}></div>
                             <div className="dropdown-menu theme-menu">
-                                <div className="dropdown-header">Diagram Theme</div>
+                                <div className="dropdown-header">Diagram theme</div>
                                 {DIAGRAM_THEMES.map(t => (
                                     <button 
                                         key={t.id}
@@ -143,6 +178,8 @@ function Header({
                         className="export-btn"
                         onClick={() => setExportOpen(!exportOpen)}
                         title="Export diagram (Ctrl+E)"
+                        aria-haspopup="true"
+                        aria-expanded={exportOpen}
                     >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -189,15 +226,14 @@ function Header({
                                         <polyline points="16,18 22,12 16,6"/>
                                         <polyline points="8,6 2,12 8,18"/>
                                     </svg>
-                                    <span>Download Code (.mmd)</span>
+                                    <span>Download code (.mmd)</span>
                                 </button>
                                 <button onClick={() => { onCopy(); setExportOpen(false); }}>
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                         <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
                                         <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
                                     </svg>
-                                    <span>Copy Code</span>
-                                    <kbd>Ctrl+C</kbd>
+                                    <span>Copy code</span>
                                 </button>
                             </div>
                         </>
@@ -209,6 +245,7 @@ function Header({
                     className="theme-btn"
                     onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
                     title={theme === 'dark' ? 'Switch to light mode (Ctrl+Shift+L)' : 'Switch to dark mode (Ctrl+Shift+L)'}
+                    aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 >
                     {theme === 'dark' ? (
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -225,8 +262,9 @@ function Header({
                 {/* Help */}
                 <button 
                     className="help-btn"
-                    onClick={() => window.open('https://mermaid.js.org/syntax/flowchart.html', '_blank')}
-                    title="Mermaid documentation"
+                    onClick={() => window.open('https://mermaid.js.org/intro/syntax-reference.html', '_blank', 'noopener,noreferrer')}
+                    title="Mermaid syntax reference"
+                    aria-label="Mermaid syntax reference (opens in a new tab)"
                 >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <circle cx="12" cy="12" r="10"/>

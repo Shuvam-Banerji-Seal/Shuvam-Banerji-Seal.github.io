@@ -779,33 +779,34 @@
     <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/assets/css/site.css" />
     <style>
-      .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-      .toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 28px 0 0; }
+      [hidden] { display: none !important; }
+      .toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; margin: 28px 0 0; }
+      .toolbar .f-q { grid-column: 1 / -1; }
       .toolbar label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
-      .toolbar input, .toolbar select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; font: 400 16px/1.2 var(--font-body); }
+      .toolbar input, .toolbar select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 10px; font: 400 16px/1.2 var(--font-body); }
       .result-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 18px 0 0; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
       .result-line .filter-status { margin: 0; }
-      .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 500 14px/1.4 var(--font-body); text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
-      .link-btn[hidden] { display: none; }
+      .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 600 15px/1.4 var(--font-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
+      .link-btn:hover { text-decoration-thickness: 2px; }
+      .empty-note { margin: 32px 0 0; max-width: 60ch; color: var(--graphite); }
       .rows > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 32px; }
-      .rows > li[hidden] { display: none; }
       .repo-head { grid-column: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
       .repo-name { margin: 0; font: 650 19px/1.3 var(--font-body); letter-spacing: 0; overflow-wrap: anywhere; }
       .repo-live { font-size: 15px; }
-      .repo-desc { grid-column: 1; margin: 0; max-width: 68ch; }
+      .repo-desc { grid-column: 1; margin: 0; max-width: 68ch; overflow-wrap: anywhere; }
       .repo-desc.is-empty { color: var(--graphite); }
-      .rows .mono-meta { margin: 0; overflow-wrap: anywhere; }
+      .meta-line { margin: 0; font: 500 14px/1.6 var(--font-body); color: var(--graphite); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
       .repo-tags { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
       .repo-tags .tag { font-size: 12.5px; }
-      @media (min-width: 480px) {
-        .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .toolbar .f-q { grid-column: 1 / -1; }
+      .repo-tags button.tag { font-family: inherit; cursor: pointer; background: transparent; }
+      .repo-tags button.tag:hover { border-color: var(--ink); color: var(--ink); }
+      @media (min-width: 980px) {
+        .toolbar { grid-template-columns: minmax(0, 1fr) 11rem 12rem 10rem 11rem; }
+        .toolbar .f-q { grid-column: auto; }
       }
       @media (min-width: 860px) {
-        .toolbar { grid-template-columns: minmax(0, 1fr) 15rem 13rem; }
-        .toolbar .f-q { grid-column: auto; }
-        .rows > li { grid-template-columns: minmax(0, 1fr) 21rem; }
-        .rows .mono-meta { grid-column: 2; grid-row: 1; padding-top: 4px; }
+        .rows > li { grid-template-columns: minmax(0, 1fr) 20rem; }
+        .meta-line { grid-column: 2; grid-row: 1 / span 3; align-self: start; padding-top: 4px; }
       }
     </style>
   </head>
@@ -821,7 +822,7 @@
       <form class="toolbar" role="search" aria-label="Filter repositories" id="toolbar">
         <div class="f-q">
           <label for="q">Search repositories</label>
-          <input id="q" name="q" type="search" placeholder="Name, topic or a word from the description" autocomplete="off" spellcheck="false" />
+          <input id="q" name="q" type="search" placeholder="Name, topic or description" autocomplete="off" spellcheck="false" />
         </div>
         <div>
           <label for="lang">Language</label>
@@ -846,10 +847,55 @@
           </select>
         </div>
         <div>
+          <label for="topic">Topic</label>
+          <select id="topic" name="topic">
+            <option value="">All topics</option>
+            <!-- repo-topics:start -->
+            <option value="agents">agents (2)</option>
+            <option value="android">android (2)</option>
+            <option value="automation">automation (2)</option>
+            <option value="chemistry">chemistry (2)</option>
+            <option value="computational-chemistry">computational-chemistry (4)</option>
+            <option value="dft">dft (2)</option>
+            <option value="electronic-structure">electronic-structure (2)</option>
+            <option value="github-pages">github-pages (3)</option>
+            <option value="gsap">gsap (2)</option>
+            <option value="iiser-kolkata">iiser-kolkata (2)</option>
+            <option value="image-processing">image-processing (2)</option>
+            <option value="kotlin">kotlin (2)</option>
+            <option value="latex">latex (2)</option>
+            <option value="linux">linux (2)</option>
+            <option value="llm">llm (3)</option>
+            <option value="machine-learning">machine-learning (2)</option>
+            <option value="markdown">markdown (2)</option>
+            <option value="materials-science">materials-science (2)</option>
+            <option value="open-source">open-source (3)</option>
+            <option value="python">python (3)</option>
+            <option value="quantum-chemistry">quantum-chemistry (2)</option>
+            <option value="rag">rag (2)</option>
+            <option value="react">react (2)</option>
+            <option value="scientific-computing">scientific-computing (3)</option>
+            <option value="threejs">threejs (4)</option>
+            <option value="uv">uv (2)</option>
+            <option value="vite">vite (2)</option>
+            <option value="webgl">webgl (2)</option>
+            <!-- repo-topics:end -->
+          </select>
+        </div>
+        <div>
+          <label for="live">Live site</label>
+          <select id="live" name="live">
+            <option value="">Any</option>
+            <option value="yes">Has one</option>
+            <option value="no">None</option>
+          </select>
+        </div>
+        <div>
           <label for="sort">Sort by</label>
           <select id="sort" name="sort">
             <option value="updated">Recently updated</option>
             <option value="stars">Most stars</option>
+            <option value="created">Newest created</option>
             <option value="name">Name</option>
           </select>
         </div>
@@ -859,701 +905,702 @@
         <p class="filter-status" id="count" role="status" aria-live="polite"><!-- repo-status:start -->93 repositories<!-- repo-status:end --></p>
         <button type="button" class="link-btn" id="clear" hidden>Clear filters</button>
       </div>
+      <p class="empty-note" id="empty" hidden>No repository matches. Try fewer words, or clear the filters.</p>
       <!-- repos:start -->
       <ul class="rows" id="repo-list" data-generated="2026-11-17">
-        <li data-lang="JavaScript" data-stars="2" data-pushed="2026-11-17">
+        <li data-lang="JavaScript" data-stars="2" data-pushed="2026-11-17" data-created="2024-04-18" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/My-CV">My-CV</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/My-CV/" aria-label="Live site for My-CV">Live site</a>
           </div>
           <p class="repo-desc">LaTeX CV with 3D Interactive Explorer | Three.js, AnimeJS | Live: shuvam-banerji-seal.github.io/My-CV</p>
-          <p class="mono-meta"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-11-17">Nov 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-11-17">Nov 2026</time> · created <time datetime="2024-04-18">2024</time></p>
         </li>
-        <li data-lang="none" data-stars="6" data-pushed="2026-11-17">
+        <li data-lang="none" data-stars="6" data-pushed="2026-11-17" data-created="2024-04-14" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal">Shuvam-Banerji-Seal</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="6 stars">★ 6</span> · updated <time datetime="2026-11-17">Nov 2026</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="6 stars">★ 6</span> · updated <time datetime="2026-11-17">Nov 2026</time> · created <time datetime="2024-04-14">2024</time></p>
         </li>
-        <li data-lang="JavaScript" data-stars="1" data-pushed="2026-11-11">
+        <li data-lang="JavaScript" data-stars="1" data-pushed="2026-11-11" data-created="2026-05-13" data-live="yes" data-topics="animation cinematic-loader dark-mode github-pages gsap iiser-kolkata light-mode lighthouse-ci playwright pwa sac static-site student-council threejs vite vitest website">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/SAC_Website">SAC_Website</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/SAC_Website/" aria-label="Live site for SAC_Website">Live site</a>
           </div>
           <p class="repo-desc">Official website of the Student Academics Council (SAC) at IISER Kolkata, a cinematic, accessible, PWA-ready static site with Three.js particle loader, GSAP animations, warm brown / coffee green theme system with dark/light toggle, and full CI/CD via GitHub Actions.</p>
-          <p class="mono-meta"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-11-11">Nov 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-11-11">Nov 2026</time> · created <time datetime="2026-05-13">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">animation</li><li class="tag">cinematic-loader</li><li class="tag">dark-mode</li><li class="tag">github-pages</li><li class="tag">gsap</li><li class="tag">iiser-kolkata</li><li class="tag">light-mode</li><li class="tag">lighthouse-ci</li><li class="tag">playwright</li><li class="tag">pwa</li><li class="tag">sac</li><li class="tag">static-site</li><li class="tag">student-council</li><li class="tag">threejs</li><li class="tag">vite</li><li class="tag">vitest</li><li class="tag">website</li></ul>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2026-11-09">
+        <li data-lang="Python" data-stars="0" data-pushed="2026-11-09" data-created="2026-10-21" data-live="yes" data-topics="beamer computational-chemistry diradicals electronic-structure github-pages hunds-rule latex lean4 mathlib pyscf quantum-chemistry uv">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/CH5103_Term_Paper">CH5103_Term_Paper</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/CH5103_Term_Paper/" aria-label="Live site for CH5103_Term_Paper">Live site</a>
           </div>
           <p class="repo-desc">CH5103 term paper: step-by-step derivations, PySCF/SymPy checks, Lean 4 proofs and an annotated slide deck for Gryn'ova, Coote &amp; Corminboeuf (WIREs CMS 2015), including a sign error found in print</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-11-09">Nov 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-11-09">Nov 2026</time> · created <time datetime="2026-10-21">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">beamer</li><li class="tag">computational-chemistry</li><li class="tag">diradicals</li><li class="tag">electronic-structure</li><li class="tag">github-pages</li><li class="tag">hunds-rule</li><li class="tag">latex</li><li class="tag">lean4</li><li class="tag">mathlib</li><li class="tag">pyscf</li><li class="tag">quantum-chemistry</li><li class="tag">uv</li></ul>
         </li>
-        <li data-lang="TypeScript" data-stars="36" data-pushed="2026-11-09">
+        <li data-lang="TypeScript" data-stars="36" data-pushed="2026-11-09" data-created="2025-11-24" data-live="yes" data-topics="3d-visualizer cif-viewer computational-chemistry computational-physics crystal-structure lammps lammps-gui lammps-input materials-science molecular-dynamics molecular-dynamics-simulation molecular-visualization pdb-viewer react scientific-computing threejs typescript webgl webgpu xyz-viewer">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/lammps-web-gui">lammps-web-gui</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/lammps-web-gui/" aria-label="Live site for lammps-web-gui">Live site</a>
           </div>
           <p class="repo-desc">Run LAMMPS molecular dynamics in your browser: visual input-script builder, MD notebook with an engine checked against native LAMMPS, CMake compiler helper, and a GPU 3D viewer for LAMMPS data/dump, XYZ, PDB and CIF. No install, nothing uploaded.</p>
-          <p class="mono-meta"><span class="repo-lang">TypeScript</span> · <span class="stars" role="img" aria-label="36 stars">★ 36</span> · updated <time datetime="2026-11-09">Nov 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">TypeScript</span> · <span class="stars" role="img" aria-label="36 stars">★ 36</span> · updated <time datetime="2026-11-09">Nov 2026</time> · created <time datetime="2025-11-24">2025</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">3d-visualizer</li><li class="tag">cif-viewer</li><li class="tag">computational-chemistry</li><li class="tag">computational-physics</li><li class="tag">crystal-structure</li><li class="tag">lammps</li><li class="tag">lammps-gui</li><li class="tag">lammps-input</li><li class="tag">materials-science</li><li class="tag">molecular-dynamics</li><li class="tag">molecular-dynamics-simulation</li><li class="tag">molecular-visualization</li><li class="tag">pdb-viewer</li><li class="tag">react</li><li class="tag">scientific-computing</li><li class="tag">threejs</li><li class="tag">typescript</li><li class="tag">webgl</li><li class="tag">webgpu</li><li class="tag">xyz-viewer</li></ul>
         </li>
-        <li data-lang="JavaScript" data-stars="4" data-pushed="2026-11-01">
+        <li data-lang="JavaScript" data-stars="4" data-pushed="2026-11-01" data-created="2026-08-25" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/iiserkonnect-website">iiserkonnect-website</a></h2>
           </div>
           <p class="repo-desc">Showcase site for IISERKonnect, the all-in-one IISER Kolkata campus app. Modular, mobile-first, themed with the app's real palettes.</p>
-          <p class="mono-meta"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="4 stars">★ 4</span> · updated <time datetime="2026-11-01">Nov 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="4 stars">★ 4</span> · updated <time datetime="2026-11-01">Nov 2026</time> · created <time datetime="2026-08-25">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="2" data-pushed="2026-10-29">
+        <li data-lang="HTML" data-stars="2" data-pushed="2026-10-29" data-created="2024-04-07" data-live="no" data-topics="css email html htmlemail">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Email-HTML">Email-HTML</a></h2>
           </div>
           <p class="repo-desc">Discover responsive HTML email designs and invitation templates for any occasion. Easily customizable, cross-client compatible, and optimized for engagement. Contribute your designs or improvements. Feedback and support are welcome.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-10-29">Oct 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-10-29">Oct 2026</time> · created <time datetime="2024-04-07">2024</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">css</li><li class="tag">email</li><li class="tag">html</li><li class="tag">htmlemail</li></ul>
         </li>
-        <li data-lang="C" data-stars="0" data-pushed="2026-10-28">
+        <li data-lang="C" data-stars="0" data-pushed="2026-10-28" data-created="2026-10-18" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/rtl8852bd-bt-dkms">rtl8852bd-bt-dkms</a></h2>
           </div>
           <p class="repo-desc">Bluetooth for the Realtek RTL8852BD (0bda:b853) on Linux: patched btrtl DKMS module, Arch package, upstream RFC patch</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-10-28">Oct 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-10-28">Oct 2026</time> · created <time datetime="2026-10-18">2026</time></p>
         </li>
-        <li data-lang="Python" data-stars="2" data-pushed="2026-10-18">
+        <li data-lang="Python" data-stars="2" data-pushed="2026-10-18" data-created="2026-08-21" data-live="no" data-topics="brownian-motion c deflate high-speed-camera image-processing libdeflate linux motion-tracking openmp optical-tweezers optronis particle-tracking png pyside6 python qt scientific-computing windows">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/opngx">opngx</a></h2>
           </div>
           <p class="repo-desc">Pixel-exact Optronis .bin high-speed-camera footage extraction, sub-pixel motion tracking and Brownian/optical-trap analysis. C engine (SIMD, all cores), pip-installable Python package, Qt studio with modular analysis. Linux &amp; Windows.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-10-18">Oct 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-10-18">Oct 2026</time> · created <time datetime="2026-08-21">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">brownian-motion</li><li class="tag">c</li><li class="tag">deflate</li><li class="tag">high-speed-camera</li><li class="tag">image-processing</li><li class="tag">libdeflate</li><li class="tag">linux</li><li class="tag">motion-tracking</li><li class="tag">openmp</li><li class="tag">optical-tweezers</li><li class="tag">optronis</li><li class="tag">particle-tracking</li><li class="tag">png</li><li class="tag">pyside6</li><li class="tag">python</li><li class="tag">qt</li><li class="tag">scientific-computing</li><li class="tag">windows</li></ul>
         </li>
-        <li data-lang="JavaScript" data-stars="0" data-pushed="2026-10-17">
+        <li data-lang="JavaScript" data-stars="0" data-pushed="2026-10-17" data-created="2026-02-10" data-live="yes" data-topics="cbse computer-science jee-preparation mock-exam">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/cbsexiexam">cbsexiexam</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/cbsexiexam/" aria-label="Live site for cbsexiexam">Live site</a>
           </div>
           <p class="repo-desc">120-question JEE-style CBSE Computer Science mock test site, take exams in Exam or Practice mode with instant results</p>
-          <p class="mono-meta"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-10-17">Oct 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-10-17">Oct 2026</time> · created <time datetime="2026-02-10">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">cbse</li><li class="tag">computer-science</li><li class="tag">jee-preparation</li><li class="tag">mock-exam</li></ul>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-10-10">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-10-10" data-created="2024-04-19" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io">Shuvam-Banerji-Seal.github.io</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io" aria-label="Live site for Shuvam-Banerji-Seal.github.io">Live site</a>
           </div>
           <p class="repo-desc">Computational Chemist &amp; AI Researcher, Portfolio website with terminal homepage, music player, tools suite, and 7 dark themes</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-10-10">Oct 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-10-10">Oct 2026</time> · created <time datetime="2024-04-19">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2026-10-03">
+        <li data-lang="Python" data-stars="0" data-pushed="2026-10-03" data-created="2026-10-03" data-live="no" data-topics="basin-hopping computational-chemistry conformer-search dft lennard-jones molecular-modeling perlin-noise rdkit">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/perlin-noise-molecular-search">perlin-noise-molecular-search</a></h2>
           </div>
           <p class="repo-desc">Perlin-noise proposals for molecular structure search, tested against a correlation-matched Gaussian null model: code, all results and DFT inputs</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-10-03">Oct 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-10-03">Oct 2026</time> · created <time datetime="2026-10-03">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">basin-hopping</li><li class="tag">computational-chemistry</li><li class="tag">conformer-search</li><li class="tag">dft</li><li class="tag">lennard-jones</li><li class="tag">molecular-modeling</li><li class="tag">perlin-noise</li><li class="tag">rdkit</li></ul>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2026-09-30">
+        <li data-lang="Python" data-stars="0" data-pushed="2026-09-30" data-created="2026-09-20" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/SIH_2D-to-3D">SIH_2D-to-3D</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-09-30">Sep 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-09-30">Sep 2026</time> · created <time datetime="2026-09-20">2026</time></p>
         </li>
-        <li data-lang="Jupyter Notebook" data-stars="0" data-pushed="2026-09-21">
+        <li data-lang="Jupyter Notebook" data-stars="0" data-pushed="2026-09-21" data-created="2024-04-16" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/My-Notes">My-Notes</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-09-21">Sep 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-09-21">Sep 2026</time> · created <time datetime="2024-04-16">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2026-09-20">
+        <li data-lang="Python" data-stars="0" data-pushed="2026-09-20" data-created="2025-08-01" data-live="no" data-topics="attendance-monitoring coupon-system email-automation email-verification event-management event-ticketing flask gmail-api ngrok oauth2 python qr-code qr-scanner real-time-verification web-application">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Automated-Event-Coupon-Sender-Email-and-Verification-Application">Automated-Event-Coupon-Sender-Email-and-Verification-Application</a></h2>
           </div>
           <p class="repo-desc">Automated event coupon management system with QR code generation, bulk email distribution via Gmail OAuth, and real-time mobile verification. Flask-based web app with encrypted coupons, status tracking, and automated thank-you emails. Perfect for event organizers managing attendee verification.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-09-20">Sep 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-09-20">Sep 2026</time> · created <time datetime="2025-08-01">2025</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">attendance-monitoring</li><li class="tag">coupon-system</li><li class="tag">email-automation</li><li class="tag">email-verification</li><li class="tag">event-management</li><li class="tag">event-ticketing</li><li class="tag">flask</li><li class="tag">gmail-api</li><li class="tag">ngrok</li><li class="tag">oauth2</li><li class="tag">python</li><li class="tag">qr-code</li><li class="tag">qr-scanner</li><li class="tag">real-time-verification</li><li class="tag">web-application</li></ul>
         </li>
-        <li data-lang="Kotlin" data-stars="1" data-pushed="2026-09-12">
+        <li data-lang="Kotlin" data-stars="1" data-pushed="2026-09-12" data-created="2025-09-16" data-live="yes" data-topics="android anime anime-recommendation anime-tracker kotlin light-novel mal-client manga material-design-3 mvvm-architecture myanimelist recommendation-engine retrofit tinder-swipe">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/AnimeMate">AnimeMate</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/AnimeMate/" aria-label="Live site for AnimeMate">Live site</a>
           </div>
           <p class="repo-desc">AnimeMate - Tinder-style anime, manga &amp; light novel recommendation app for Android. Swipe-to-discover powered by MyAnimeList API v2. Personalized MAL recommendations, watchlist sync, 74 genre filters, Material Design 3.</p>
-          <p class="mono-meta"><span class="repo-lang">Kotlin</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-09-12">Sep 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Kotlin</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-09-12">Sep 2026</time> · created <time datetime="2025-09-16">2025</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">android</li><li class="tag">anime</li><li class="tag">anime-recommendation</li><li class="tag">anime-tracker</li><li class="tag">kotlin</li><li class="tag">light-novel</li><li class="tag">mal-client</li><li class="tag">manga</li><li class="tag">material-design-3</li><li class="tag">mvvm-architecture</li><li class="tag">myanimelist</li><li class="tag">recommendation-engine</li><li class="tag">retrofit</li><li class="tag">tinder-swipe</li></ul>
         </li>
-        <li data-lang="Python" data-stars="2" data-pushed="2026-09-05">
+        <li data-lang="Python" data-stars="2" data-pushed="2026-09-05" data-created="2026-09-05" data-live="yes" data-topics="3d-models ai-3d downloader glb gltf meshy python text-to-3d threejs uv">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/meshy-glb-downloader">meshy-glb-downloader</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/meshy-glb-downloader/" aria-label="Live site for meshy-glb-downloader">Live site</a>
           </div>
           <p class="repo-desc">Download Meshy AI 3D models as GLB, free open-source Meshy to GLB converter (CLI + web UI, uv + Node)</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-09-05">Sep 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-09-05">Sep 2026</time> · created <time datetime="2026-09-05">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">3d-models</li><li class="tag">ai-3d</li><li class="tag">downloader</li><li class="tag">glb</li><li class="tag">gltf</li><li class="tag">meshy</li><li class="tag">python</li><li class="tag">text-to-3d</li><li class="tag">threejs</li><li class="tag">uv</li></ul>
         </li>
-        <li data-lang="JavaScript" data-stars="0" data-pushed="2026-09-05">
+        <li data-lang="JavaScript" data-stars="0" data-pushed="2026-09-05" data-created="2026-09-05" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Teacher-s-Day-Wishes">Teacher-s-Day-Wishes</a></h2>
           </div>
           <p class="repo-desc">A 3D animated Teacher's Day wish, an envelope that opens into a letter of gratitude, with flowers, petals, and a song. Built with Three.js</p>
-          <p class="mono-meta"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-09-05">Sep 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-09-05">Sep 2026</time> · created <time datetime="2026-09-05">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-09-03">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-09-03" data-created="2026-09-03" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/HadezLabs">HadezLabs</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/HadezLabs/" aria-label="Live site for HadezLabs">Live site</a>
           </div>
           <p class="repo-desc">Hadez Labs, robotics + AI research lab building a system-agnostic, media-agnostic autonomy core. Own models, own labs, own manufacturing. Masterful AI at your hands.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-09-03">Sep 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-09-03">Sep 2026</time> · created <time datetime="2026-09-03">2026</time></p>
         </li>
-        <li data-lang="TeX" data-stars="10" data-pushed="2026-08-29">
+        <li data-lang="TeX" data-stars="10" data-pushed="2026-08-29" data-created="2026-08-28" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/introduction-to-molecular-simulation">introduction-to-molecular-simulation</a></h2>
           </div>
           <p class="repo-desc">Introduction to Molecular Simulation, talk companion: what it is, why it works, and how to make one. Slides (Marp), concept notes, and hands-on examples.</p>
-          <p class="mono-meta"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="10 stars">★ 10</span> · updated <time datetime="2026-08-29">Aug 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="10 stars">★ 10</span> · updated <time datetime="2026-08-29">Aug 2026</time> · created <time datetime="2026-08-28">2026</time></p>
         </li>
-        <li data-lang="Python" data-stars="5" data-pushed="2026-08-25">
+        <li data-lang="Python" data-stars="5" data-pushed="2026-08-25" data-created="2026-06-13" data-live="yes" data-topics="ab-initio chemistry computational-chemistry density-functional-theory dft education electronic-structure first-principles github-pages hohenberg-kohn jekyll katex knowledge-base kohn-sham markdown materials-science notes physics quantum-chemistry tutorial">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/DFT-notes">DFT-notes</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/DFT-notes/" aria-label="Live site for DFT-notes">Live site</a>
           </div>
           <p class="repo-desc">A curated, SEO-friendly knowledge base on Density Functional Theory (DFT), Hohenberg–Kohn theorems, Kohn–Sham equations, exchange–correlation functionals, and computational chemistry methods. Notes in Markdown with LaTeX math, rendered as a static site via Jekyll + KaTeX on GitHub Pages.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="5 stars">★ 5</span> · updated <time datetime="2026-08-25">Aug 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="5 stars">★ 5</span> · updated <time datetime="2026-08-25">Aug 2026</time> · created <time datetime="2026-06-13">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">ab-initio</li><li class="tag">chemistry</li><li class="tag">computational-chemistry</li><li class="tag">density-functional-theory</li><li class="tag">dft</li><li class="tag">education</li><li class="tag">electronic-structure</li><li class="tag">first-principles</li><li class="tag">github-pages</li><li class="tag">hohenberg-kohn</li><li class="tag">jekyll</li><li class="tag">katex</li><li class="tag">knowledge-base</li><li class="tag">kohn-sham</li><li class="tag">markdown</li><li class="tag">materials-science</li><li class="tag">notes</li><li class="tag">physics</li><li class="tag">quantum-chemistry</li><li class="tag">tutorial</li></ul>
         </li>
-        <li data-lang="CSS" data-stars="5" data-pushed="2026-08-24">
+        <li data-lang="CSS" data-stars="5" data-pushed="2026-08-24" data-created="2026-06-18" data-live="yes" data-topics="agents ai-agents design-specifications design-system design-tools documentation gsap inspiration interactive-design llm markdown mcp open-source portfolio reference showcase three-js web-design webgl">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/modern-design.md">modern-design.md</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/modern-design.md/" aria-label="Live site for modern-design.md">Live site</a>
           </div>
           <p class="repo-desc">Open-source library of design.md specs for 36 modern websites, colors, typography, components, motion, JavaScript libraries, and assets. Each spec is detailed enough that an AI agent can reproduce the design without ever seeing the original site. Live showcase on GitHub Pages.</p>
-          <p class="mono-meta"><span class="repo-lang">CSS</span> · <span class="stars" role="img" aria-label="5 stars">★ 5</span> · updated <time datetime="2026-08-24">Aug 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">CSS</span> · <span class="stars" role="img" aria-label="5 stars">★ 5</span> · updated <time datetime="2026-08-24">Aug 2026</time> · created <time datetime="2026-06-18">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">agents</li><li class="tag">ai-agents</li><li class="tag">design-specifications</li><li class="tag">design-system</li><li class="tag">design-tools</li><li class="tag">documentation</li><li class="tag">gsap</li><li class="tag">inspiration</li><li class="tag">interactive-design</li><li class="tag">llm</li><li class="tag">markdown</li><li class="tag">mcp</li><li class="tag">open-source</li><li class="tag">portfolio</li><li class="tag">reference</li><li class="tag">showcase</li><li class="tag">three-js</li><li class="tag">web-design</li><li class="tag">webgl</li></ul>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-08-23">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-08-23" data-created="2026-08-23" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/lammps_data_web_viewer">lammps_data_web_viewer</a></h2>
           </div>
           <p class="repo-desc">Moved to Shuvam-Banerji-Seal/molecule3d</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-08-23">Aug 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-08-23">Aug 2026</time> · created <time datetime="2026-08-23">2026</time></p>
         </li>
-        <li data-lang="TeX" data-stars="1" data-pushed="2026-08-20">
+        <li data-lang="TeX" data-stars="1" data-pushed="2026-08-20" data-created="2026-08-20" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Computational-Chemistry-CH5104">Computational-Chemistry-CH5104</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-08-20">Aug 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-08-20">Aug 2026</time> · created <time datetime="2026-08-20">2026</time></p>
         </li>
-        <li data-lang="Jupyter Notebook" data-stars="1" data-pushed="2026-08-18">
+        <li data-lang="Jupyter Notebook" data-stars="1" data-pushed="2026-08-18" data-created="2026-08-14" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/CH4114_Molecular_Simulation_Tutorials">CH4114_Molecular_Simulation_Tutorials</a></h2>
           </div>
           <p class="repo-desc">CH4114 Molecular Simulation, hands-on tutorials: Git, GitHub, project organization, and uv-based Python environments (tutorial_00_14-08-2026).</p>
-          <p class="mono-meta"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-08-18">Aug 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-08-18">Aug 2026</time> · created <time datetime="2026-08-14">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-08-12">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-08-12" data-created="2026-08-11" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/ai-in-real-world-context">ai-in-real-world-context</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/ai-in-real-world-context/" aria-label="Live site for ai-in-real-world-context">Live site</a>
           </div>
           <p class="repo-desc">AI in Real World Context, a 60-min pointer-friendly HTML deck + LaTeX Beamer (tools, services, next-token predictors).</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-08-12">Aug 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-08-12">Aug 2026</time> · created <time datetime="2026-08-11">2026</time></p>
         </li>
-        <li data-lang="Jupyter Notebook" data-stars="3" data-pushed="2026-07-20">
+        <li data-lang="Jupyter Notebook" data-stars="3" data-pushed="2026-07-20" data-created="2024-12-13" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Python-Course-for-Beginners">Python-Course-for-Beginners</a></h2>
           </div>
           <p class="repo-desc">This is a repository dedicated to the python course, I am developing for my students. This is not designed for any Indian Educational board but rather has a heuristic approach to python coding.</p>
-          <p class="mono-meta"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="3 stars">★ 3</span> · updated <time datetime="2026-07-20">Jul 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="3 stars">★ 3</span> · updated <time datetime="2026-07-20">Jul 2026</time> · created <time datetime="2024-12-13">2024</time></p>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-07-18">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-07-18" data-created="2026-06-17" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/mobius-chess">mobius-chess</a></h2>
             <a class="repo-live" href="https://Shuvam-Banerji-Seal.github.io/mobius-chess" aria-label="Live site for mobius-chess">Live site</a>
           </div>
           <p class="repo-desc">Abyssal Fold, Möbius Strip Chess. A fully playable 3D chess game on a one-sided Möbius surface with non-Euclidean moves.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-18">Jul 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-18">Jul 2026</time> · created <time datetime="2026-06-17">2026</time></p>
         </li>
-        <li data-lang="JavaScript" data-stars="1" data-pushed="2026-07-17">
+        <li data-lang="JavaScript" data-stars="1" data-pushed="2026-07-17" data-created="2026-06-11" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/website_try">website_try</a></h2>
           </div>
           <p class="repo-desc">Lumen Studio, cinematic 3D portfolio (vanilla Three.js + GSAP + Lenis, no build step)</p>
-          <p class="mono-meta"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-17">Jul 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-17">Jul 2026</time> · created <time datetime="2026-06-11">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-07-15">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-07-15" data-created="2026-07-15" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/zoro">zoro</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-15">Jul 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-15">Jul 2026</time> · created <time datetime="2026-07-15">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-07-14">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-07-14" data-created="2026-07-14" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/account-creation-tutorial">account-creation-tutorial</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/account-creation-tutorial/" aria-label="Live site for account-creation-tutorial">Live site</a>
           </div>
           <p class="repo-desc">A slide presentation guide: Gmail account creation, GitHub account setup, and GitHub Pages hosting tutorial using GitHub Desktop</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-14">Jul 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-14">Jul 2026</time> · created <time datetime="2026-07-14">2026</time></p>
         </li>
-        <li data-lang="Python" data-stars="1" data-pushed="2026-07-01">
+        <li data-lang="Python" data-stars="1" data-pushed="2026-07-01" data-created="2026-06-24" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/ISRO-BAH-IISERK">ISRO-BAH-IISERK</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-01">Jul 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-07-01">Jul 2026</time> · created <time datetime="2026-06-24">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-06-14">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-06-14" data-created="2026-06-09" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/FIRE-2026-Sycophancy-in-LLMs">FIRE-2026-Sycophancy-in-LLMs</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/FIRE-2026-Sycophancy-in-LLMs/" aria-label="Live site for FIRE-2026-Sycophancy-in-LLMs">Live site</a>
           </div>
           <p class="repo-desc">FIRE 2026 Shared Track: LLM as a Judge? From Statute Prediction to Sycophancy Detection in Law</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-06-14">Jun 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-06-14">Jun 2026</time> · created <time datetime="2026-06-09">2026</time></p>
         </li>
-        <li data-lang="Kotlin" data-stars="1" data-pushed="2026-06-12">
+        <li data-lang="Kotlin" data-stars="1" data-pushed="2026-06-12" data-created="2026-05-19" data-live="yes" data-topics="android convolution filters image-processing jetpack-compose kotlin material3 matrix mvvm open-source">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/real_filters">real_filters</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/real_filters/" aria-label="Live site for real_filters">Live site</a>
           </div>
           <p class="repo-desc">Android app that reveals the mathematics behind image filters. Write your own matrices, layer effects, and understand how image processing really works.</p>
-          <p class="mono-meta"><span class="repo-lang">Kotlin</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-06-12">Jun 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Kotlin</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-06-12">Jun 2026</time> · created <time datetime="2026-05-19">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">android</li><li class="tag">convolution</li><li class="tag">filters</li><li class="tag">image-processing</li><li class="tag">jetpack-compose</li><li class="tag">kotlin</li><li class="tag">material3</li><li class="tag">matrix</li><li class="tag">mvvm</li><li class="tag">open-source</li></ul>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2026-06-09">
+        <li data-lang="none" data-stars="0" data-pushed="2026-06-09" data-created="2026-06-09" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/my_assets">my_assets</a></h2>
           </div>
           <p class="repo-desc">Static assets, memes, and images for use across repos</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-06-09">Jun 2026</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-06-09">Jun 2026</time> · created <time datetime="2026-06-09">2026</time></p>
         </li>
-        <li data-lang="C" data-stars="1" data-pushed="2026-05-18">
+        <li data-lang="C" data-stars="1" data-pushed="2026-05-18" data-created="2026-01-25" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/shaders-for-beginners">shaders-for-beginners</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/shaders-for-beginners/" aria-label="Live site for shaders-for-beginners">Live site</a>
           </div>
           <p class="repo-desc">Learn OpenGL shaders from scratch - comprehensive docs, interactive WebGL editor, 11 lessons with 15+ shaders</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-05-18">May 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-05-18">May 2026</time> · created <time datetime="2026-01-25">2026</time></p>
         </li>
-        <li data-lang="Python" data-stars="1" data-pushed="2026-05-17">
+        <li data-lang="Python" data-stars="1" data-pushed="2026-05-17" data-created="2026-04-05" data-live="yes" data-topics="agent-frameworks agents code-examples fine-tuning huggingface inference-optimization langchain llm llm-serving machine-learning mlops model-deployment prompt-engineering pytorch quantization rag skills-library transformers vllm">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/LLM-Whisperer">LLM-Whisperer</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/LLM-Whisperer/" aria-label="Live site for LLM-Whisperer">Live site</a>
           </div>
           <p class="repo-desc">Comprehensive LLM toolkit: RAG, agents, fine-tuning, inference optimization &amp; 100+ production-ready skills</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-05-17">May 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-05-17">May 2026</time> · created <time datetime="2026-04-05">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">agent-frameworks</li><li class="tag">agents</li><li class="tag">code-examples</li><li class="tag">fine-tuning</li><li class="tag">huggingface</li><li class="tag">inference-optimization</li><li class="tag">langchain</li><li class="tag">llm</li><li class="tag">llm-serving</li><li class="tag">machine-learning</li><li class="tag">mlops</li><li class="tag">model-deployment</li><li class="tag">prompt-engineering</li><li class="tag">pytorch</li><li class="tag">quantization</li><li class="tag">rag</li><li class="tag">skills-library</li><li class="tag">transformers</li><li class="tag">vllm</li></ul>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2026-05-15">
+        <li data-lang="none" data-stars="0" data-pushed="2026-05-15" data-created="2026-05-15" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/sbs-menti">sbs-menti</a></h2>
           </div>
           <p class="repo-desc">better menti better</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-05-15">May 2026</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-05-15">May 2026</time> · created <time datetime="2026-05-15">2026</time></p>
         </li>
-        <li data-lang="C" data-stars="8" data-pushed="2026-05-04">
+        <li data-lang="C" data-stars="8" data-pushed="2026-05-04" data-created="2025-09-15" data-live="yes" data-topics="algorithms c-language c-programming c-tutorial clang data-structures debugging embedded-systems gcc gdb learn-c machine-learning makefile memory-management network-programming open-source pointers programming-course scientific-computing systems-programming">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/C-Programming-for-Beginners">C-Programming-for-Beginners</a></h2>
             <a class="repo-live" href="https://Shuvam-Banerji-Seal.github.io/C-Programming-for-Beginners/" aria-label="Live site for C-Programming-for-Beginners">Live site</a>
           </div>
           <p class="repo-desc">Complete C Programming Course: 20 modules from beginner to advanced. Learn C with interactive examples, buggy code analysis, Makefiles, GDB debugging, data structures, networking, ML &amp; scientific computing. Includes browser-based code editor.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="8 stars">★ 8</span> · updated <time datetime="2026-05-04">May 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="8 stars">★ 8</span> · updated <time datetime="2026-05-04">May 2026</time> · created <time datetime="2025-09-15">2025</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">algorithms</li><li class="tag">c-language</li><li class="tag">c-programming</li><li class="tag">c-tutorial</li><li class="tag">clang</li><li class="tag">data-structures</li><li class="tag">debugging</li><li class="tag">embedded-systems</li><li class="tag">gcc</li><li class="tag">gdb</li><li class="tag">learn-c</li><li class="tag">machine-learning</li><li class="tag">makefile</li><li class="tag">memory-management</li><li class="tag">network-programming</li><li class="tag">open-source</li><li class="tag">pointers</li><li class="tag">programming-course</li><li class="tag">scientific-computing</li><li class="tag">systems-programming</li></ul>
         </li>
-        <li data-lang="Python" data-stars="7" data-pushed="2026-04-29">
+        <li data-lang="Python" data-stars="7" data-pushed="2026-04-29" data-created="2026-01-16" data-live="no" data-topics="agriculture agriir ai-for-good domain-specific ecir2026 faiss indian-agriculture information-retrieval knowledge-retrieval llm nlp ollama rag retrieval-augmented-generation">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/AgriIR">AgriIR</a></h2>
           </div>
           <p class="repo-desc">AgriIR: Configurable RAG framework for domain-specific knowledge retrieval in agriculture. Features 6-stage pipeline, deterministic citations, and domain-specific agents. ECIR'26.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="7 stars">★ 7</span> · updated <time datetime="2026-04-29">Apr 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="7 stars">★ 7</span> · updated <time datetime="2026-04-29">Apr 2026</time> · created <time datetime="2026-01-16">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">agriculture</li><li class="tag">agriir</li><li class="tag">ai-for-good</li><li class="tag">domain-specific</li><li class="tag">ecir2026</li><li class="tag">faiss</li><li class="tag">indian-agriculture</li><li class="tag">information-retrieval</li><li class="tag">knowledge-retrieval</li><li class="tag">llm</li><li class="tag">nlp</li><li class="tag">ollama</li><li class="tag">rag</li><li class="tag">retrieval-augmented-generation</li></ul>
         </li>
-        <li data-lang="Jupyter Notebook" data-stars="2" data-pushed="2026-04-17">
+        <li data-lang="Jupyter Notebook" data-stars="2" data-pushed="2026-04-17" data-created="2026-04-12" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/CS4201-Information-Retrieval-Assignment">CS4201-Information-Retrieval-Assignment</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-04-17">Apr 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-04-17">Apr 2026</time> · created <time datetime="2026-04-12">2026</time></p>
         </li>
-        <li data-lang="JavaScript" data-stars="0" data-pushed="2026-04-16">
+        <li data-lang="JavaScript" data-stars="0" data-pushed="2026-04-16" data-created="2026-03-25" data-live="no" data-topics="admin-dashboard art-auction express full-stack iiser-kolkata live-bidding nodejs postgresql react realtime socket-io vite">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Art_Bid">Art_Bid</a></h2>
           </div>
           <p class="repo-desc">Live art auction and exhibition platform with realtime bidding, admin controls, and PostgreSQL-backed media for IISER Kolkata Arts Club.</p>
-          <p class="mono-meta"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-04-16">Apr 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-04-16">Apr 2026</time> · created <time datetime="2026-03-25">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">admin-dashboard</li><li class="tag">art-auction</li><li class="tag">express</li><li class="tag">full-stack</li><li class="tag">iiser-kolkata</li><li class="tag">live-bidding</li><li class="tag">nodejs</li><li class="tag">postgresql</li><li class="tag">react</li><li class="tag">realtime</li><li class="tag">socket-io</li><li class="tag">vite</li></ul>
         </li>
-        <li data-lang="HTML" data-stars="0" data-pushed="2026-04-16">
+        <li data-lang="HTML" data-stars="0" data-pushed="2026-04-16" data-created="2026-04-14" data-live="yes" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/CH4217_Research_Methodology">CH4217_Research_Methodology</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/CH4217_Research_Methodology/" aria-label="Live site for CH4217_Research_Methodology">Live site</a>
           </div>
           <p class="repo-desc">CH4217 project website and essay on Birbal Sahni by Shuvam Banerji Seal.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-04-16">Apr 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-04-16">Apr 2026</time> · created <time datetime="2026-04-14">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-04-15">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-04-15" data-created="2026-04-11" data-live="yes" data-topics="chemistry educational group-theory latex molecular-orbitals symmetry-in-chemistry threejs">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/CH4202-Assignment-22MS076">CH4202-Assignment-22MS076</a></h2>
             <a class="repo-live" href="https://shuvam-banerji-seal.github.io/CH4202-Assignment-22MS076/" aria-label="Live site for CH4202-Assignment-22MS076">Live site</a>
           </div>
           <p class="repo-desc">CH4202 Symmetry in Chemistry assignment with LaTeX solutions and interactive orbital visualizations.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-04-15">Apr 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-04-15">Apr 2026</time> · created <time datetime="2026-04-11">2026</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">chemistry</li><li class="tag">educational</li><li class="tag">group-theory</li><li class="tag">latex</li><li class="tag">molecular-orbitals</li><li class="tag">symmetry-in-chemistry</li><li class="tag">threejs</li></ul>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2026-03-28">
+        <li data-lang="none" data-stars="0" data-pushed="2026-03-28" data-created="2026-03-28" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/ChemDrawWeb">ChemDrawWeb</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-03-28">Mar 2026</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-03-28">Mar 2026</time> · created <time datetime="2026-03-28">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="1" data-pushed="2026-03-21">
+        <li data-lang="HTML" data-stars="1" data-pushed="2026-03-21" data-created="2026-03-21" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Inter-Batch-Website-Design-2026-">Inter-Batch-Website-Design-2026-</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-03-21">Mar 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2026-03-21">Mar 2026</time> · created <time datetime="2026-03-21">2026</time></p>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2026-02-28">
+        <li data-lang="none" data-stars="0" data-pushed="2026-02-28" data-created="2026-02-28" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/how_to">how_to</a></h2>
           </div>
           <p class="repo-desc">A repo with a lot of wiki that tell how to</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-02-28">Feb 2026</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-02-28">Feb 2026</time> · created <time datetime="2026-02-28">2026</time></p>
         </li>
-        <li data-lang="HTML" data-stars="0" data-pushed="2026-02-28">
+        <li data-lang="HTML" data-stars="0" data-pushed="2026-02-28" data-created="2026-02-11" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Platonic-Solids-Visualizer">Platonic-Solids-Visualizer</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-02-28">Feb 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2026-02-28">Feb 2026</time> · created <time datetime="2026-02-11">2026</time></p>
         </li>
-        <li data-lang="Jupyter Notebook" data-stars="2" data-pushed="2026-01-18">
+        <li data-lang="Jupyter Notebook" data-stars="2" data-pushed="2026-01-18" data-created="2026-01-17" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/slashdot_ml_workshop">slashdot_ml_workshop</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-01-18">Jan 2026</time></p>
+          <p class="meta-line"><span class="repo-lang">Jupyter Notebook</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2026-01-18">Jan 2026</time> · created <time datetime="2026-01-17">2026</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2025-12-17">
+        <li data-lang="Python" data-stars="0" data-pushed="2025-12-17" data-created="2025-05-22" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/FIRE_2025_Hierarchical_Opinion_Classification_using_Large_Language_Models">FIRE_2025_Hierarchical_Opinion_Classification_using_Large_Language_Models</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-12-17">Dec 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-12-17">Dec 2025</time> · created <time datetime="2025-05-22">2025</time></p>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2025-12-05">
+        <li data-lang="none" data-stars="0" data-pushed="2025-12-05" data-created="2025-09-28" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/assets_for_my_website">assets_for_my_website</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-12-05">Dec 2025</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-12-05">Dec 2025</time> · created <time datetime="2025-09-28">2025</time></p>
         </li>
-        <li data-lang="C" data-stars="2" data-pushed="2025-11-29">
+        <li data-lang="C" data-stars="2" data-pushed="2025-11-29" data-created="2025-04-06" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/welearnbot_in_C">welearnbot_in_C</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2025-11-29">Nov 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2025-11-29">Nov 2025</time> · created <time datetime="2025-04-06">2025</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2025-11-27">
+        <li data-lang="Python" data-stars="0" data-pushed="2025-11-27" data-created="2025-10-21" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Solvent-Structure-around-NanoParticles">Solvent-Structure-around-NanoParticles</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-11-27">Nov 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-11-27">Nov 2025</time> · created <time datetime="2025-10-21">2025</time></p>
         </li>
-        <li data-lang="TeX" data-stars="0" data-pushed="2025-11-09">
+        <li data-lang="TeX" data-stars="0" data-pushed="2025-11-09" data-created="2025-11-09" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/sUs_stARTup_Project">sUs_stARTup_Project</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-11-09">Nov 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-11-09">Nov 2025</time> · created <time datetime="2025-11-09">2025</time></p>
         </li>
-        <li data-lang="Python" data-stars="1" data-pushed="2025-10-31">
+        <li data-lang="Python" data-stars="1" data-pushed="2025-10-31" data-created="2024-04-18" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/3D-Mandelbrot-Explorer">3D-Mandelbrot-Explorer</a></h2>
           </div>
           <p class="repo-desc">This Python project uses Matplotlib to animate a 3D view of the Mandelbrot set, allowing you to visualize complex dynamics with interactive rotations. Perfect for mathematicians, enthusiasts, or anyone curious about fractals and complex systems. Dive into a visual representation of infinite complexity with each frame offering a new perspective.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2025-10-31">Oct 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2025-10-31">Oct 2025</time> · created <time datetime="2024-04-18">2024</time></p>
         </li>
-        <li data-lang="HTML" data-stars="0" data-pushed="2025-10-31">
+        <li data-lang="HTML" data-stars="0" data-pushed="2025-10-31" data-created="2025-05-09" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/ChemActiva">ChemActiva</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-10-31">Oct 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-10-31">Oct 2025</time> · created <time datetime="2025-05-09">2025</time></p>
         </li>
-        <li data-lang="HTML" data-stars="0" data-pushed="2025-10-31">
+        <li data-lang="HTML" data-stars="0" data-pushed="2025-10-31" data-created="2025-08-09" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/research_paper_searcher_from-notes">research_paper_searcher_from-notes</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-10-31">Oct 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-10-31">Oct 2025</time> · created <time datetime="2025-08-09">2025</time></p>
         </li>
-        <li data-lang="Shell" data-stars="1" data-pushed="2025-10-10">
+        <li data-lang="Shell" data-stars="1" data-pushed="2025-10-10" data-created="2025-10-10" data-live="no" data-topics="archlinux automation linux shell">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/TCP-Count-Monitor-for-Arch-Linux">TCP-Count-Monitor-for-Arch-Linux</a></h2>
           </div>
           <p class="repo-desc">A robust TCP activity monitor for Arch Linux that logs kernel stats, socket states, per-process connections, and conntrack entries into rotating daily files. Includes systemd service for continuous monitoring</p>
-          <p class="mono-meta"><span class="repo-lang">Shell</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2025-10-10">Oct 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Shell</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2025-10-10">Oct 2025</time> · created <time datetime="2025-10-10">2025</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">archlinux</li><li class="tag">automation</li><li class="tag">linux</li><li class="tag">shell</li></ul>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2025-10-03">
+        <li data-lang="Python" data-stars="0" data-pushed="2025-10-03" data-created="2025-10-03" data-live="no" data-topics="automation bulk-messages google-forms google-sheets mass-communication news-bot sele whats whatsapp-bot">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Automated-Whatsapp-Bulk-Message-Sender-using-Google-Forms-Sheets-and-Python">Automated-Whatsapp-Bulk-Message-Sender-using-Google-Forms-Sheets-and-Python</a></h2>
           </div>
           <p class="repo-desc">Automated WhatsApp news broadcaster for bulk messaging with Google Sheets integration. Send personalized announcements to multiple contacts with session persistence and Unicode safety.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-10-03">Oct 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-10-03">Oct 2025</time> · created <time datetime="2025-10-03">2025</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">automation</li><li class="tag">bulk-messages</li><li class="tag">google-forms</li><li class="tag">google-sheets</li><li class="tag">mass-communication</li><li class="tag">news-bot</li><li class="tag">sele</li><li class="tag">whats</li><li class="tag">whatsapp-bot</li></ul>
         </li>
-        <li data-lang="HTML" data-stars="0" data-pushed="2025-08-22">
+        <li data-lang="HTML" data-stars="0" data-pushed="2025-08-22" data-created="2025-08-11" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/EAAI_AI_for_Menopause_Education">EAAI_AI_for_Menopause_Education</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-08-22">Aug 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-08-22">Aug 2025</time> · created <time datetime="2025-08-11">2025</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2025-08-14">
+        <li data-lang="Python" data-stars="0" data-pushed="2025-08-14" data-created="2025-08-14" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Agentic_Database_Builder">Agentic_Database_Builder</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-08-14">Aug 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-08-14">Aug 2025</time> · created <time datetime="2025-08-14">2025</time></p>
         </li>
-        <li data-lang="JavaScript" data-stars="0" data-pushed="2025-05-03">
+        <li data-lang="JavaScript" data-stars="0" data-pushed="2025-05-03" data-created="2025-04-29" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/EFAML_WEB">EFAML_WEB</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-05-03">May 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">JavaScript</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-05-03">May 2025</time> · created <time datetime="2025-04-29">2025</time></p>
         </li>
-        <li data-lang="HTML" data-stars="0" data-pushed="2025-04-25">
+        <li data-lang="HTML" data-stars="0" data-pushed="2025-04-25" data-created="2024-06-21" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/LAB_WEB">LAB_WEB</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-04-25">Apr 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">HTML</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-04-25">Apr 2025</time> · created <time datetime="2024-06-21">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2025-04-14">
+        <li data-lang="Python" data-stars="0" data-pushed="2025-04-14" data-created="2025-04-14" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/text-to-qr-code">text-to-qr-code</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-04-14">Apr 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-04-14">Apr 2025</time> · created <time datetime="2025-04-14">2025</time></p>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2025-04-03">
+        <li data-lang="none" data-stars="0" data-pushed="2025-04-03" data-created="2025-04-03" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Machine_Learning_In_Energy_Conversion">Machine_Learning_In_Energy_Conversion</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-04-03">Apr 2025</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-04-03">Apr 2025</time> · created <time datetime="2025-04-03">2025</time></p>
         </li>
-        <li data-lang="TeX" data-stars="0" data-pushed="2025-04-02">
+        <li data-lang="TeX" data-stars="0" data-pushed="2025-04-02" data-created="2025-01-29" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Thermodynamics-Open-Source">Thermodynamics-Open-Source</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-04-02">Apr 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2025-04-02">Apr 2025</time> · created <time datetime="2025-01-29">2025</time></p>
         </li>
-        <li data-lang="Shell" data-stars="2" data-pushed="2025-03-08">
+        <li data-lang="Shell" data-stars="2" data-pushed="2025-03-08" data-created="2024-08-19" data-live="no" data-topics="bash networking optimization wifi">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Wi-Fi-channel-optimizer">Wi-Fi-channel-optimizer</a></h2>
           </div>
           <p class="repo-desc">This Bash script automates the process of optimizing Wi-Fi channels for better network performance. It performs several tasks including scanning available networks, testing speed on different channels, and selecting the optimal channel based on speed tests.</p>
-          <p class="mono-meta"><span class="repo-lang">Shell</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2025-03-08">Mar 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Shell</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2025-03-08">Mar 2025</time> · created <time datetime="2024-08-19">2024</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">bash</li><li class="tag">networking</li><li class="tag">optimization</li><li class="tag">wifi</li></ul>
         </li>
-        <li data-lang="Python" data-stars="1" data-pushed="2025-01-18">
+        <li data-lang="Python" data-stars="1" data-pushed="2025-01-18" data-created="2024-04-14" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/simple-spherical-harmonics-visualizer">simple-spherical-harmonics-visualizer</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2025-01-18">Jan 2025</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2025-01-18">Jan 2025</time> · created <time datetime="2024-04-14">2024</time></p>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2024-12-13">
+        <li data-lang="none" data-stars="0" data-pushed="2024-12-13" data-created="2024-12-13" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/my_svg_designs">my_svg_designs</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-12-13">Dec 2024</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-12-13">Dec 2024</time> · created <time datetime="2024-12-13">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2024-11-29">
+        <li data-lang="Python" data-stars="0" data-pushed="2024-11-29" data-created="2024-11-29" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Ray-Dutt-and-Bailar-Twists-Simulator">Ray-Dutt-and-Bailar-Twists-Simulator</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-29">Nov 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-29">Nov 2024</time> · created <time datetime="2024-11-29">2024</time></p>
         </li>
-        <li data-lang="C" data-stars="0" data-pushed="2024-11-20">
+        <li data-lang="C" data-stars="0" data-pushed="2024-11-20" data-created="2024-11-19" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/CS3101-E-Commerce-App-in-C">CS3101-E-Commerce-App-in-C</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-20">Nov 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-20">Nov 2024</time> · created <time datetime="2024-11-19">2024</time></p>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2024-11-12">
+        <li data-lang="none" data-stars="0" data-pushed="2024-11-12" data-created="2024-11-10" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Tip-of-Tongue-TREC_2024---ThinkIR">Tip-of-Tongue-TREC_2024---ThinkIR</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-12">Nov 2024</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-12">Nov 2024</time> · created <time datetime="2024-11-10">2024</time></p>
         </li>
-        <li data-lang="C" data-stars="0" data-pushed="2024-11-11">
+        <li data-lang="C" data-stars="0" data-pushed="2024-11-11" data-created="2024-08-28" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/CS3101">CS3101</a></h2>
           </div>
           <p class="repo-desc">This is the repository for all of the CS3101 course of IISER KOLKATA on &quot;Fundamentals of C programming&quot; except our project.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-11">Nov 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-11">Nov 2024</time> · created <time datetime="2024-08-28">2024</time></p>
         </li>
-        <li data-lang="Mermaid" data-stars="0" data-pushed="2024-11-10">
+        <li data-lang="Mermaid" data-stars="0" data-pushed="2024-11-10" data-created="2024-11-06" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/my_mermaid_designs">my_mermaid_designs</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Mermaid</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-10">Nov 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Mermaid</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-11-10">Nov 2024</time> · created <time datetime="2024-11-06">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2024-10-21">
+        <li data-lang="Python" data-stars="0" data-pushed="2024-10-21" data-created="2024-10-15" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/My-Manim-Codes">My-Manim-Codes</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-10-21">Oct 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-10-21">Oct 2024</time> · created <time datetime="2024-10-15">2024</time></p>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2024-10-19">
+        <li data-lang="none" data-stars="0" data-pushed="2024-10-19" data-created="2024-10-19" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Lammps_fundamentals">Lammps_fundamentals</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-10-19">Oct 2024</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-10-19">Oct 2024</time> · created <time datetime="2024-10-19">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2024-10-19">
+        <li data-lang="Python" data-stars="0" data-pushed="2024-10-19" data-created="2024-05-23" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/scan-to-spreadsheet">scan-to-spreadsheet</a></h2>
           </div>
           <p class="repo-desc">scan to spreadsheet</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-10-19">Oct 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-10-19">Oct 2024</time> · created <time datetime="2024-05-23">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="1" data-pushed="2024-08-27">
+        <li data-lang="Python" data-stars="1" data-pushed="2024-08-27" data-created="2024-08-26" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/LLM-based-Searcher-for-GIAN-s-Abandoned-US-Patents">LLM-based-Searcher-for-GIAN-s-Abandoned-US-Patents</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2024-08-27">Aug 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2024-08-27">Aug 2024</time> · created <time datetime="2024-08-26">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2024-07-09">
+        <li data-lang="Python" data-stars="0" data-pushed="2024-07-09" data-created="2024-07-09" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/hertree_to_EV">hertree_to_EV</a></h2>
           </div>
           <p class="repo-desc">A simple hertree to electron volts conerter program. This is just here for my convenience.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-07-09">Jul 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-07-09">Jul 2024</time> · created <time datetime="2024-07-09">2024</time></p>
         </li>
-        <li data-lang="Processing" data-stars="0" data-pushed="2024-06-02">
+        <li data-lang="Processing" data-stars="0" data-pushed="2024-06-02" data-created="2024-06-02" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Koch-Curve">Koch-Curve</a></h2>
           </div>
           <p class="repo-desc is-empty">No description yet.</p>
-          <p class="mono-meta"><span class="repo-lang">Processing</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-06-02">Jun 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Processing</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-06-02">Jun 2024</time> · created <time datetime="2024-06-02">2024</time></p>
         </li>
-        <li data-lang="TeX" data-stars="2" data-pushed="2024-04-19">
+        <li data-lang="TeX" data-stars="2" data-pushed="2024-04-19" data-created="2024-04-12" data-live="no" data-topics="naest naest-sample naestexperiments">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/NAEST_Sample_Experiments">NAEST_Sample_Experiments</a></h2>
           </div>
           <p class="repo-desc">Well, I am just creating this repo for NAEST peeps. Explore the wonders of optics through hands-on experiments conducted at home. This repository delves into experiments from the National Anveshika Experimental Skill Test 2023, covering topics such as light refraction, total internal reflection, and prism angle discrepancies.</p>
-          <p class="mono-meta"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2024-04-19">Apr 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">TeX</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2024-04-19">Apr 2024</time> · created <time datetime="2024-04-12">2024</time></p>
           <ul class="repo-tags" aria-label="Topics"><li class="tag">naest</li><li class="tag">naest-sample</li><li class="tag">naestexperiments</li></ul>
         </li>
-        <li data-lang="C++" data-stars="0" data-pushed="2024-03-24">
+        <li data-lang="C++" data-stars="0" data-pushed="2024-03-24" data-created="2024-03-24" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Simple-Banking-System-in-C">Simple-Banking-System-in-C</a></h2>
           </div>
           <p class="repo-desc">A C++ program implementing a simple banking system. Users can create accounts, deposit/withdraw funds, and check balances. Account info is persisted in &quot;account.txt&quot;. Error handling ensures data integrity. Well-commented code structure, documented methods, and comprehensive explanation make it easy to understand.</p>
-          <p class="mono-meta"><span class="repo-lang">C++</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-03-24">Mar 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">C++</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-03-24">Mar 2024</time> · created <time datetime="2024-03-24">2024</time></p>
         </li>
-        <li data-lang="C" data-stars="1" data-pushed="2024-03-22">
+        <li data-lang="C" data-stars="1" data-pushed="2024-03-22" data-created="2024-03-22" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/AVL-Tree-Implementation-in-Python-and-C">AVL-Tree-Implementation-in-Python-and-C</a></h2>
           </div>
           <p class="repo-desc">This repository hosts optimized implementations of AVL trees in Python and C. Features include insertion, deletion, and BFS printing with balance factors. The interactive menu-based system provides operation management. Explore efficient code for AVL trees in both Python and C.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2024-03-22">Mar 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2024-03-22">Mar 2024</time> · created <time datetime="2024-03-22">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="2" data-pushed="2024-03-22">
+        <li data-lang="Python" data-stars="2" data-pushed="2024-03-22" data-created="2022-11-20" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/fourier_transform_2d_images">fourier_transform_2d_images</a></h2>
           </div>
           <p class="repo-desc">This kis a python code that helps in transforming any 2d image into its Fourier transform and also implement its inverse by sinosodial grating. All thanks to https://thepythoncodingbook.com for providing the information and coding helprequired.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2024-03-22">Mar 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2024-03-22">Mar 2024</time> · created <time datetime="2022-11-20">2022</time></p>
         </li>
-        <li data-lang="C" data-stars="0" data-pushed="2024-03-22">
+        <li data-lang="C" data-stars="0" data-pushed="2024-03-22" data-created="2024-03-22" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Tree-fundamentals-in-c">Tree-fundamentals-in-c</a></h2>
           </div>
           <p class="repo-desc">This code implements a Binary Search Tree (BST) in C with various functionalities accessible through a user-friendly menu. Users can perform operations like insertion, deletion, searching, finding the height, and traversing the tree using inorder, preorder, postorder, and level order methods. The code includes comments to explain each function.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-03-22">Mar 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-03-22">Mar 2024</time> · created <time datetime="2024-03-22">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="1" data-pushed="2024-03-20">
+        <li data-lang="Python" data-stars="1" data-pushed="2024-03-20" data-created="2024-03-20" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/FTIR-Multipeak-Plot">FTIR-Multipeak-Plot</a></h2>
           </div>
           <p class="repo-desc">Reads, plots FTIR data, interactively adds user-defined annotations with labels and descriptions.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2024-03-20">Mar 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2024-03-20">Mar 2024</time> · created <time datetime="2024-03-20">2024</time></p>
         </li>
-        <li data-lang="none" data-stars="0" data-pushed="2024-01-25">
+        <li data-lang="none" data-stars="0" data-pushed="2024-01-25" data-created="2024-01-25" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Queue_using_array_Linked_Lists">Queue_using_array_Linked_Lists</a></h2>
           </div>
           <p class="repo-desc">Explore a versatile Queue data structure in C with efficient array and linked list implementations. Perform enqueue, dequeue, and display operations. Prevent overflow with a circular array. Choose your preferred approach.</p>
-          <p class="mono-meta"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-01-25">Jan 2024</time></p>
+          <p class="meta-line"><span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-01-25">Jan 2024</time> · created <time datetime="2024-01-25">2024</time></p>
         </li>
-        <li data-lang="Python" data-stars="1" data-pushed="2024-01-25">
+        <li data-lang="Python" data-stars="1" data-pushed="2024-01-25" data-created="2022-12-31" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Shannon_Index_Birds_biodiversity">Shannon_Index_Birds_biodiversity</a></h2>
           </div>
           <p class="repo-desc">I made this python program to make life easier for students who are stuck doing their ecology projects regarding shanon index. Hope you like it!!!</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2024-01-25">Jan 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="1 star">★ 1</span> · updated <time datetime="2024-01-25">Jan 2024</time> · created <time datetime="2022-12-31">2022</time></p>
         </li>
-        <li data-lang="Python" data-stars="0" data-pushed="2024-01-25">
+        <li data-lang="Python" data-stars="0" data-pushed="2024-01-25" data-created="2023-01-12" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/weak_acid_concentration-pH-graph-">weak_acid_concentration-pH-graph-</a></h2>
           </div>
           <p class="repo-desc">This is a very simple python program that creates the graph plot for the titration data of weak polyprotic or monoprotic acid against some strong base, say NaOH. This uses the first derivative concept.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-01-25">Jan 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-01-25">Jan 2024</time> · created <time datetime="2023-01-12">2023</time></p>
         </li>
-        <li data-lang="C" data-stars="0" data-pushed="2024-01-21">
+        <li data-lang="C" data-stars="0" data-pushed="2024-01-21" data-created="2024-01-21" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Basic-Linked-List-Functions-for-Beginners">Basic-Linked-List-Functions-for-Beginners</a></h2>
           </div>
           <p class="repo-desc">This concise C implementation offers fundamental linked list operations: Insertion: Beginning, End, Position Deletion: Beginning, End, Position Display and Reversal User-friendly Menu Clone, compile, and run for interactive linked list manipulation.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-01-21">Jan 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-01-21">Jan 2024</time> · created <time datetime="2024-01-21">2024</time></p>
         </li>
-        <li data-lang="C" data-stars="0" data-pushed="2024-01-21">
+        <li data-lang="C" data-stars="0" data-pushed="2024-01-21" data-created="2024-01-21" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/Stack-Implementation-C-Array-LinkedList">Stack-Implementation-C-Array-LinkedList</a></h2>
           </div>
           <p class="repo-desc">C program for stack implementation using array and linked list. Menu-driven interface allows push, pop, and display operations. Array uses a fixed-size array, while linked list dynamically manages nodes. Demonstrates flexibility in choosing data structures for basic stack operations.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-01-21">Jan 2024</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2024-01-21">Jan 2024</time> · created <time datetime="2024-01-21">2024</time></p>
         </li>
-        <li data-lang="C" data-stars="0" data-pushed="2023-10-27">
+        <li data-lang="C" data-stars="0" data-pushed="2023-10-27" data-created="2023-10-27" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/File-Programming-In-C">File-Programming-In-C</a></h2>
           </div>
           <p class="repo-desc">This is a compilation of major file programing basic operations for students and beginners alike.</p>
-          <p class="mono-meta"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2023-10-27">Oct 2023</time></p>
+          <p class="meta-line"><span class="repo-lang">C</span> · <span class="stars" role="img" aria-label="0 stars">★ 0</span> · updated <time datetime="2023-10-27">Oct 2023</time> · created <time datetime="2023-10-27">2023</time></p>
         </li>
-        <li data-lang="Python" data-stars="2" data-pushed="2022-11-13">
+        <li data-lang="Python" data-stars="2" data-pushed="2022-11-13" data-created="2022-11-13" data-live="no" data-topics="">
           <div class="repo-head">
             <h2 class="repo-name"><a href="https://github.com/Shuvam-Banerji-Seal/2d_hcp">2d_hcp</a></h2>
           </div>
           <p class="repo-desc">This will help you draw the 2d hexagonal closed packing structure in python using simple turtle.</p>
-          <p class="mono-meta"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2022-11-13">Nov 2022</time></p>
+          <p class="meta-line"><span class="repo-lang">Python</span> · <span class="stars" role="img" aria-label="2 stars">★ 2</span> · updated <time datetime="2022-11-13">Nov 2022</time> · created <time datetime="2022-11-13">2022</time></p>
         </li>
       </ul>
       <!-- repos:end -->
@@ -1567,86 +1614,56 @@
       </div>
     </footer>
     <script type="module">
+      import { listFilter } from "/assets/js/list-filter.js";
+
       const $ = (id) => document.getElementById(id);
       const list = $("repo-list");
       const q = $("q");
-      const lang = $("lang");
-      const sort = $("sort");
-      const count = $("count");
-      const clear = $("clear");
-      const SORTS = ["updated", "stars", "name"];
 
       document.querySelectorAll("[data-year]").forEach((e) => { e.textContent = new Date().getFullYear(); });
 
-      const rows = Array.from(list.children).map((li) => ({
-        li,
-        name: li.querySelector(".repo-name a").textContent,
-        lang: li.dataset.lang,
-        stars: Number(li.dataset.stars) || 0,
-        pushed: li.dataset.pushed,
-        text: [
-          li.querySelector(".repo-name a").textContent,
-          li.querySelector(".repo-desc")?.textContent,
-          li.dataset.lang,
-          ...Array.from(li.querySelectorAll(".tag"), (t) => t.textContent),
-        ].join(" ").toLowerCase(),
-      }));
-      const total = rows.length;
+      // Topic tags search for themselves.
+      list.querySelectorAll(".repo-tags .tag").forEach((t) => {
+        const label = t.textContent;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tag";
+        b.textContent = label;
+        b.title = "Show repositories with the topic " + label;
+        b.addEventListener("click", () => {
+          q.value = label;
+          q.dispatchEvent(new Event("input"));
+          $("toolbar").scrollIntoView({ block: "center" });
+        });
+        // keep the list item, put the button inside it
+        t.className = "";
+        t.textContent = "";
+        t.append(b);
+      });
 
-      const byName = (a, b) => a.name.localeCompare(b.name, "en", { numeric: true, sensitivity: "base" });
-      const order = {
-        updated: (a, b) => b.pushed.localeCompare(a.pushed) || byName(a, b),
-        stars: (a, b) => b.stars - a.stars || b.pushed.localeCompare(a.pushed) || byName(a, b),
-        name: byName,
-      };
-
-      function writeUrl() {
-        const p = new URLSearchParams();
-        if (q.value.trim()) p.set("q", q.value.trim());
-        if (lang.value) p.set("lang", lang.value);
-        if (sort.value !== "updated") p.set("sort", sort.value);
-        const s = p.toString();
-        try { history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash); } catch (e) {}
-      }
-
-      function apply(save) {
-        const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-        const l = lang.value;
-        rows.sort(order[sort.value]);
-        let shown = 0;
-        for (const r of rows) {
-          const ok = (!l || r.lang === l) && words.every((w) => r.text.includes(w));
-          r.li.hidden = !ok;
-          if (ok) shown++;
-        }
-        list.append(...rows.map((r) => r.li));
-        const filtered = words.length > 0 || l !== "";
-        count.textContent = !filtered
-          ? total + " repositories"
-          : shown === 0
-            ? "No repositories match these filters"
-            : shown + " of " + total + " repositories";
-        clear.hidden = !filtered;
-        if (save) writeUrl();
-      }
-
-      const params = new URLSearchParams(location.search);
-      q.value = params.get("q") || "";
-      const wantLang = (params.get("lang") || "").toLowerCase();
-      const opt = Array.from(lang.options).find((o) => o.value.toLowerCase() === wantLang);
-      lang.value = opt ? opt.value : "";
-      sort.value = SORTS.includes(params.get("sort")) ? params.get("sort") : "updated";
-      apply(false);
-
-      q.addEventListener("input", () => apply(true));
-      lang.addEventListener("change", () => apply(true));
-      sort.addEventListener("change", () => apply(true));
-      $("toolbar").addEventListener("submit", (e) => e.preventDefault());
-      clear.addEventListener("click", () => {
-        q.value = "";
-        lang.value = "";
-        apply(true);
-        q.focus();
+      const byName = (a, b) => a.querySelector(".repo-name a").textContent.localeCompare(b.querySelector(".repo-name a").textContent, "en", { numeric: true, sensitivity: "base" });
+      const { apply, rows } = listFilter({
+        items: list.children,
+        search: q,
+        facets: [
+          { el: $("lang"), attr: "lang", param: "lang", exact: true },
+          { el: $("topic"), attr: "topics", param: "topic" },
+          { el: $("live"), attr: "live", param: "live" },
+        ],
+        status: $("count"),
+        noun: ["repository", "repositories"],
+        clear: $("clear"),
+        empty: $("empty"),
+        sort: {
+          el: $("sort"),
+          default: "updated",
+          by: {
+            updated: (a, b) => b.dataset.pushed.localeCompare(a.dataset.pushed) || byName(a, b),
+            stars: (a, b) => b.dataset.stars - a.dataset.stars || b.dataset.pushed.localeCompare(a.dataset.pushed) || byName(a, b),
+            created: (a, b) => b.dataset.created.localeCompare(a.dataset.created) || byName(a, b),
+            name: byName,
+          },
+        },
       });
 
       // The snapshot is rebuilt on every deploy. If it has gone stale, refresh star
@@ -1668,13 +1685,13 @@
             for (const r of await res.json()) if (!r.fork) map[r.name] = r.stargazers_count;
             try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), m: map })); } catch (e) {}
           }
-          for (const r of rows) {
-            const n = map[r.name];
-            if (typeof n !== "number" || n === r.stars) continue;
-            r.stars = n;
-            const el = r.li.querySelector(".stars");
-            el.textContent = "★ " + n;
-            el.setAttribute("aria-label", n + (n === 1 ? " star" : " stars"));
+          for (const { el } of rows) {
+            const n = map[el.querySelector(".repo-name a").textContent];
+            if (typeof n !== "number" || n === Number(el.dataset.stars)) continue;
+            el.dataset.stars = n;
+            const star = el.querySelector(".stars");
+            star.textContent = "\u2605 " + n;
+            star.setAttribute("aria-label", n + (n === 1 ? " star" : " stars"));
           }
           apply(false);
         } catch (e) {}

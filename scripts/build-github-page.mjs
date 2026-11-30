@@ -10,6 +10,7 @@
  *
  *   repos         the <ul class="rows"> with one <li> per repository
  *   repo-langs    the <option> list of the language filter
+ *   repo-topics   the <option> list of the topic filter (topics used twice or more)
  *   repo-count    the repository count in the intro
  *   repo-status   the initial text of the result count
  *   repo-ld       the JSON-LD block (CollectionPage, ItemList, breadcrumbs)
@@ -51,6 +52,8 @@ function cleanDescription(s) {
     .trim();
 }
 
+const MIN_TOPIC_REPOS = 2;
+
 function monthYear(iso) {
   const [y, m] = iso.split("-");
   return `${MONTHS[Number(m) - 1]} ${y}`;
@@ -66,21 +69,23 @@ function renderRow(r) {
   const n = r.stars || 0;
   meta.push(`<span class="stars" role="img" aria-label="${n} ${n === 1 ? "star" : "stars"}">\u2605 ${n}</span>`);
   meta.push(`updated <time datetime="${esc(r.pushed)}">${monthYear(r.pushed)}</time>`);
+  if (r.created) meta.push(`created <time datetime="${esc(r.created)}">${r.created.slice(0, 4)}</time>`);
   if (r.archived) meta.push(`<span class="repo-note">Archived</span>`);
 
-  const live = r.homepage && /^https?:\/\//i.test(r.homepage)
+  const liveLink = r.homepage && /^https?:\/\//i.test(r.homepage)
     ? `\n          <a class="repo-live" href="${esc(r.homepage)}" aria-label="Live site for ${esc(r.name)}">Live site</a>`
     : "";
   const tags = (r.topics || []).length
     ? `\n        <ul class="repo-tags" aria-label="Topics">${r.topics.map((t) => `<li class="tag">${esc(t)}</li>`).join("")}</ul>`
     : "";
 
-  return `      <li data-lang="${esc(r.language || "none")}" data-stars="${n}" data-pushed="${esc(r.pushed)}">
+  const hasLive = Boolean(r.homepage && /^https?:\/\//i.test(r.homepage));
+  return `      <li data-lang="${esc(r.language || "none")}" data-stars="${n}" data-pushed="${esc(r.pushed)}" data-created="${esc(r.created || "")}" data-live="${hasLive ? "yes" : "no"}" data-topics="${esc((r.topics || []).join(" "))}">
         <div class="repo-head">
-          <h2 class="repo-name"><a href="${esc(r.url)}">${esc(r.name)}</a></h2>${live}
+          <h2 class="repo-name"><a href="${esc(r.url)}">${esc(r.name)}</a></h2>${liveLink}
         </div>
         <p class="repo-desc${desc ? "" : " is-empty"}">${desc ? esc(desc) : "No description yet."}</p>
-        <p class="mono-meta">${meta.join(" \u00b7 ")}</p>${tags}
+        <p class="meta-line">${meta.join(" \u00b7 ")}</p>${tags}
       </li>`;
 }
 
@@ -94,6 +99,13 @@ function renderLanguages(repos) {
   const opts = named.map(([k, c]) => `<option value="${esc(k)}">${esc(k)} (${c})</option>`);
   if (counts.has("none")) opts.push(`<option value="none">No language (${counts.get("none")})</option>`);
   return opts.map((o) => `            ${o}`).join("\n");
+}
+
+function renderTopics(repos) {
+  const counts = new Map();
+  for (const r of repos) for (const t of new Set(r.topics || [])) counts.set(t, (counts.get(t) || 0) + 1);
+  const used = [...counts].filter(([, c]) => c >= MIN_TOPIC_REPOS).sort((a, b) => a[0].localeCompare(b[0]));
+  return used.map(([k, c]) => `            <option value="${esc(k)}">${esc(k)} (${c})</option>`).join("\n");
 }
 
 function renderJsonLd(repos) {
@@ -150,6 +162,7 @@ let html = readFileSync(PAGE, "utf8");
 const before = html;
 html = replaceRegion(html, "repos", list);
 html = replaceRegion(html, "repo-langs", `\n${renderLanguages(repos)}\n            `);
+html = replaceRegion(html, "repo-topics", `\n${renderTopics(repos)}\n            `);
 html = replaceRegion(html, "repo-count", String(repos.length));
 html = replaceRegion(html, "repo-status", `${repos.length} repositories`);
 html = replaceRegion(html, "repo-ld", renderJsonLd(repos));

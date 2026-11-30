@@ -5,24 +5,26 @@ import CodeEditor from './components/CodeEditor';
 import Preview from './components/Preview';
 import StatusBar from './components/StatusBar';
 import VisualBuilder from './components/VisualBuilder';
+import { renderPlainSvg, diagramBackground } from './components/Preview';
+import { encodeShare, decodeShare } from './share';
+
+const DIAGRAM_THEME_IDS = ['default', 'dark', 'forest', 'neutral', 'base'];
 
 const DEFAULT_CODE = `flowchart TD
-    A[🎉 Welcome to SBS's Mermaid!] -->|Get Started| B(Choose a template)
-    B --> C{What do you need?}
-    C -->|Flowcharts| D[📊 Visual processes]
-    C -->|Sequences| E[🔄 Interactions]
-    C -->|Diagrams| F[📐 Structures]
-    
-    subgraph Features
-        D --> G[✨ Live Preview]
-        E --> G
-        F --> G
-        G --> H[📥 Export to PNG/SVG]
+    A[Write the diagram as text] --> B[The preview updates as you type]
+    B --> C{Happy with it?}
+    C -->|No| A
+    C -->|Yes| D[Export SVG or PNG]
+    C -->|Yes| E[Copy a share link]
+
+    subgraph Start faster
+        F[Open the templates menu] --> G[Pick a diagram type]
+        G --> A
     end
-    
-    style A fill:#0e639c,stroke:#0e639c,color:#fff
-    style G fill:#388a34,stroke:#388a34,color:#fff
-    style H fill:#7b1fa2,stroke:#7b1fa2,color:#fff`;
+
+    style A fill:#00776F,stroke:#00776F,color:#fff
+    style D fill:#00776F,stroke:#00776F,color:#fff
+    style E fill:#E0432A,stroke:#E0432A,color:#fff`;
 
 const EXAMPLE_DIAGRAMS = {
     flowchart: `flowchart TD
@@ -33,9 +35,9 @@ const EXAMPLE_DIAGRAMS = {
     C --> E[Deploy]
     E --> F[End]
     
-    style A fill:#0e639c,stroke:#0e639c,color:#fff
-    style C fill:#388a34,stroke:#388a34,color:#fff
-    style F fill:#7b1fa2,stroke:#7b1fa2,color:#fff`,
+    style A fill:#00776F,stroke:#00776F,color:#fff
+    style C fill:#00776F,stroke:#00776F,color:#fff
+    style F fill:#E0432A,stroke:#E0432A,color:#fff`,
     
     sequence: `sequenceDiagram
     participant Alice
@@ -126,26 +128,65 @@ const EXAMPLE_DIAGRAMS = {
     
     mindmap: `mindmap
     root((SBS's Mermaid))
-        Features
-            Code Editor
-                Syntax Highlighting
-                Auto-complete
-            Visual Builder
-                Drag and Drop
-                Color Picker
-            Export Options
-                PNG
-                SVG
-                Code
-        Themes
-            Dark Mode
-            Light Mode
-            Diagram Themes
+        Write
+            Code editor
+            Visual builder
+        Preview
+            Zoom and pan
+            Diagram themes
+        Share
+            Export SVG
+            Export PNG
+            Copy a link
         Templates
             Flowcharts
             Sequences
-            Class Diagrams
-            State Diagrams`
+            Class diagrams
+            State diagrams`,
+
+    timeline: `timeline
+    title Landmarks in thermodynamics
+    section Classical
+        1824 : Carnot analyses heat engines
+        1850 : Clausius states the second law
+    section Statistical
+        1877 : Boltzmann links entropy to probability
+        1902 : Gibbs publishes statistical mechanics`,
+
+    journey: `journey
+    title Writing a paper
+    section Idea
+        Read related work: 4: Me
+        Sketch the method: 3: Me
+    section Experiments
+        Run the baselines: 3: Me, Advisor
+        Fix a bug in the pipeline: 2: Me
+    section Writing
+        Draft the paper: 4: Me
+        Revise with co-authors: 3: Me, Advisor`,
+
+    quadrant: `quadrantChart
+    title Retrieval methods (illustrative placement)
+    x-axis Lower recall --> Higher recall
+    y-axis Slower --> Faster
+    quadrant-1 Fast and thorough
+    quadrant-2 Fast but shallow
+    quadrant-3 Slow and shallow
+    quadrant-4 Thorough but slow
+    BM25: [0.45, 0.9]
+    Dense retrieval: [0.7, 0.6]
+    Hybrid with rank fusion: [0.85, 0.55]
+    Cross-encoder rerank: [0.9, 0.2]`,
+
+    rag: `flowchart LR
+    Q[Question] --> R[Rewrite the query]
+    R --> S1[BM25 search]
+    R --> S2[Dense search]
+    S1 --> F[Fuse the ranked lists]
+    S2 --> F
+    F --> G[Generate an answer]
+    G --> C[Attach citations]
+    C --> A[Answer with sources]`
 };
 
 function App() {
@@ -176,6 +217,10 @@ function App() {
     const [notification, setNotification] = useState(null);
     const containerRef = useRef(null);
     const isDragging = useRef(false);
+    const toastTimer = useRef(null);
+    // Latest values for handlers that are bound once (keyboard shortcuts).
+    const latest = useRef({});
+    const sharedHandled = useRef(false);
 
     // Handle responsive
     useEffect(() => {
@@ -197,8 +242,10 @@ function App() {
         // Persist only an explicit toggle, using the same key as the rest of the site.
         if (themeTouched.current) {
             try { localStorage.setItem('theme', theme); } catch { /* not persisted */ }
+            // An explicit light or dark choice replaces any named palette, as on the rest of the site.
+            document.documentElement.removeAttribute('data-palette');
+            document.body.removeAttribute('data-palette');
         }
-        themeTouched.current = true;
     }, [theme]);
 
     useEffect(() => {
@@ -264,17 +311,18 @@ function App() {
             // Ctrl/Cmd + Shift + L - Toggle theme
             if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'L') {
                 e.preventDefault();
+                themeTouched.current = true;
                 setTheme(prev => prev === 'dark' ? 'light' : 'dark');
             }
             // Ctrl/Cmd + Shift + S - Export SVG
             if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'S') {
                 e.preventDefault();
-                handleExport('svg');
+                latest.current.handleExport('svg');
             }
             // Ctrl/Cmd + Shift + P - Export PNG
             if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'P') {
                 e.preventDefault();
-                handleExport('png');
+                latest.current.handleExport('png');
             }
             // Escape - Close sidebar
             if (e.key === 'Escape') {
@@ -286,64 +334,168 @@ function App() {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
-    // Show notification
-    const showNotification = (message, type = 'success') => {
-        setNotification({ message, type });
-        setTimeout(() => setNotification(null), 3000);
+    // Show notification. An optional action (for example Undo) keeps the toast longer.
+    const showNotification = (message, type = 'success', action = null) => {
+        clearTimeout(toastTimer.current);
+        setNotification({ message, type, action });
+        toastTimer.current = setTimeout(() => setNotification(null), action ? 8000 : 3000);
     };
 
-    const loadExample = (type) => {
-        setCode(EXAMPLE_DIAGRAMS[type] || DEFAULT_CODE);
+    // Replace the diagram, and offer to put the old one back.
+    const replaceCode = (next, message) => {
+        const previous = code;
+        setCode(next);
+        showNotification(message, 'success', previous.trim() && previous !== next
+            ? { label: 'Undo', run: () => { setCode(previous); setNotification(null); } }
+            : null);
+    };
+
+    const loadExample = (type, name = type) => {
+        replaceCode(EXAMPLE_DIAGRAMS[type] || DEFAULT_CODE, `Loaded the ${name.toLowerCase()} template`);
         setDiagramType(type);
         setSidebarOpen(false);
-        showNotification(`Loaded ${type} template`);
     };
 
-    const handleExport = async (format) => {
-        const svgElement = document.querySelector('.mermaid-preview svg');
-        if (!svgElement) {
-            showNotification('Please wait for the diagram to render first', 'error');
+    const openFile = async (file) => {
+        if (!file) return;
+        if (file.size > 200000) {
+            showNotification('That file is over 200 kB, which is too large for a diagram', 'error');
             return;
         }
+        const text = await file.text();
+        // A Markdown file: take its first mermaid block.
+        const fenced = text.match(/```mermaid[^\n]*\n([\s\S]*?)```/);
+        const next = (fenced ? fenced[1] : text).trim();
+        if (!next) {
+            showNotification('That file is empty', 'error');
+            return;
+        }
+        replaceCode(next + '\n', `Opened ${file.name}`);
+        setSidebarOpen(false);
+    };
 
-        const serializer = new XMLSerializer();
-        const svgString = serializer.serializeToString(svgElement);
+    // Open a diagram that arrived in the address (#d=...), once.
+    useEffect(() => {
+        if (sharedHandled.current || !/[#&](d|c)=/.test(window.location.hash)) return;
+        sharedHandled.current = true;
+        decodeShare(window.location.hash)
+            .then((shared) => {
+                if (!shared || !shared.code.trim()) return;
+                const mine = code;
+                setCode(shared.code);
+                if (shared.theme && DIAGRAM_THEME_IDS.includes(shared.theme)) setDiagramTheme(shared.theme);
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+                showNotification('Opened a shared diagram', 'success', mine.trim() && mine !== shared.code
+                    ? { label: 'Restore mine', run: () => { setCode(mine); setNotification(null); } }
+                    : null);
+            })
+            .catch((err) => showNotification(`Could not open the shared link: ${err.message}`, 'error'));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
-        if (format === 'svg') {
-            const blob = new Blob([svgString], { type: 'image/svg+xml' });
-            downloadBlob(blob, `sbs-mermaid-${Date.now()}.svg`);
-            showNotification('SVG exported successfully!');
-        } else if (format === 'png' || format === 'png-hd') {
-            await exportToPng(svgString, format === 'png-hd' ? 4 : 2);
-            showNotification('PNG exported successfully!');
-        } else if (format === 'code') {
-            const blob = new Blob([code], { type: 'text/plain' });
-            downloadBlob(blob, `sbs-mermaid-${Date.now()}.mmd`);
-            showNotification('Code file downloaded!');
+    const shareLink = async () => {
+        try {
+            const fragment = await encodeShare(code, diagramTheme);
+            const url = `${window.location.origin}${window.location.pathname}#${fragment}`;
+            try {
+                await navigator.clipboard.writeText(url);
+                showNotification(url.length > 6000 ? 'Link copied. It is long, so some apps may cut it.' : 'Link copied');
+            } catch {
+                // Clipboard blocked: leave the link in the address bar to copy by hand.
+                history.replaceState(null, '', `#${fragment}`);
+                showNotification('Copying was blocked. The link is now in the address bar.', 'error');
+            }
+        } catch (err) {
+            showNotification(`Could not build a link: ${err.message}`, 'error');
         }
     };
 
-    const exportToPng = async (svgString, scale = 2) => {
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        const img = new Image();
-        
-        const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(svgBlob);
-        
-        img.onload = () => {
-            canvas.width = img.width * scale;
-            canvas.height = img.height * scale;
-            ctx.fillStyle = theme === 'dark' ? '#1e1e1e' : '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            
-            canvas.toBlob((blob) => {
-                downloadBlob(blob, `sbs-mermaid-${Date.now()}.png`);
-                URL.revokeObjectURL(url);
-            }, 'image/png');
-        };
-        img.src = url;
+    // ---- export ----
+    const stamp = () => new Date().toISOString().slice(0, 10);
+
+    // Give the SVG a real pixel size (Mermaid sets width 100%), so that image
+    // tools and canvases see the diagram at its own size.
+    const sizeSvg = (svgText) => {
+        const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+        const el = doc.documentElement;
+        const vb = (el.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+        const w = vb.length === 4 && vb[2] > 0 ? vb[2] : parseFloat(el.getAttribute('width')) || 800;
+        const h = vb.length === 4 && vb[3] > 0 ? vb[3] : parseFloat(el.getAttribute('height')) || 600;
+        el.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        el.setAttribute('width', String(w));
+        el.setAttribute('height', String(h));
+        el.style.maxWidth = 'none';
+        return { text: new XMLSerializer().serializeToString(el), w, h };
+    };
+
+    const rasterize = (svgText, w, h, scale, background) =>
+        new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    // Keep the bitmap within what browsers can allocate.
+                    const k = Math.max(0.5, Math.min(scale, 8192 / Math.max(w, h)));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(w * k);
+                    canvas.height = Math.round(h * k);
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = background;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('the browser blocked the image'))), 'image/png');
+                } catch (err) {
+                    reject(err);
+                }
+            };
+            img.onerror = () => reject(new Error('the diagram could not be drawn as an image'));
+            // A data URL, not a blob URL: blob URLs taint the canvas when labels are HTML.
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+        });
+
+    const handleExport = async (format) => {
+        const { code: current, diagramTheme: dt } = latest.current;
+        const svgElement = document.querySelector('.mermaid-preview svg');
+
+        if (format === 'code') {
+            downloadBlob(new Blob([current], { type: 'text/plain' }), `diagram-${stamp()}.mmd`);
+            showNotification('Code file downloaded');
+            return;
+        }
+        if (!svgElement) {
+            showNotification('Wait for the diagram to render first', 'error');
+            return;
+        }
+        try {
+            if (format === 'svg') {
+                // Plain-text labels open correctly in Inkscape, Figma and slide software;
+                // HTML labels would come out blank there.
+                let sized;
+                try {
+                    sized = sizeSvg(await renderPlainSvg(current));
+                } catch {
+                    sized = sizeSvg(new XMLSerializer().serializeToString(svgElement));
+                }
+                downloadBlob(new Blob([sized.text], { type: 'image/svg+xml' }), `diagram-${stamp()}.svg`);
+                showNotification('SVG downloaded');
+            } else if (format === 'png' || format === 'png-hd') {
+                const scale = format === 'png-hd' ? 4 : 2;
+                // The exported picture has its own background so it reads the same
+                // in any editor theme.
+                const background = diagramBackground(dt);
+                let blob;
+                try {
+                    const s1 = sizeSvg(new XMLSerializer().serializeToString(svgElement));
+                    blob = await rasterize(s1.text, s1.w, s1.h, scale, background);
+                } catch {
+                    const s2 = sizeSvg(await renderPlainSvg(current));
+                    blob = await rasterize(s2.text, s2.w, s2.h, scale, background);
+                }
+                downloadBlob(blob, `diagram-${stamp()}${format === 'png-hd' ? '-4x' : ''}.png`);
+                showNotification('PNG downloaded');
+            }
+        } catch (err) {
+            showNotification(`Export failed: ${err.message || 'unknown error'}. Try SVG instead.`, 'error');
+        }
     };
 
     const downloadBlob = (blob, filename) => {
@@ -354,16 +506,17 @@ function App() {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
+
+    latest.current = { code, diagramTheme, handleExport };
 
     const copyCode = async () => {
         try {
             await navigator.clipboard.writeText(code);
-            showNotification('Code copied to clipboard!');
+            showNotification('Code copied to clipboard');
         } catch (err) {
-            
-            showNotification('Failed to copy code', 'error');
+            showNotification('Could not copy the code', 'error');
         }
     };
 
@@ -378,7 +531,7 @@ function App() {
         <div className={`app ${theme}`}>
             <Header 
                 theme={theme}
-                setTheme={setTheme}
+                setTheme={(t) => { themeTouched.current = true; setTheme(t); }}
                 diagramTheme={diagramTheme}
                 setDiagramTheme={setDiagramTheme}
                 mode={mode}
@@ -386,14 +539,16 @@ function App() {
                 onMenuClick={() => setSidebarOpen(!sidebarOpen)}
                 onExport={handleExport}
                 onCopy={copyCode}
+                onShare={shareLink}
                 isMobile={isMobile}
             />
             
-            <div className="main-container">
+            <main className="main-container" id="main-content">
                 <Sidebar 
                     isOpen={sidebarOpen}
                     onClose={() => setSidebarOpen(false)}
                     onLoadExample={loadExample}
+                    onOpenFile={openFile}
                     currentType={diagramType}
                 />
                 
@@ -472,7 +627,7 @@ function App() {
                                     </div>
                                     <div className="panel-actions">
                                         {mode === 'code' && (
-                                            <button onClick={copyCode} title="Copy code (Ctrl+C)">
+                                            <button onClick={copyCode} title="Copy code" aria-label="Copy code">
                                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                                     <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
                                                     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
@@ -526,7 +681,7 @@ function App() {
                         </>
                     )}
                 </div>
-            </div>
+            </main>
             
             <StatusBar 
                 error={error}
@@ -537,7 +692,7 @@ function App() {
 
             {/* Notification Toast */}
             {notification && (
-                <div className={`notification ${notification.type}`}>
+                <div className={`notification ${notification.type}`} role="status" aria-live="polite">
                     {notification.type === 'success' ? (
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
@@ -551,6 +706,11 @@ function App() {
                         </svg>
                     )}
                     <span>{notification.message}</span>
+                    {notification.action && (
+                        <button type="button" className="notification-action" onClick={notification.action.run}>
+                            {notification.action.label}
+                        </button>
+                    )}
                 </div>
             )}
         </div>

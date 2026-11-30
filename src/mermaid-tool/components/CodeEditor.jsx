@@ -1,14 +1,70 @@
 import React, { useRef, useEffect, useState } from 'react';
 import Editor from '@monaco-editor/react';
+import '../../../assets/js/thinking-orb.js';
+
+// Read a design token (a CSS custom property) as #rrggbb, for Monaco.
+function token(name) {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.appendChild(probe);
+    const rgb = getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0];
+    probe.remove();
+    return '#' + rgb.slice(0, 3).map((n) => Math.round(Number(n)).toString(16).padStart(2, '0')).join('');
+}
+
+// An editor theme built from the page's tokens, so every palette works.
+function applySiteTheme(monaco, isDark) {
+    const palette = document.documentElement.getAttribute('data-palette') || 'default';
+    const name = `site-${isDark ? 'dark' : 'light'}-${palette}`;
+    const c = {
+        surface: token('--surface'),
+        surface2: token('--surface-2'),
+        ink: token('--ink'),
+        graphite: token('--graphite'),
+        rule: token('--rule'),
+        nitrogen: token('--nitrogen'),
+        nitrogenStrong: token('--nitrogen-hover'),
+        oxygen: token('--oxygen-text'),
+    };
+    const fg = (hex) => hex.slice(1);
+    monaco.editor.defineTheme(name, {
+        base: isDark ? 'vs-dark' : 'vs',
+        inherit: true,
+        rules: [
+            { token: 'keyword', foreground: fg(c.nitrogenStrong), fontStyle: 'bold' },
+            { token: 'string', foreground: fg(c.oxygen) },
+            { token: 'identifier', foreground: fg(c.ink) },
+            { token: 'operator', foreground: fg(c.graphite) },
+            { token: 'comment', foreground: fg(c.graphite), fontStyle: 'italic' },
+            { token: 'bracket', foreground: fg(c.graphite) },
+            { token: 'delimiter', foreground: fg(c.graphite) },
+            { token: 'number', foreground: fg(c.oxygen) },
+        ],
+        colors: {
+            'editor.background': c.surface,
+            'editor.foreground': c.ink,
+            'editorLineNumber.foreground': c.graphite,
+            'editorLineNumber.activeForeground': c.ink,
+            'editor.lineHighlightBackground': c.surface2,
+            'editor.lineHighlightBorder': c.surface2,
+            'editorCursor.foreground': c.nitrogen,
+            'editor.selectionBackground': c.nitrogen + '40',
+            'editor.inactiveSelectionBackground': c.nitrogen + '22',
+            'editorIndentGuide.background1': c.rule,
+            'editorWidget.background': c.surface,
+        },
+    });
+    monaco.editor.setTheme(name);
+}
 
 function CodeEditor({ code, onChange, theme }) {
     const editorRef = useRef(null);
+    const monacoRef = useRef(null);
     const [isLoading, setIsLoading] = useState(true);
 
     const handleEditorDidMount = (editor, monaco) => {
         editorRef.current = editor;
-        setIsLoading(false);
-        
+
         // Register Mermaid language
         if (!monaco.languages.getLanguages().some(lang => lang.id === 'mermaid')) {
             monaco.languages.register({ id: 'mermaid' });
@@ -49,65 +105,24 @@ function CodeEditor({ code, onChange, theme }) {
                 }
             });
 
-            // Define theme configurations
-            monaco.editor.defineTheme('mermaid-dark', {
-                base: 'vs-dark',
-                inherit: true,
-                rules: [
-                    { token: 'keyword', foreground: '569cd6', fontStyle: 'bold' },
-                    { token: 'string', foreground: 'ce9178' },
-                    { token: 'identifier', foreground: '9cdcfe' },
-                    { token: 'operator', foreground: 'd4d4d4' },
-                    { token: 'comment', foreground: '6a9955' },
-                    { token: 'bracket', foreground: 'ffd700' },
-                    { token: 'delimiter', foreground: 'd4d4d4' },
-                    { token: 'number', foreground: 'b5cea8' },
-                ],
-                colors: {
-                    'editor.background': '#1e1e1e',
-                    'editor.foreground': '#d4d4d4',
-                    'editorLineNumber.foreground': '#858585',
-                    'editorLineNumber.activeForeground': '#c6c6c6',
-                    'editor.lineHighlightBackground': '#2a2d2e',
-                    'editorCursor.foreground': '#aeafad',
-                    'editor.selectionBackground': '#264f78',
-                    'editor.inactiveSelectionBackground': '#3a3d41',
-                }
-            });
-
-            monaco.editor.defineTheme('mermaid-light', {
-                base: 'vs',
-                inherit: true,
-                rules: [
-                    { token: 'keyword', foreground: '0000ff', fontStyle: 'bold' },
-                    { token: 'string', foreground: 'a31515' },
-                    { token: 'identifier', foreground: '001080' },
-                    { token: 'operator', foreground: '000000' },
-                    { token: 'comment', foreground: '008000' },
-                    { token: 'bracket', foreground: 'af00db' },
-                    { token: 'delimiter', foreground: '000000' },
-                    { token: 'number', foreground: '098658' },
-                ],
-                colors: {
-                    'editor.background': '#ffffff',
-                    'editor.foreground': '#000000',
-                    'editorLineNumber.foreground': '#237893',
-                    'editorLineNumber.activeForeground': '#0b216f',
-                    'editor.lineHighlightBackground': '#f5f5f5',
-                    'editorCursor.foreground': '#000000',
-                    'editor.selectionBackground': '#add6ff',
-                    'editor.inactiveSelectionBackground': '#e5ebf1',
-                }
-            });
         }
+
+        monacoRef.current = monaco;
+        applySiteTheme(monaco, theme === 'dark');
+        setIsLoading(false);
     };
+
+    // Follow the editor's light/dark switch (and the site palette) after mount.
+    useEffect(() => {
+        if (monacoRef.current) applySiteTheme(monacoRef.current, theme === 'dark');
+    }, [theme]);
 
     const editorOptions = {
         minimap: { enabled: false },
         fontSize: 14,
         lineHeight: 22,
-        fontFamily: "'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
-        fontLigatures: true,
+        fontFamily: "'Martian Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
+        fontLigatures: false,
         tabSize: 4,
         insertSpaces: true,
         wordWrap: 'on',
@@ -141,8 +156,8 @@ function CodeEditor({ code, onChange, theme }) {
         <div className="code-editor">
             {isLoading && (
                 <div className="editor-loading">
-                    <div className="loading-spinner"></div>
-                    <span>Loading editor...</span>
+                    <thinking-orb size="28" label="Loading the editor"></thinking-orb>
+                    <span>Loading the editor</span>
                 </div>
             )}
             <Editor
@@ -151,7 +166,7 @@ function CodeEditor({ code, onChange, theme }) {
                 value={code}
                 onChange={(value) => onChange(value || '')}
                 onMount={handleEditorDidMount}
-                theme={theme === 'dark' ? 'mermaid-dark' : 'mermaid-light'}
+                theme={theme === 'dark' ? 'vs-dark' : 'vs'}
                 options={editorOptions}
                 loading=""
             />

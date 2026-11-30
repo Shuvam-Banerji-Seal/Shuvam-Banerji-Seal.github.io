@@ -27,524 +27,400 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Browse 835 free public APIs that need no API key, across 48 categories. Curated from the public-apis directory." />
     <link rel="canonical" href="https://shuvam-banerji-seal.github.io/pages/apis.html" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Public APIs (No Key Needed) - Shuvam Banerji Seal" />
     <meta property="og:description" content="Browse 835 free public APIs that need no API key, across 48 categories. Curated from the public-apis directory." />
     <meta property="og:url" content="https://shuvam-banerji-seal.github.io/pages/apis.html" />
-    <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
+    <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
+    <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png" />
     <meta name="twitter:title" content="Public APIs (No Key Needed) - Shuvam Banerji Seal" />
     <meta name="twitter:description" content="Browse 835 free public APIs that need no API key, across 48 categories. Curated from the public-apis directory." />
     <meta name="robots" content="index, follow" />
     <title>Public APIs (No Key Needed) - Shuvam Banerji Seal</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"></script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://shuvam-banerji-seal.github.io/pages/apis.html#page","url":"https://shuvam-banerji-seal.github.io/pages/apis.html","name":"Public APIs (No Key Needed) - Shuvam Banerji Seal","description":"Browse 835 free public APIs that need no API key, across 48 categories. Curated from the public-apis directory."},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://shuvam-banerji-seal.github.io/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://shuvam-banerji-seal.github.io/pages/tools.html"},{"@type":"ListItem","position":3,"name":"Public APIs","item":"https://shuvam-banerji-seal.github.io/pages/apis.html"}]}]}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="../assets/css/mobile-fixes.css" />
-    <link rel="stylesheet" href="../assets/css/theme.css" />
-    <link rel="stylesheet" href="../assets/css/main.css" />
-    <link rel="stylesheet" href="../assets/css/animations.css" />
-    <link rel="stylesheet" href="../assets/css/mobile.css" />
-    <link rel="stylesheet" href="../assets/css/chemistry-theme.css" />
-    <link rel="stylesheet" href="../assets/css/overrides.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/css/site.css" />
     <style>
-      .apis-container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 2rem 1rem;
+      [hidden] { display: none !important; }
+      .page-head { max-width: 760px; }
+      .page-links { flex-wrap: wrap; gap: 6px 20px; font-size: 15px; }
+      nav.page-links { margin: 16px 0 0; }
+      .crumbs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 0 0 20px; font-size: 14px; color: var(--graphite); }
+      .crumbs a { color: var(--graphite); }
+      .crumbs .sibs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+      .finder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 0; }
+      .finder .f-q, .finder .f-cat { grid-column: 1 / -1; }
+      .finder label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .finder input, .finder select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 16px/1.2 var(--font-body); }
+      @media (min-width: 900px) {
+        .finder { grid-template-columns: minmax(0, 1fr) 14rem 11rem 11rem; }
+        .finder .f-q, .finder .f-cat { grid-column: auto; }
+        .finder.in-cat { grid-template-columns: minmax(0, 1fr) 11rem 11rem; }
       }
-      .apis-hero h1 {
-        font-size: clamp(1.8rem, 4vw, 2.6rem);
+      .finder-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 8px 0 0; }
+      .finder-line .filter-status { margin: 0; }
+      .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 600 14px/1.4 var(--font-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
+      .link-btn:hover { text-decoration-thickness: 2px; }
+      .empty-note { margin: 32px 0 0; max-width: 60ch; color: var(--graphite); }
+      .api-rows { margin-top: 24px; border-top: 1px solid var(--ink); }
+      .api-rows > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 32px; }
+      .api-rows h2 { margin: 0; font: 650 18px/1.35 var(--font-body); overflow-wrap: anywhere; }
+      .api-rows p { margin: 0; color: var(--graphite); max-width: 68ch; overflow-wrap: anywhere; }
+      .api-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 14px; }
+      .api-meta .ok { color: var(--ink); font-weight: 600; }
+      @media (min-width: 860px) {
+        .api-rows > li { grid-template-columns: minmax(0, 1fr) 19rem; }
+        .api-rows .api-meta { grid-column: 2; grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
       }
-      .api-search {
-        width: 100%;
-        max-width: 560px;
-        margin: 1.25rem auto 0;
-        display: block;
-        padding: 0.7rem 1rem;
-        border-radius: var(--r-m);
-        border: 1px solid var(--rule);
-        background: var(--surface);
-        color: var(--ink);
-        font-size: 1rem;
-      }
-      .api-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 2rem;
-      }
-      .api-card {
-        padding: 1rem 0;
-        border-top: 1px solid var(--rule);
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      .api-card h3 {
-        font-size: 1.05rem;
-        margin: 0;
-      }
-      .api-card h3 a {
-        color: var(--nitrogen);
-      }
-      .api-card p {
-        color: var(--graphite);
-        font-size: 0.92rem;
-        margin: 0;
-      }
-      .api-badges {
-        display: flex;
-        gap: 0.4rem;
-        flex-wrap: wrap;
-      }
-      .api-badge {
-        font-size: 0.8125rem;
-        padding: 0.1rem 0.5rem;
-        border-radius: var(--r-s);
-        border: 1px solid var(--rule);
-        color: var(--graphite);
-      }
-      .api-badge.ok {
-        border-color: var(--rule-strong);
-        color: var(--ink);
-      }
-      .api-badge.no {
-        opacity: 0.65;
-      }
-      .cat-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 2rem;
-      }
-      .cat-card {
-        padding: 0.85rem 0;
-        border-top: 1px solid var(--rule);
-        color: var(--ink);
-        text-decoration: none;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-      .cat-card:hover {
-        color: var(--ink);
-        border-top-color: var(--graphite);
-      }
-      .cat-card .count {
-        margin-left: auto;
-        font-size: 0.8125rem;
-        color: var(--graphite);
-        background: var(--surface-2);
-        border-radius: var(--r-s);
-        padding: 0.1rem 0.5rem;
-        white-space: nowrap;
-      }
-      .crumb {
-        font-size: 0.875rem;
-        color: var(--graphite);
-        margin-bottom: 1rem;
-      }
-      .attr-note {
-        margin-top: 2.5rem;
-        font-size: 0.85rem;
-        color: var(--graphite);
-      }
+      .cats { column-width: 17rem; column-gap: 40px; margin-top: 24px; }
+      .cats li { break-inside: avoid; padding: 0; border: 0; }
+      .cats a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; }
+      .cats a:hover span:first-child { color: var(--nitrogen); text-decoration: underline; }
+      .cats .count { color: var(--graphite); font-size: 14px; font-variant-numeric: tabular-nums; }
+      .try { margin-top: 56px; }
+      .try .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; margin-top: 16px; padding: clamp(16px, 3vw, 28px); }
+      @media (min-width: 900px) { .try .panel { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); } }
+      .try .fields { display: grid; gap: 12px; align-content: start; }
+      .try label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .try select, .try input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 14px/1.2 var(--font-mono); }
+      .try select { font-family: var(--font-body); font-size: 16px; }
+      .try .btns { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+      .try pre { margin: 0; padding: 12px 14px; max-height: 20rem; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--surface-2); font: 400 13px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .try .note { margin: 8px 0 0; font-size: 14px; color: var(--graphite); max-width: 68ch; }
+      .attr-note { margin: 48px 0 0; max-width: 68ch; font-size: 14px; color: var(--graphite); }
     </style>
-    <link rel="stylesheet" href="../assets/css/element.css" />
   </head>
 
-  <body>
+  <body class="site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="navbar-container"></div>
-    <script type="module" src="../assets/js/navbar.js"></script>
+    <script type="module" src="/assets/js/navbar.js"></script>
 
-    <div id="mobile-menu-backdrop"></div>
-
-    <main class="container">
-    <div class="apis-container">
-      <header class="apis-hero">
-        <h1 class="page-title">
-          <i data-lucide="globe" class="inline-block"></i>
-          Public APIs, no key needed
-        </h1>
-        <p class="page-subtitle">
+    <main id="main-content" class="wrap page-main">
+      <header class="page-head">
+        <h1>Public APIs, no key needed</h1>
+        <p>
           835 free APIs across 48 categories that work
-          with <strong>no signup and no API key</strong>. Curated from the
-          <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener">public-apis</a>
+          with <b>no signup and no API key</b>. Curated from the
+          <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener noreferrer">public-apis</a>
           directory, useful for prototypes, hackathons and learning.
         </p>
-        <input
-          type="search"
-          id="api-search"
-          class="api-search"
-          placeholder="Search all 835 APIs… (e.g. weather, cats, NASA)"
-          aria-label="Search APIs"
-        />
+        <nav class="page-links" aria-label="On this page">
+          <a href="#categories">Categories</a>
+          <a href="#try">Call one from your browser</a>
+        </nav>
       </header>
-      <div id="search-results" class="api-grid" hidden></div>
-      <div id="cat-grid" class="cat-grid">
-        <a class="cat-card" href="apis/animals.html">
-          <i data-lucide="layers"></i>
-          <span>Animals</span>
-          <span class="count">20 free</span>
-        </a>
-        <a class="cat-card" href="apis/anime.html">
-          <i data-lucide="layers"></i>
-          <span>Anime</span>
-          <span class="count">10 free</span>
-        </a>
-        <a class="cat-card" href="apis/anti-malware.html">
-          <i data-lucide="layers"></i>
-          <span>Anti-Malware</span>
-          <span class="count">2 free</span>
-        </a>
-        <a class="cat-card" href="apis/art-and-design.html">
-          <i data-lucide="layers"></i>
-          <span>Art &amp; Design</span>
-          <span class="count">12 free</span>
-        </a>
-        <a class="cat-card" href="apis/blockchain.html">
-          <i data-lucide="layers"></i>
-          <span>Blockchain</span>
-          <span class="count">8 free</span>
-        </a>
-        <a class="cat-card" href="apis/books.html">
-          <i data-lucide="layers"></i>
-          <span>Books</span>
-          <span class="count">18 free</span>
-        </a>
-        <a class="cat-card" href="apis/business.html">
-          <i data-lucide="layers"></i>
-          <span>Business</span>
-          <span class="count">10 free</span>
-        </a>
-        <a class="cat-card" href="apis/calendar.html">
-          <i data-lucide="layers"></i>
-          <span>Calendar</span>
-          <span class="count">12 free</span>
-        </a>
-        <a class="cat-card" href="apis/cloud-storage-and-file-sharing.html">
-          <i data-lucide="layers"></i>
-          <span>Cloud Storage &amp; File Sharing</span>
-          <span class="count">4 free</span>
-        </a>
-        <a class="cat-card" href="apis/cryptocurrency.html">
-          <i data-lucide="layers"></i>
-          <span>Cryptocurrency</span>
-          <span class="count">32 free</span>
-        </a>
-        <a class="cat-card" href="apis/currency-exchange.html">
-          <i data-lucide="layers"></i>
-          <span>Currency Exchange</span>
-          <span class="count">12 free</span>
-        </a>
-        <a class="cat-card" href="apis/data-validation.html">
-          <i data-lucide="layers"></i>
-          <span>Data Validation</span>
-          <span class="count">2 free</span>
-        </a>
-        <a class="cat-card" href="apis/development.html">
-          <i data-lucide="layers"></i>
-          <span>Development</span>
-          <span class="count">74 free</span>
-        </a>
-        <a class="cat-card" href="apis/dictionaries.html">
-          <i data-lucide="layers"></i>
-          <span>Dictionaries</span>
-          <span class="count">5 free</span>
-        </a>
-        <a class="cat-card" href="apis/documents-and-productivity.html">
-          <i data-lucide="layers"></i>
-          <span>Documents &amp; Productivity</span>
-          <span class="count">3 free</span>
-        </a>
-        <a class="cat-card" href="apis/email.html">
-          <i data-lucide="layers"></i>
-          <span>Email</span>
-          <span class="count">9 free</span>
-        </a>
-        <a class="cat-card" href="apis/entertainment.html">
-          <i data-lucide="layers"></i>
-          <span>Entertainment</span>
-          <span class="count">15 free</span>
-        </a>
-        <a class="cat-card" href="apis/environment.html">
-          <i data-lucide="layers"></i>
-          <span>Environment</span>
-          <span class="count">13 free</span>
-        </a>
-        <a class="cat-card" href="apis/finance.html">
-          <i data-lucide="layers"></i>
-          <span>Finance</span>
-          <span class="count">18 free</span>
-        </a>
-        <a class="cat-card" href="apis/food-and-drink.html">
-          <i data-lucide="layers"></i>
-          <span>Food &amp; Drink</span>
-          <span class="count">11 free</span>
-        </a>
-        <a class="cat-card" href="apis/games-and-comics.html">
-          <i data-lucide="layers"></i>
-          <span>Games &amp; Comics</span>
-          <span class="count">69 free</span>
-        </a>
-        <a class="cat-card" href="apis/geocoding.html">
-          <i data-lucide="layers"></i>
-          <span>Geocoding</span>
-          <span class="count">48 free</span>
-        </a>
-        <a class="cat-card" href="apis/government.html">
-          <i data-lucide="layers"></i>
-          <span>Government</span>
-          <span class="count">80 free</span>
-        </a>
-        <a class="cat-card" href="apis/health.html">
-          <i data-lucide="layers"></i>
-          <span>Health</span>
-          <span class="count">29 free</span>
-        </a>
-        <a class="cat-card" href="apis/jobs.html">
-          <i data-lucide="layers"></i>
-          <span>Jobs</span>
-          <span class="count">8 free</span>
-        </a>
-        <a class="cat-card" href="apis/machine-learning.html">
-          <i data-lucide="layers"></i>
-          <span>Machine Learning</span>
-          <span class="count">9 free</span>
-        </a>
-        <a class="cat-card" href="apis/music.html">
-          <i data-lucide="layers"></i>
-          <span>Music</span>
-          <span class="count">11 free</span>
-        </a>
-        <a class="cat-card" href="apis/news.html">
-          <i data-lucide="layers"></i>
-          <span>News</span>
-          <span class="count">7 free</span>
-        </a>
-        <a class="cat-card" href="apis/open-data.html">
-          <i data-lucide="layers"></i>
-          <span>Open Data</span>
-          <span class="count">35 free</span>
-        </a>
-        <a class="cat-card" href="apis/open-source-projects.html">
-          <i data-lucide="layers"></i>
-          <span>Open Source Projects</span>
-          <span class="count">8 free</span>
-        </a>
-        <a class="cat-card" href="apis/patent.html">
-          <i data-lucide="layers"></i>
-          <span>Patent</span>
-          <span class="count">2 free</span>
-        </a>
-        <a class="cat-card" href="apis/personality.html">
-          <i data-lucide="layers"></i>
-          <span>Personality</span>
-          <span class="count">20 free</span>
-        </a>
-        <a class="cat-card" href="apis/phone.html">
-          <i data-lucide="layers"></i>
-          <span>Phone</span>
-          <span class="count">1 free</span>
-        </a>
-        <a class="cat-card" href="apis/photography.html">
-          <i data-lucide="layers"></i>
-          <span>Photography</span>
-          <span class="count">6 free</span>
-        </a>
-        <a class="cat-card" href="apis/programming.html">
-          <i data-lucide="layers"></i>
-          <span>Programming</span>
-          <span class="count">1 free</span>
-        </a>
-        <a class="cat-card" href="apis/science-and-math.html">
-          <i data-lucide="layers"></i>
-          <span>Science &amp; Math</span>
-          <span class="count">34 free</span>
-        </a>
-        <a class="cat-card" href="apis/security.html">
-          <i data-lucide="layers"></i>
-          <span>Security</span>
-          <span class="count">19 free</span>
-        </a>
-        <a class="cat-card" href="apis/shopping.html">
-          <i data-lucide="layers"></i>
-          <span>Shopping</span>
-          <span class="count">1 free</span>
-        </a>
-        <a class="cat-card" href="apis/social.html">
-          <i data-lucide="layers"></i>
-          <span>Social</span>
-          <span class="count">9 free</span>
-        </a>
-        <a class="cat-card" href="apis/sports-and-fitness.html">
-          <i data-lucide="layers"></i>
-          <span>Sports &amp; Fitness</span>
-          <span class="count">21 free</span>
-        </a>
-        <a class="cat-card" href="apis/test-data.html">
-          <i data-lucide="layers"></i>
-          <span>Test Data</span>
-          <span class="count">25 free</span>
-        </a>
-        <a class="cat-card" href="apis/text-analysis.html">
-          <i data-lucide="layers"></i>
-          <span>Text Analysis</span>
-          <span class="count">1 free</span>
-        </a>
-        <a class="cat-card" href="apis/tracking.html">
-          <i data-lucide="layers"></i>
-          <span>Tracking</span>
-          <span class="count">3 free</span>
-        </a>
-        <a class="cat-card" href="apis/transportation.html">
-          <i data-lucide="layers"></i>
-          <span>Transportation</span>
-          <span class="count">39 free</span>
-        </a>
-        <a class="cat-card" href="apis/url-shorteners.html">
-          <i data-lucide="layers"></i>
-          <span>URL Shorteners</span>
-          <span class="count">10 free</span>
-        </a>
-        <a class="cat-card" href="apis/vehicle.html">
-          <i data-lucide="layers"></i>
-          <span>Vehicle</span>
-          <span class="count">4 free</span>
-        </a>
-        <a class="cat-card" href="apis/video.html">
-          <i data-lucide="layers"></i>
-          <span>Video</span>
-          <span class="count">28 free</span>
-        </a>
-        <a class="cat-card" href="apis/weather.html">
-          <i data-lucide="layers"></i>
-          <span>Weather</span>
-          <span class="count">17 free</span>
-        </a>
+
+      <form class="finder" id="finder" role="search" aria-label="Search the APIs" hidden>
+        <div class="f-q">
+          <label for="api-search">Search all 835 APIs</label>
+          <input type="search" id="api-search" name="q" placeholder="A topic or a name, such as weather, cats or NASA" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="f-cat">
+          <label for="api-cat">Category</label>
+          <select id="api-cat" name="cat">
+            <option value="">All categories</option>
+            <option value="animals">Animals (20)</option>
+            <option value="anime">Anime (10)</option>
+            <option value="anti-malware">Anti-Malware (2)</option>
+            <option value="art-and-design">Art &amp; Design (12)</option>
+            <option value="blockchain">Blockchain (8)</option>
+            <option value="books">Books (18)</option>
+            <option value="business">Business (10)</option>
+            <option value="calendar">Calendar (12)</option>
+            <option value="cloud-storage-and-file-sharing">Cloud Storage &amp; File Sharing (4)</option>
+            <option value="cryptocurrency">Cryptocurrency (32)</option>
+            <option value="currency-exchange">Currency Exchange (12)</option>
+            <option value="data-validation">Data Validation (2)</option>
+            <option value="development">Development (74)</option>
+            <option value="dictionaries">Dictionaries (5)</option>
+            <option value="documents-and-productivity">Documents &amp; Productivity (3)</option>
+            <option value="email">Email (9)</option>
+            <option value="entertainment">Entertainment (15)</option>
+            <option value="environment">Environment (13)</option>
+            <option value="finance">Finance (18)</option>
+            <option value="food-and-drink">Food &amp; Drink (11)</option>
+            <option value="games-and-comics">Games &amp; Comics (69)</option>
+            <option value="geocoding">Geocoding (48)</option>
+            <option value="government">Government (80)</option>
+            <option value="health">Health (29)</option>
+            <option value="jobs">Jobs (8)</option>
+            <option value="machine-learning">Machine Learning (9)</option>
+            <option value="music">Music (11)</option>
+            <option value="news">News (7)</option>
+            <option value="open-data">Open Data (35)</option>
+            <option value="open-source-projects">Open Source Projects (8)</option>
+            <option value="patent">Patent (2)</option>
+            <option value="personality">Personality (20)</option>
+            <option value="phone">Phone (1)</option>
+            <option value="photography">Photography (6)</option>
+            <option value="programming">Programming (1)</option>
+            <option value="science-and-math">Science &amp; Math (34)</option>
+            <option value="security">Security (19)</option>
+            <option value="shopping">Shopping (1)</option>
+            <option value="social">Social (9)</option>
+            <option value="sports-and-fitness">Sports &amp; Fitness (21)</option>
+            <option value="test-data">Test Data (25)</option>
+            <option value="text-analysis">Text Analysis (1)</option>
+            <option value="tracking">Tracking (3)</option>
+            <option value="transportation">Transportation (39)</option>
+            <option value="url-shorteners">URL Shorteners (10)</option>
+            <option value="vehicle">Vehicle (4)</option>
+            <option value="video">Video (28)</option>
+            <option value="weather">Weather (17)</option>
+          </select>
+        </div>
+        <div>
+          <label for="api-https">Transport</label>
+          <select id="api-https" name="https"><option value="">Any</option><option value="1">HTTPS only</option></select>
+        </div>
+        <div>
+          <label for="api-cors">Browser calls</label>
+          <select id="api-cors" name="cors"><option value="">Any</option><option value="1">CORS enabled</option></select>
+        </div>
+      </form>
+      <div class="finder-line">
+        <p class="filter-status" id="api-status" role="status" aria-live="polite"></p>
+        <button type="button" class="link-btn" id="api-clear" hidden>Clear filters</button>
       </div>
+
+      <ul class="rows api-rows" id="search-results" hidden></ul>
+      <p><button type="button" class="btn" id="api-more" hidden>Show more</button></p>
+      <p class="empty-note" id="api-empty" hidden>No API matches. Try fewer words, or clear the filters.</p>
+
+      <section id="categories" aria-labelledby="cats-h">
+        <h2 class="sec-h" id="cats-h">Categories</h2>
+        <ul class="rows cats" id="cat-grid">
+        <li><a href="apis/animals.html"><span>Animals</span><span class="count">20</span></a></li>
+        <li><a href="apis/anime.html"><span>Anime</span><span class="count">10</span></a></li>
+        <li><a href="apis/anti-malware.html"><span>Anti-Malware</span><span class="count">2</span></a></li>
+        <li><a href="apis/art-and-design.html"><span>Art &amp; Design</span><span class="count">12</span></a></li>
+        <li><a href="apis/blockchain.html"><span>Blockchain</span><span class="count">8</span></a></li>
+        <li><a href="apis/books.html"><span>Books</span><span class="count">18</span></a></li>
+        <li><a href="apis/business.html"><span>Business</span><span class="count">10</span></a></li>
+        <li><a href="apis/calendar.html"><span>Calendar</span><span class="count">12</span></a></li>
+        <li><a href="apis/cloud-storage-and-file-sharing.html"><span>Cloud Storage &amp; File Sharing</span><span class="count">4</span></a></li>
+        <li><a href="apis/cryptocurrency.html"><span>Cryptocurrency</span><span class="count">32</span></a></li>
+        <li><a href="apis/currency-exchange.html"><span>Currency Exchange</span><span class="count">12</span></a></li>
+        <li><a href="apis/data-validation.html"><span>Data Validation</span><span class="count">2</span></a></li>
+        <li><a href="apis/development.html"><span>Development</span><span class="count">74</span></a></li>
+        <li><a href="apis/dictionaries.html"><span>Dictionaries</span><span class="count">5</span></a></li>
+        <li><a href="apis/documents-and-productivity.html"><span>Documents &amp; Productivity</span><span class="count">3</span></a></li>
+        <li><a href="apis/email.html"><span>Email</span><span class="count">9</span></a></li>
+        <li><a href="apis/entertainment.html"><span>Entertainment</span><span class="count">15</span></a></li>
+        <li><a href="apis/environment.html"><span>Environment</span><span class="count">13</span></a></li>
+        <li><a href="apis/finance.html"><span>Finance</span><span class="count">18</span></a></li>
+        <li><a href="apis/food-and-drink.html"><span>Food &amp; Drink</span><span class="count">11</span></a></li>
+        <li><a href="apis/games-and-comics.html"><span>Games &amp; Comics</span><span class="count">69</span></a></li>
+        <li><a href="apis/geocoding.html"><span>Geocoding</span><span class="count">48</span></a></li>
+        <li><a href="apis/government.html"><span>Government</span><span class="count">80</span></a></li>
+        <li><a href="apis/health.html"><span>Health</span><span class="count">29</span></a></li>
+        <li><a href="apis/jobs.html"><span>Jobs</span><span class="count">8</span></a></li>
+        <li><a href="apis/machine-learning.html"><span>Machine Learning</span><span class="count">9</span></a></li>
+        <li><a href="apis/music.html"><span>Music</span><span class="count">11</span></a></li>
+        <li><a href="apis/news.html"><span>News</span><span class="count">7</span></a></li>
+        <li><a href="apis/open-data.html"><span>Open Data</span><span class="count">35</span></a></li>
+        <li><a href="apis/open-source-projects.html"><span>Open Source Projects</span><span class="count">8</span></a></li>
+        <li><a href="apis/patent.html"><span>Patent</span><span class="count">2</span></a></li>
+        <li><a href="apis/personality.html"><span>Personality</span><span class="count">20</span></a></li>
+        <li><a href="apis/phone.html"><span>Phone</span><span class="count">1</span></a></li>
+        <li><a href="apis/photography.html"><span>Photography</span><span class="count">6</span></a></li>
+        <li><a href="apis/programming.html"><span>Programming</span><span class="count">1</span></a></li>
+        <li><a href="apis/science-and-math.html"><span>Science &amp; Math</span><span class="count">34</span></a></li>
+        <li><a href="apis/security.html"><span>Security</span><span class="count">19</span></a></li>
+        <li><a href="apis/shopping.html"><span>Shopping</span><span class="count">1</span></a></li>
+        <li><a href="apis/social.html"><span>Social</span><span class="count">9</span></a></li>
+        <li><a href="apis/sports-and-fitness.html"><span>Sports &amp; Fitness</span><span class="count">21</span></a></li>
+        <li><a href="apis/test-data.html"><span>Test Data</span><span class="count">25</span></a></li>
+        <li><a href="apis/text-analysis.html"><span>Text Analysis</span><span class="count">1</span></a></li>
+        <li><a href="apis/tracking.html"><span>Tracking</span><span class="count">3</span></a></li>
+        <li><a href="apis/transportation.html"><span>Transportation</span><span class="count">39</span></a></li>
+        <li><a href="apis/url-shorteners.html"><span>URL Shorteners</span><span class="count">10</span></a></li>
+        <li><a href="apis/vehicle.html"><span>Vehicle</span><span class="count">4</span></a></li>
+        <li><a href="apis/video.html"><span>Video</span><span class="count">28</span></a></li>
+        <li><a href="apis/weather.html"><span>Weather</span><span class="count">17</span></a></li>
+        </ul>
+      </section>
+
+      <section class="try" id="try" aria-labelledby="try-h">
+        <h2 class="sec-h" id="try-h">Call one from your browser</h2>
+        <div class="panel">
+          <div class="fields">
+            <div>
+              <label for="try-pick">Example</label>
+              <select id="try-pick">
+                <option value="weather">Weather now in Kolkata (Open-Meteo)</option>
+                <option value="cat">A random cat fact (Cat Facts)</option>
+                <option value="todo">A placeholder to-do item (JSONPlaceholder)</option>
+                <option value="age">Age guessed from a first name (Agify.io)</option>
+              </select>
+            </div>
+            <div>
+              <label for="try-url">Request (GET)</label>
+              <input id="try-url" type="text" readonly spellcheck="false" />
+            </div>
+            <div class="btns">
+              <button type="button" class="btn btn-primary" id="try-run">Send request</button>
+              <button type="button" class="link-btn" id="try-curl">Copy curl</button>
+              <button type="button" class="link-btn" id="try-fetch">Copy fetch</button>
+              <a id="try-docs" href="#" target="_blank" rel="noopener noreferrer">Docs</a>
+            </div>
+            <p class="note">Sending the request makes your browser contact that API's server, and nothing else. All four allow cross-origin requests and need no key.</p>
+          </div>
+          <div>
+            <pre id="try-out" tabindex="0" aria-live="polite">Pick an example and send the request.</pre>
+          </div>
+        </div>
+      </section>
+
       <p class="attr-note">
-        Dataset: <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener">public-apis/public-apis</a>
+        Dataset: <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener noreferrer">public-apis/public-apis</a>
         (MIT). Only "no auth" entries are listed: anything that needs a key, OAuth or signup is excluded.
         Statuses (HTTPS/CORS) are as listed upstream and may drift. The linked docs are authoritative.
       </p>
-    </div>
-    <script>
-      (function () {
-        const input = document.getElementById("api-search");
-        const results = document.getElementById("search-results");
-        const grid = document.getElementById("cat-grid");
-        let data = null;
-        async function load() {
-          try {
-            const r = await fetch("../apis.json");
-            const j = await r.json();
-            data = j.categories;
-          } catch (e) {
-            return;
-          }
-        }
-        function escHtml(s) {
-          return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }
-        input.addEventListener("input", () => {
-          const q = input.value.trim().toLowerCase();
-          if (!q || !data) {
-            results.hidden = true;
-            results.innerHTML = "";
-            grid.style.display = "";
-            return;
-          }
-          const hits = [];
-          for (const c of data) {
-            for (const a of c.apis) {
-              if (
-                a.name.toLowerCase().includes(q) ||
-                a.desc.toLowerCase().includes(q) ||
-                c.name.toLowerCase().includes(q)
-              ) {
-                hits.push({ c, a });
-                if (hits.length >= 60) break;
-              }
-            }
-            if (hits.length >= 60) break;
-          }
-          grid.style.display = "none";
-          results.hidden = false;
-          results.innerHTML =
-            hits.length === 0
-              ? '<p style="color:var(--graphite)">No matches. Try another keyword.</p>'
-              : hits
-                  .map(
-                    (h) =>
-                      '<article class="api-card"><h3><a href="' +
-                      h.a.url +
-                      '" target="_blank" rel="noopener">' +
-                      escHtml(h.a.name) +
-                      '</a></h3><p>' +
-                      escHtml(h.a.desc) +
-                      '</p><div class="api-badges"><span class="api-badge">' +
-                      escHtml(h.c.name) +
-                      '</span><span class="api-badge ok">No auth</span></div></article>',
-                  )
-                  .join("");
-          if (typeof lucide !== "undefined") lucide.createIcons();
-        });
-        load();
-      })();
-    </script>
     </main>
 
-    <footer>
-      <div class="footer-social">
-        <a
-          href="https://github.com/Shuvam-Banerji-Seal"
-          target="_blank"
-          class="social-link"
-          aria-label="GitHub"
-        >
-          <i data-lucide="code-2" class="social-icon"></i>
-        </a>
-        <a
-          href="https://linkedin.com/in/mastersbs"
-          target="_blank"
-          class="social-link"
-          aria-label="LinkedIn"
-        >
-          <i data-lucide="briefcase" class="social-icon"></i>
-        </a>
-        <a
-          href="https://orcid.org/0009-0000-0714-569X"
-          target="_blank"
-          class="social-link"
-          aria-label="ORCID"
-        >
-          <i data-lucide="award" class="social-icon"></i>
-        </a>
-        <a
-          href="mailto:sbs22ms076@iiserkol.ac.in"
-          class="social-link"
-          aria-label="Email"
-        >
-          <i data-lucide="mail" class="social-icon"></i>
-        </a>
+    <footer class="site-foot">
+      <div class="wrap">
+        <p>&copy; <span data-year>2026</span> Shuvam Banerji Seal. Source on <a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io">GitHub</a>.</p>
+        <nav class="foot-nav" aria-label="Footer">
+          <a href="/">Home</a><a href="/pages/research.html">Research</a><a href="/pages/projects.html">Projects</a><a href="/pages/tools.html">Tools</a><a href="/pages/blog.html">Blog</a><a href="/feed.xml">RSS</a>
+        </nav>
       </div>
-      <p>
-        &copy; <span id="year"></span> Shuvam Banerji Seal
-      </p>
     </footer>
-
-    <script>
-      document.getElementById("year").textContent = new Date().getFullYear();
-      if (typeof lucide !== "undefined") lucide.createIcons();
+    <script>document.querySelectorAll("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); });</script>
+    <script type="module">
+      import { copyText, flash } from "/assets/js/list-filter.js";
+      document.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-copy]");
+        if (!b) return;
+        flash(b, (await copyText(b.dataset.copy)) ? "Copied" : "Copy failed");
+      });
     </script>
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const input = $("api-search"), catSel = $("api-cat"), httpsSel = $("api-https"), corsSel = $("api-cors");
+      const results = $("search-results"), cats = $("categories"), status = $("api-status");
+      const clear = $("api-clear"), more = $("api-more"), empty = $("api-empty");
+      const PAGE = 50;
+      let data = null, hits = [], shown = 0;
 
-    <script type="module" src="../assets/js/main.js"></script>
-    <script type="module" src="../assets/js/enhanced.js"></script>
+      const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const catUrl = (slug) => "apis/" + slug + ".html";
+      const safeUrl = (u) => (/^https?:\/\//i.test(u) ? esc(u) : "#");
+      const mark = (text, words) => {
+        const t = esc(text);
+        if (!words.length) return t;
+        const re = new RegExp("(" + words.map((w) => esc(w).replace(/[.*+?^$\{}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+        return t.replace(re, "<mark>$1</mark>");
+      };
+      const row = (h, words) => {
+        const a = h.a;
+        return '<li><h2><a href="' + safeUrl(a.url) + '" target="_blank" rel="noopener noreferrer">' + mark(a.name, words) + "</a></h2><p>" + mark(a.desc, words) +
+          '</p><p class="api-meta"><span class="ok">No key</span><a href="' + catUrl(h.c.slug) + '">' + esc(h.c.name) + "</a><span>" + (a.https === "Yes" ? "HTTPS" : "HTTP only") + "</span><span>" +
+          (a.cors === "Yes" ? "CORS" : a.cors === "No" ? "No CORS" : "CORS unknown") + '</span><button type="button" class="link-btn" data-copy="' + esc(a.url) + '">Copy link</button></p></li>';
+      };
+
+      function writeUrl() {
+        const p = new URLSearchParams();
+        if (input.value.trim()) p.set("q", input.value.trim());
+        if (catSel.value) p.set("cat", catSel.value);
+        if (httpsSel.value) p.set("https", "1");
+        if (corsSel.value) p.set("cors", "1");
+        const s = p.toString();
+        try { history.replaceState(null, "", location.pathname + (s ? "?" + s : "") + location.hash); } catch (e) {}
+      }
+
+      function render(save) {
+        const words = fold(input.value).split(/\s+/).filter(Boolean);
+        const active = words.length > 0 || catSel.value || httpsSel.value || corsSel.value;
+        clear.hidden = !active;
+        if (save) writeUrl();
+        if (!active || !data) {
+          results.hidden = true; results.innerHTML = ""; more.hidden = true; empty.hidden = true;
+          cats.hidden = false;
+          status.textContent = data ? data.total + " APIs in " + data.categories.length + " categories" : "";
+          return;
+        }
+        hits = [];
+        for (const c of data.categories) {
+          if (catSel.value && c.slug !== catSel.value) continue;
+          for (const a of c.apis) {
+            if (httpsSel.value && a.https !== "Yes") continue;
+            if (corsSel.value && a.cors !== "Yes") continue;
+            const name = fold(a.name), blob = name + " " + fold(a.desc) + " " + fold(c.name);
+            if (!words.every((w) => blob.includes(w))) continue;
+            // names that start with or contain the query rank first
+            const score = words.reduce((s, w) => s + (name.startsWith(w) ? 3 : name.includes(w) ? 2 : 0), 0);
+            hits.push({ c, a, score });
+          }
+        }
+        hits.sort((x, y) => y.score - x.score || x.a.name.localeCompare(y.a.name));
+        cats.hidden = true;
+        results.hidden = false;
+        shown = Math.min(PAGE, hits.length);
+        results.innerHTML = hits.slice(0, shown).map((h) => row(h, words)).join("");
+        more.hidden = shown >= hits.length;
+        empty.hidden = hits.length !== 0;
+        status.textContent = hits.length === 0 ? "No APIs match these filters" : hits.length + (hits.length === 1 ? " API" : " APIs") + " match";
+      }
+
+      more.addEventListener("click", () => {
+        const words = fold(input.value).split(/\s+/).filter(Boolean);
+        const next = Math.min(shown + PAGE, hits.length);
+        results.insertAdjacentHTML("beforeend", hits.slice(shown, next).map((h) => row(h, words)).join(""));
+        shown = next;
+        more.hidden = shown >= hits.length;
+      });
+      let t;
+      input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => render(true), 120); });
+      [catSel, httpsSel, corsSel].forEach((el) => el.addEventListener("change", () => render(true)));
+      clear.addEventListener("click", () => { input.value = ""; catSel.value = ""; httpsSel.value = ""; corsSel.value = ""; render(true); input.focus(); });
+      $("finder").addEventListener("submit", (e) => e.preventDefault());
+      input.addEventListener("keydown", (e) => { if (e.key === "Escape" && input.value) { input.value = ""; render(true); } });
+      $("finder").hidden = false;
+      const p = new URLSearchParams(location.search);
+      input.value = p.get("q") || "";
+      catSel.value = [...catSel.options].some((o) => o.value === p.get("cat")) ? p.get("cat") : "";
+      httpsSel.value = p.get("https") ? "1" : "";
+      corsSel.value = p.get("cors") ? "1" : "";
+      fetch("/apis.json").then((r) => r.json()).then((j) => { data = j; render(false); }).catch(() => { status.textContent = "The search data could not be loaded. Browse the categories below."; });
+
+      // ---- call an example ----
+      const EX = [{"id":"weather","label":"Weather now in Kolkata (Open-Meteo)","url":"https://api.open-meteo.com/v1/forecast?latitude=22.57&longitude=88.36&current=temperature_2m,wind_speed_10m","cat":"weather","docs":"https://open-meteo.com/en/docs"},{"id":"cat","label":"A random cat fact (Cat Facts)","url":"https://catfact.ninja/fact","cat":"animals","docs":"https://catfact.ninja/"},{"id":"todo","label":"A placeholder to-do item (JSONPlaceholder)","url":"https://jsonplaceholder.typicode.com/todos/1","cat":"development","docs":"https://jsonplaceholder.typicode.com"},{"id":"age","label":"Age guessed from a first name (Agify.io)","url":"https://api.agify.io/?name=maria","cat":"development","docs":"https://agify.io"}];
+      const pick = $("try-pick"), url = $("try-url"), out = $("try-out"), run = $("try-run");
+      const cur = () => EX.find((e) => e.id === pick.value) || EX[0];
+      const sync = () => { url.value = cur().url; $("try-docs").href = cur().docs; out.textContent = "Pick an example and send the request."; };
+      pick.addEventListener("change", sync);
+      sync();
+      run.addEventListener("click", async () => {
+        run.disabled = true;
+        out.textContent = "Waiting for the server...";
+        try {
+          const res = await fetch(cur().url, { headers: { Accept: "application/json" } });
+          const text = await res.text();
+          let body = text;
+          try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (e) {}
+          out.textContent = "HTTP " + res.status + "\n\n" + (body.length > 6000 ? body.slice(0, 6000) + "\n... (cut at 6000 characters)" : body);
+        } catch (e) {
+          out.textContent = "The request failed (" + e.message + "). The API may be down, or your network blocks it.";
+        } finally {
+          run.disabled = false;
+        }
+      });
+      const copy = async (btn, text) => {
+        const { copyText, flash } = await import("/assets/js/list-filter.js");
+        flash(btn, (await copyText(text)) ? "Copied" : "Copy failed");
+      };
+      $("try-curl").addEventListener("click", (e) => copy(e.currentTarget, "curl -s '" + cur().url + "'"));
+      $("try-fetch").addEventListener("click", (e) => copy(e.currentTarget, 'const res = await fetch("' + cur().url + '");\nconst data = await res.json();\nconsole.log(data);'));
+    </script>
   </body>
 </html>

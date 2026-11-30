@@ -50,29 +50,37 @@
       <header class="page-head">
         <h1>Writing</h1>
         <p>Notes on the methods I use, written so that a second-year student can follow them: retrieval and language models, quantum chemistry, molecular simulation, and the software in between. Every worked example was run before it was published.</p>
-        <p class="page-links"><a href="/feed.xml">RSS feed</a> <a href="/pages/notes.html">Notes</a></p>
+        <p class="page-links"><a href="/feed.xml">RSS feed</a> <button type="button" class="link-btn" id="copy-feed" data-url="https://shuvam-banerji-seal.github.io/feed.xml" hidden>Copy feed URL</button> <a href="/pages/notes.html">Notes</a></p>
       </header>
-      <div class="filters" role="group" aria-label="Show articles on one topic">
-        <button type="button" aria-pressed="true" data-tag="">All</button>
-        <button type="button" aria-pressed="false" data-tag="Retrieval">Retrieval</button>
-        <button type="button" aria-pressed="false" data-tag="Language models">Language models</button>
-        <button type="button" aria-pressed="false" data-tag="Quantum chemistry">Quantum chemistry</button>
-        <button type="button" aria-pressed="false" data-tag="Simulation">Simulation</button>
-        <button type="button" aria-pressed="false" data-tag="Software">Software</button>
+      <form class="finder" id="finder" role="search" aria-label="Search articles" hidden>
+        <label for="b-q">Search articles</label>
+        <input id="b-q" name="q" type="search" placeholder="A method, a tool or a tag, such as BM25" autocomplete="off" spellcheck="false" />
+      </form>
+      <div class="filters" id="topics" role="group" aria-label="Show articles on one topic" hidden>
+        <button type="button" aria-pressed="true" data-value="">All (16)</button>
+        <button type="button" aria-pressed="false" data-value="retrieval">Retrieval (5)</button>
+        <button type="button" aria-pressed="false" data-value="language-models">Language models (4)</button>
+        <button type="button" aria-pressed="false" data-value="quantum-chemistry">Quantum chemistry (5)</button>
+        <button type="button" aria-pressed="false" data-value="simulation">Simulation (2)</button>
+        <button type="button" aria-pressed="false" data-value="software">Software (4)</button>
       </div>
-      <p class="filter-status" role="status" aria-live="polite"></p>
+      <div class="finder-line">
+        <p class="filter-status" id="b-status" role="status" aria-live="polite">16 articles</p>
+        <button type="button" class="link-btn" id="b-clear" hidden>Clear filters</button>
+      </div>
+      <p class="empty-note" id="b-empty" hidden>No article matches. Try fewer words, or clear the filters.</p>
       <ul class="post-list post-list--main">
-        <li data-tags="Retrieval"><a href="/pages/blogs/bm25-explained.html">BM25, explained through this site&#39;s search box</a><time datetime="2026-11-18">18 Nov 2026</time><p class="post-desc">How BM25 scores a document, term by term: saturation with k1, length normalisation with b, a never-negative IDF, and a worked example by hand.</p><p class="post-tags"><span class="tag">Information retrieval</span> <span class="tag">BM25</span> <span class="tag">Search</span> <span>9 min</span></p></li>
-        <li data-tags="Quantum chemistry|Software"><a href="/pages/blogs/benzene-pi-orbitals-huckel.html">Drawing benzene&#39;s π orbitals from Hückel theory</a><time datetime="2026-11-17">17 Nov 2026</time><p class="post-desc">How the benzene figure on the homepage is made: Hückel π orbitals, Slater 2p functions, and points sampled from the probability density, coloured by sign.</p><p class="post-tags"><span class="tag">Quantum chemistry</span> <span class="tag">Hückel theory</span> <span class="tag">Visualisation</span> <span>11 min</span></p></li>
-        <li data-tags="Simulation|Software"><a href="/pages/blogs/rdf-and-msd-from-md-trajectories.html">Reading an MD trajectory: radial distribution function and mean squared displacement</a><time datetime="2026-10-25">25 Oct 2026</time><p class="post-desc">How to compute g(r) and the mean squared displacement from a periodic MD trajectory, with a short numpy implementation tested on cases with known answers.</p><p class="post-tags"><span class="tag">Molecular dynamics</span> <span class="tag">Statistical mechanics</span> <span class="tag">Python</span> <span>9 min</span></p></li>
-        <li data-tags="Simulation|Software"><a href="/pages/blogs/molecule3d-lammps-in-the-browser.html">Molecule3D: a LAMMPS workbench that runs in your browser</a><time datetime="2026-10-04">4 Oct 2026</time><p class="post-desc">What Molecule3D (LAMMPS Web GUI) does, who it is for, and what a first session looks like, from a starter script to a trajectory and its RDF.</p><p class="post-tags"><span class="tag">Molecular dynamics</span> <span class="tag">LAMMPS</span> <span class="tag">Software</span> <span>9 min</span></p></li>
-        <li data-tags="Language models"><a href="/pages/blogs/sycolex-sycophancy-legal-llms.html">Sycophancy in LLMs, and why we test it on court cases</a><time datetime="2026-07-12">12 Jul 2026</time><p class="post-desc">What sycophancy in language models is, why legal reasoning exposes it sharply, and how the SycoLex benchmark measures it with paired, opposite prompts.</p><p class="post-tags"><span class="tag">LLMs</span> <span class="tag">Sycophancy</span> <span class="tag">Legal AI</span> <span class="tag">Evaluation</span> <span class="tag">Datasets</span> <span>10 min</span></p></li>
-        <li data-tags="Quantum chemistry"><a href="/pages/blogs/kohn-sham-dft-on-one-page.html">Kohn–Sham DFT on one page</a><time datetime="2026-06-28">28 Jun 2026</time><p class="post-desc">The chain of ideas behind a DFT calculation, from Born–Oppenheimer and the Hohenberg–Kohn theorems to the Kohn–Sham equations, functionals and basis sets.</p><p class="post-tags"><span class="tag">Density functional theory</span> <span class="tag">Quantum chemistry</span> <span class="tag">Electronic structure</span> <span>11 min</span></p></li>
-        <li data-tags="Retrieval"><a href="/pages/blogs/agriir-domain-specific-rag.html">AgriIR, a configurable RAG pipeline for agricultural questions</a><time datetime="2026-04-26">26 Apr 2026</time><p class="post-desc">How AgriIR answers agricultural questions with small open models in six configurable stages, attaches citations deterministically, and how it was evaluated.</p><p class="post-tags"><span class="tag">Information retrieval</span> <span class="tag">RAG</span> <span class="tag">Agriculture</span> <span class="tag">ECIR</span> <span>8 min</span></p></li>
-        <li data-tags="Retrieval"><a href="/pages/blogs/hybrid-search-reciprocal-rank-fusion.html">Hybrid search with BM25, dense embeddings and reciprocal rank fusion</a><time datetime="2026-01-25">25 Jan 2026</time><p class="post-desc">Why a RAG system should run keyword and embedding search side by side, and how reciprocal rank fusion merges them without calibrating scores.</p><p class="post-tags"><span class="tag">Information retrieval</span> <span class="tag">RAG</span> <span class="tag">Hybrid search</span> <span class="tag">Reciprocal rank fusion</span> <span>8 min</span></p></li>
-        <li data-tags="Retrieval|Language models"><a href="/pages/blogs/tip-of-the-tongue-trec-2024.html">Tip-of-the-tongue search at TREC 2024, with BM25 and rewritten queries</a><time datetime="2025-03-16">16 Mar 2025</time><p class="post-desc">How our TREC 2024 Tip-of-the-Tongue runs rewrote vague queries with an LLM in four phases and used layered BM25 retrieval to reach Recall@1000 of 0.8067.</p><p class="post-tags"><span class="tag">Information retrieval</span> <span class="tag">TREC</span> <span class="tag">BM25</span> <span class="tag">Query reformulation</span> <span class="tag">LLMs</span> <span>8 min</span></p></li>
+        <li data-topics="retrieval"><a href="/pages/blogs/bm25-explained.html">BM25, explained through this site&#39;s search box</a><time datetime="2026-11-18">18 Nov 2026</time><p class="post-desc">How BM25 scores a document, term by term: saturation with k1, length normalisation with b, a never-negative IDF, and a worked example by hand.</p><p class="post-tags"><span class="tag">Information retrieval</span> <span class="tag">BM25</span> <span class="tag">Search</span> <span>9 min read</span></p></li>
+        <li data-topics="quantum-chemistry software"><a href="/pages/blogs/benzene-pi-orbitals-huckel.html">Drawing benzene&#39;s π orbitals from Hückel theory</a><time datetime="2026-11-17">17 Nov 2026</time><p class="post-desc">How the benzene figure on the homepage is made: Hückel π orbitals, Slater 2p functions, and points sampled from the probability density, coloured by sign.</p><p class="post-tags"><span class="tag">Quantum chemistry</span> <span class="tag">Hückel theory</span> <span class="tag">Visualisation</span> <span>11 min read</span></p></li>
+        <li data-topics="simulation software"><a href="/pages/blogs/rdf-and-msd-from-md-trajectories.html">Reading an MD trajectory: radial distribution function and mean squared displacement</a><time datetime="2026-10-25">25 Oct 2026</time><p class="post-desc">How to compute g(r) and the mean squared displacement from a periodic MD trajectory, with a short numpy implementation tested on cases with known answers.</p><p class="post-tags"><span class="tag">Molecular dynamics</span> <span class="tag">Statistical mechanics</span> <span class="tag">Python</span> <span>9 min read</span></p></li>
+        <li data-topics="simulation software"><a href="/pages/blogs/molecule3d-lammps-in-the-browser.html">Molecule3D: a LAMMPS workbench that runs in your browser</a><time datetime="2026-10-04">4 Oct 2026</time><p class="post-desc">What Molecule3D (LAMMPS Web GUI) does, who it is for, and what a first session looks like, from a starter script to a trajectory and its RDF.</p><p class="post-tags"><span class="tag">Molecular dynamics</span> <span class="tag">LAMMPS</span> <span class="tag">Software</span> <span>9 min read</span></p></li>
+        <li data-topics="language-models"><a href="/pages/blogs/sycolex-sycophancy-legal-llms.html">Sycophancy in LLMs, and why we test it on court cases</a><time datetime="2026-07-12">12 Jul 2026</time><p class="post-desc">What sycophancy in language models is, why legal reasoning exposes it sharply, and how the SycoLex benchmark measures it with paired, opposite prompts.</p><p class="post-tags"><span class="tag">LLMs</span> <span class="tag">Sycophancy</span> <span class="tag">Legal AI</span> <span class="tag">Evaluation</span> <span class="tag">Datasets</span> <span>10 min read</span></p></li>
+        <li data-topics="quantum-chemistry"><a href="/pages/blogs/kohn-sham-dft-on-one-page.html">Kohn–Sham DFT on one page</a><time datetime="2026-06-28">28 Jun 2026</time><p class="post-desc">The chain of ideas behind a DFT calculation, from Born–Oppenheimer and the Hohenberg–Kohn theorems to the Kohn–Sham equations, functionals and basis sets.</p><p class="post-tags"><span class="tag">Density functional theory</span> <span class="tag">Quantum chemistry</span> <span class="tag">Electronic structure</span> <span>11 min read</span></p></li>
+        <li data-topics="retrieval"><a href="/pages/blogs/agriir-domain-specific-rag.html">AgriIR, a configurable RAG pipeline for agricultural questions</a><time datetime="2026-04-26">26 Apr 2026</time><p class="post-desc">How AgriIR answers agricultural questions with small open models in six configurable stages, attaches citations deterministically, and how it was evaluated.</p><p class="post-tags"><span class="tag">Information retrieval</span> <span class="tag">RAG</span> <span class="tag">Agriculture</span> <span class="tag">ECIR</span> <span>8 min read</span></p></li>
+        <li data-topics="retrieval"><a href="/pages/blogs/hybrid-search-reciprocal-rank-fusion.html">Hybrid search with BM25, dense embeddings and reciprocal rank fusion</a><time datetime="2026-01-25">25 Jan 2026</time><p class="post-desc">Why a RAG system should run keyword and embedding search side by side, and how reciprocal rank fusion merges them without calibrating scores.</p><p class="post-tags"><span class="tag">Information retrieval</span> <span class="tag">RAG</span> <span class="tag">Hybrid search</span> <span class="tag">Reciprocal rank fusion</span> <span>8 min read</span></p></li>
+        <li data-topics="retrieval language-models"><a href="/pages/blogs/tip-of-the-tongue-trec-2024.html">Tip-of-the-tongue search at TREC 2024, with BM25 and rewritten queries</a><time datetime="2025-03-16">16 Mar 2025</time><p class="post-desc">How our TREC 2024 Tip-of-the-Tongue runs rewrote vague queries with an LLM in four phases and used layered BM25 retrieval to reach Recall@1000 of 0.8067.</p><p class="post-tags"><span class="tag">Information retrieval</span> <span class="tag">TREC</span> <span class="tag">BM25</span> <span class="tag">Query reformulation</span> <span class="tag">LLMs</span> <span>8 min read</span></p></li>
       </ul>
-      <section class="earlier" aria-labelledby="earlier-h"><h2 id="earlier-h">Earlier posts</h2><ul class="post-list"><li data-tags="Quantum chemistry"><a href="/pages/blogs/chemistry-ai-revolution.html">Computational Chemistry in the Age of AI: From DFT to Neural Potentials</a><time datetime="2025-12-09">9 Dec 2025</time><p class="post-desc">A comprehensive look at how Machine Learning is revolutionizing computational chemistry, bridging the gap between quantum accuracy and classical speed.</p></li><li data-tags="Retrieval|Language models"><a href="/pages/blogs/rag-architecture-explained.html">Building a RAG system: lessons from a campus intranet</a><time datetime="2025-08-24">24 Aug 2025</time><p class="post-desc">Lessons from a retrieval-augmented generation system for the IISER Kolkata intranet: the data pipeline, hybrid dense and BM25 search, chunking, cited answers.</p></li><li data-tags=""><a href="/pages/blogs/scalable-web-apps.html">Building Scalable Web Apps with Modern Stacks</a><time datetime="2025-07-13">13 Jul 2025</time><p class="post-desc">A guide to modern web architecture, focusing on performance, scalability, and the shift towards edge computing and serverless patterns.</p></li><li data-tags=""><a href="/pages/blogs/future-computational-chemistry.html">The Future of Computational Chemistry: AI &amp; Quantum Computing</a><time datetime="2025-06-08">8 Jun 2025</time><p class="post-desc">Exploring how Artificial Intelligence and Quantum Computing are revolutionizing the field of computational chemistry, from drug discovery to materials science.</p></li><li data-tags="Language models"><a href="/pages/blogs/llm-deep-dive.html">Large Language Models: A Deep Dive into Architecture and Capabilities</a><time datetime="2025-04-20">20 Apr 2025</time><p class="post-desc">An in-depth exploration of Transformer architecture, Attention mechanisms, and the evolution of LLMs from GPT-1 to GPT-4 and beyond.</p></li><li data-tags="Quantum chemistry"><a href="/pages/blogs/dft-catalyst-design.html">Understanding DFT methods in catalyst design</a><time datetime="2025-01-26">26 Jan 2025</time><p class="post-desc">How density functional theory is used to design catalysts: the workflow, choosing a functional and basis set, the main pitfalls, and where the field is going.</p></li><li data-tags="Quantum chemistry|Software"><a href="/pages/blogs/python-chemistry-tools.html">Python libraries for computational chemistry</a><time datetime="2024-12-08">8 Dec 2024</time><p class="post-desc">The Python libraries computational chemists use most (RDKit, ASE, PySCF, MDAnalysis, py3Dmol), what each is for, and a worked example joining them.</p></li></ul></section>
+      <section class="earlier" aria-labelledby="earlier-h"><h2 id="earlier-h">Earlier posts</h2><ul class="post-list"><li data-topics="quantum-chemistry"><a href="/pages/blogs/chemistry-ai-revolution.html">Computational Chemistry in the Age of AI: From DFT to Neural Potentials</a><time datetime="2025-12-09">9 Dec 2025</time><p class="post-desc">A comprehensive look at how Machine Learning is revolutionizing computational chemistry, bridging the gap between quantum accuracy and classical speed.</p></li><li data-topics="retrieval language-models"><a href="/pages/blogs/rag-architecture-explained.html">Building a RAG system: lessons from a campus intranet</a><time datetime="2025-08-24">24 Aug 2025</time><p class="post-desc">Lessons from a retrieval-augmented generation system for the IISER Kolkata intranet: the data pipeline, hybrid dense and BM25 search, chunking, cited answers.</p></li><li data-topics=""><a href="/pages/blogs/scalable-web-apps.html">Building Scalable Web Apps with Modern Stacks</a><time datetime="2025-07-13">13 Jul 2025</time><p class="post-desc">A guide to modern web architecture, focusing on performance, scalability, and the shift towards edge computing and serverless patterns.</p></li><li data-topics=""><a href="/pages/blogs/future-computational-chemistry.html">The Future of Computational Chemistry: AI &amp; Quantum Computing</a><time datetime="2025-06-08">8 Jun 2025</time><p class="post-desc">Exploring how Artificial Intelligence and Quantum Computing are revolutionizing the field of computational chemistry, from drug discovery to materials science.</p></li><li data-topics="language-models"><a href="/pages/blogs/llm-deep-dive.html">Large Language Models: A Deep Dive into Architecture and Capabilities</a><time datetime="2025-04-20">20 Apr 2025</time><p class="post-desc">An in-depth exploration of Transformer architecture, Attention mechanisms, and the evolution of LLMs from GPT-1 to GPT-4 and beyond.</p></li><li data-topics="quantum-chemistry"><a href="/pages/blogs/dft-catalyst-design.html">Understanding DFT methods in catalyst design</a><time datetime="2025-01-26">26 Jan 2025</time><p class="post-desc">How density functional theory is used to design catalysts: the workflow, choosing a functional and basis set, the main pitfalls, and where the field is going.</p></li><li data-topics="quantum-chemistry software"><a href="/pages/blogs/python-chemistry-tools.html">Python libraries for computational chemistry</a><time datetime="2024-12-08">8 Dec 2024</time><p class="post-desc">The Python libraries computational chemists use most (RDKit, ASE, PySCF, MDAnalysis, py3Dmol), what each is for, and a worked example joining them.</p></li></ul></section>
     </main>
     <footer class="site-foot">
       <div class="wrap">
@@ -83,25 +91,56 @@
       </div>
     </footer>
     <script>document.querySelectorAll("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); });</script>
-    <script>
-      (function () {
-        var buttons = document.querySelectorAll(".filters [data-tag]");
-        var items = document.querySelectorAll(".post-list--main > li");
-        var status = document.querySelector(".filter-status");
-        buttons.forEach(function (b) {
-          b.addEventListener("click", function () {
-            var tag = b.getAttribute("data-tag");
-            var shown = 0;
-            buttons.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-            items.forEach(function (li) {
-              var on = !tag || li.getAttribute("data-tags").split("|").indexOf(tag) >= 0;
-              li.hidden = !on;
-              if (on) shown++;
-            });
-            status.textContent = tag ? shown + " article" + (shown === 1 ? "" : "s") + " on " + tag : "";
-          });
+    <script type="module">
+      import { listFilter, copyText, flash } from "/assets/js/list-filter.js";
+      const $ = (id) => document.getElementById(id);
+
+      // Tags become buttons: one click searches for that tag.
+      document.querySelectorAll(".post-list--main .post-tags .tag").forEach((t) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tag tag-btn";
+        b.textContent = t.textContent;
+        b.title = "Show articles tagged " + t.textContent;
+        b.addEventListener("click", () => {
+          $("b-q").value = t.textContent;
+          $("b-q").dispatchEvent(new Event("input"));
+          $("finder").scrollIntoView({ block: "center" });
         });
-      })();
+        t.replaceWith(b);
+      });
+
+      const chips = $("topics");
+      const buttons = Array.from(chips.querySelectorAll("button"));
+      const topic = {
+        _v: "",
+        options: buttons.map((b) => ({ value: b.dataset.value })),
+        get value() { return this._v; },
+        set value(v) {
+          this._v = v;
+          buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === v)));
+        },
+        addEventListener(_, fn) {
+          buttons.forEach((b) => b.addEventListener("click", () => { topic.value = b.dataset.value; fn(); }));
+        },
+      };
+      $("finder").hidden = false;
+      chips.hidden = false;
+
+      listFilter({
+        items: document.querySelectorAll(".post-list > li"),
+        search: $("b-q"),
+        facets: [{ el: topic, attr: "topics", param: "topic" }],
+        groupSelector: ".earlier",
+        status: $("b-status"),
+        noun: ["article", "articles"],
+        clear: $("b-clear"),
+        empty: $("b-empty"),
+      });
+
+      const feed = $("copy-feed");
+      feed.hidden = false;
+      feed.addEventListener("click", async () => flash(feed, (await copyText(feed.dataset.url)) ? "Copied" : "Copy failed"));
     </script>
   </body>
 </html>

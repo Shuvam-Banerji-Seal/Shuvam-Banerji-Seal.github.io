@@ -30,7 +30,7 @@ function StatusBar({ error, charCount, lineCount, mode }) {
                                 <polyline points="16,18 22,12 16,6"/>
                                 <polyline points="8,6 2,12 8,18"/>
                             </svg>
-                            Code Editor
+                            Code editor
                         </>
                     ) : (
                         <>
@@ -40,7 +40,7 @@ function StatusBar({ error, charCount, lineCount, mode }) {
                                 <rect x="14" y="14" width="7" height="7"/>
                                 <rect x="3" y="14" width="7" height="7"/>
                             </svg>
-                            Visual Builder
+                            Visual builder
                         </>
                     )}
                 </span>
@@ -48,11 +48,11 @@ function StatusBar({ error, charCount, lineCount, mode }) {
             
             <div className="status-right">
                 <span className="status-item">
-                    Ln {lineCount}
+                    {lineCount} {lineCount === 1 ? 'line' : 'lines'}
                 </span>
                 <span className="status-divider">|</span>
                 <span className="status-item">
-                    {charCount} chars
+                    {charCount} characters
                 </span>
                 <span className="status-divider">|</span>
                 <span className="status-item status-brand">

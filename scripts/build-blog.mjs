@@ -13,8 +13,11 @@
  *         index.html              the homepage "Writing" list (between markers)
  *         public/feed.xml         RSS 2.0
  *         assets/data/blog-index.json
+ *         pages/research.html     the "Related writing" rows (between markers)
+ *
+ * Files are written only when their content changes.
  */
-import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync as writeRaw, existsSync, mkdirSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -27,6 +30,13 @@ const KATEX_VER = require("katex/package.json").version;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = "https://shuvam-banerji-seal.github.io";
 const AUTHOR = "Shuvam Banerji Seal";
+
+// Write only when the content differs, so unchanged files keep their mtime
+// (and a concurrent edit to the same file is never clobbered by a rewrite).
+function writeFileSync(path, content) {
+  if (existsSync(path) && readFileSync(path, "utf8") === content) return;
+  writeRaw(path, content);
+}
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -64,17 +74,27 @@ function parse(src, file) {
 // ------------------------------------------------------------ markdown + maths
 function render(md) {
   const stash = [];
-  const keep = (html) => `KXMATH${stash.push(html) - 1}XK`;
+  const sources = [];
+  const keep = (html, tex = "") => {
+    sources.push(tex);
+    return `KXMATH${stash.push(html) - 1}XK`;
+  };
+  // Headings are rendered before the final placeholder swap, so resolve them
+  // here: the contents list shows the maths, and the id is built from the TeX
+  // source (k_1 becomes "k1"), never from a placeholder.
+  const resolve = (h) => h.replace(/KXMATH(\d+)XK/g, (_, i) => stash[+i]);
+  const plain = (h) =>
+    h.replace(/KXMATH(\d+)XK/g, (_, i) => " " + sources[+i].replace(/\\[a-zA-Z]+/g, "").replace(/[^A-Za-z0-9]/g, "") + " ");
   // 1. code is never maths
   const code = [];
   let text = md.replace(/^(```|~~~)[^\n]*\n[\s\S]*?\n\1[ \t]*$/gm, (m) => `\u0001${code.push(m) - 1}\u0001`);
   text = text.replace(/`[^`\n]+`/g, (m) => `\u0001${code.push(m) - 1}\u0001`);
   // 2. display maths, then inline maths
   text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) =>
-    `\n\n${keep(`<div class="math-display" tabindex="0">${katex.renderToString(tex.trim(), { displayMode: true, throwOnError: true, output: "htmlAndMathml" })}</div>`)}\n\n`,
+    `\n\n${keep(`<div class="math-display" tabindex="0">${katex.renderToString(tex.trim(), { displayMode: true, throwOnError: true, output: "htmlAndMathml" })}</div>`, tex)}\n\n`,
   );
   text = text.replace(/(^|[^\\$])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g, (_, pre, tex) =>
-    pre + keep(katex.renderToString(tex, { throwOnError: true, output: "htmlAndMathml" })),
+    pre + keep(katex.renderToString(tex, { throwOnError: true, output: "htmlAndMathml" }), tex),
   );
   text = text.replace(/\u0001(\d+)\u0001/g, (_, i) => code[+i]);
 
@@ -84,8 +104,9 @@ function render(md) {
   marked.use({
     renderer: {
       heading({ tokens, depth }) {
-        const inner = this.parser.parseInline(tokens);
-        let id = slugify(inner) || "section";
+        const raw = this.parser.parseInline(tokens);
+        const inner = resolve(raw);
+        let id = slugify(plain(raw)) || "section";
         while (used.has(id)) id += "-x";
         used.add(id);
         if (depth === 2) toc.push({ id, html: inner });
@@ -227,6 +248,8 @@ const TOPICS = [
   ["Software", ["software", "python", "visualisation"]],
 ];
 const topicsOf = (p) => TOPICS.filter(([, tags]) => p.tags.some((t) => tags.includes(t.toLowerCase()))).map(([n]) => n);
+const topicSlug = (n) => slugify(n);
+const REPO = "https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io";
 
 const tagChips = (tags) => (tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join(" ");
 
@@ -239,6 +262,18 @@ function articlePage(p) {
     .sort((a, b) => b.n - a.n || b.q.date.localeCompare(a.q.date))
     .slice(0, 3)
     .map(({ q }) => q);
+  // Neighbours in date order within the same group (current or earlier).
+  const group = p.legacy ? earlier : current;
+  const at = group.indexOf(p);
+  const newer = group[at - 1];
+  const older = group[at + 1];
+  const pager =
+    newer || older
+      ? `<nav class="art-pager" aria-label="More articles">${
+          older ? `<a class="pg-older" href="/pages/blogs/${older.slug}.html" rel="prev"><span>Older</span>${esc(older.title)}</a>` : "<span></span>"
+        }${newer ? `<a class="pg-newer" href="/pages/blogs/${newer.slug}.html" rel="next"><span>Newer</span>${esc(newer.title)}</a>` : ""}</nav>`
+      : "";
+  const sourcePath = p.file.slice(ROOT.length + 1);
   const ld = {
     "@context": "https://schema.org",
     "@graph": [
@@ -320,6 +355,7 @@ ${p.tags.map((t) => `    <meta property="article:tag" content="${esc(t)}" />`).j
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="navbar-container"></div>
     <script type="module" src="/assets/js/navbar.js"></script>
+    <script type="module" src="/assets/js/article.js"></script>
     <main id="main-content" class="wrap art-layout">
       <article class="art" aria-labelledby="art-title">
         <header class="art-head">
@@ -328,11 +364,13 @@ ${p.tags.map((t) => `    <meta property="article:tag" content="${esc(t)}" />`).j
           <p class="art-desc">${esc(p.description)}</p>
           <p class="art-meta"><span>${AUTHOR}</span> <span aria-hidden="true">·</span> <time datetime="${p.date}">${fmtDate(p.date)}</time>${p.updated ? ` <span aria-hidden="true">·</span> <span>updated <time datetime="${p.updated}">${fmtDate(p.updated)}</time></span>` : ""} <span aria-hidden="true">·</span> <span>${p.minutes} min read</span></p>
           <p class="art-tags">${tagChips(p.tags)}</p>
+          <p class="art-actions"><button type="button" class="link-btn" data-copy-link hidden>Copy link</button><a href="/pages/blogs/${p.slug}.md">Markdown</a><a href="${REPO}/blob/main/${sourcePath}">Source on GitHub</a><a href="/feed.xml">RSS</a></p>
         </header>
         ${toc}
         <div class="prose">
 ${p.html}
         </div>
+        ${pager}
         <footer class="art-foot">
           <div class="byline">
             <img src="/assets/img/sbs_001.webp" alt="" width="64" height="64" loading="lazy" />
@@ -353,7 +391,7 @@ ${p.html}
 }
 
 function postItem(p) {
-  return `<li data-tags="${esc(topicsOf(p).join("|"))}"><a href="/pages/blogs/${p.slug}.html">${esc(p.title)}</a><time datetime="${p.date}">${fmtDate(p.date)}</time><p class="post-desc">${esc(p.description)}</p></li>`;
+  return `<li data-topics="${esc(topicsOf(p).map(topicSlug).join(" "))}"><a href="/pages/blogs/${p.slug}.html">${esc(p.title)}</a><time datetime="${p.date}">${fmtDate(p.date)}</time><p class="post-desc">${esc(p.description)}</p></li>`;
 }
 
 // ------------------------------------------------------------ blog index
@@ -415,15 +453,23 @@ function indexPage() {
       <header class="page-head">
         <h1>Writing</h1>
         <p>Notes on the methods I use, written so that a second-year student can follow them: retrieval and language models, quantum chemistry, molecular simulation, and the software in between. Every worked example was run before it was published.</p>
-        <p class="page-links"><a href="/feed.xml">RSS feed</a> <a href="/pages/notes.html">Notes</a></p>
+        <p class="page-links"><a href="/feed.xml">RSS feed</a> <button type="button" class="link-btn" id="copy-feed" data-url="${SITE}/feed.xml" hidden>Copy feed URL</button> <a href="/pages/notes.html">Notes</a></p>
       </header>
-      <div class="filters" role="group" aria-label="Show articles on one topic">
-        <button type="button" aria-pressed="true" data-tag="">All</button>
-${tags.map((t) => `        <button type="button" aria-pressed="false" data-tag="${esc(t)}">${esc(t)}</button>`).join("\n")}
+      <form class="finder" id="finder" role="search" aria-label="Search articles" hidden>
+        <label for="b-q">Search articles</label>
+        <input id="b-q" name="q" type="search" placeholder="A method, a tool or a tag, such as BM25" autocomplete="off" spellcheck="false" />
+      </form>
+      <div class="filters" id="topics" role="group" aria-label="Show articles on one topic" hidden>
+        <button type="button" aria-pressed="true" data-value="">All (${all.length})</button>
+${tags.map((t) => `        <button type="button" aria-pressed="false" data-value="${topicSlug(t)}">${esc(t)} (${all.filter((p) => topicsOf(p).includes(t)).length})</button>`).join("\n")}
       </div>
-      <p class="filter-status" role="status" aria-live="polite"></p>
+      <div class="finder-line">
+        <p class="filter-status" id="b-status" role="status" aria-live="polite">${all.length} articles</p>
+        <button type="button" class="link-btn" id="b-clear" hidden>Clear filters</button>
+      </div>
+      <p class="empty-note" id="b-empty" hidden>No article matches. Try fewer words, or clear the filters.</p>
       <ul class="post-list post-list--main">
-${current.map((p) => "        " + postItem(p).replace("</p></li>", `</p><p class="post-tags">${tagChips(p.tags)} <span>${p.minutes} min</span></p></li>`)).join("\n")}
+${current.map((p) => "        " + postItem(p).replace("</p></li>", `</p><p class="post-tags">${tagChips(p.tags)} <span>${p.minutes} min read</span></p></li>`)).join("\n")}
       </ul>
       ${
         earlier.length
@@ -434,25 +480,56 @@ ${current.map((p) => "        " + postItem(p).replace("</p></li>", `</p><p class
       }
     </main>
     ${FOOTER}
-    <script>
-      (function () {
-        var buttons = document.querySelectorAll(".filters [data-tag]");
-        var items = document.querySelectorAll(".post-list--main > li");
-        var status = document.querySelector(".filter-status");
-        buttons.forEach(function (b) {
-          b.addEventListener("click", function () {
-            var tag = b.getAttribute("data-tag");
-            var shown = 0;
-            buttons.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-            items.forEach(function (li) {
-              var on = !tag || li.getAttribute("data-tags").split("|").indexOf(tag) >= 0;
-              li.hidden = !on;
-              if (on) shown++;
-            });
-            status.textContent = tag ? shown + " article" + (shown === 1 ? "" : "s") + " on " + tag : "";
-          });
+    <script type="module">
+      import { listFilter, copyText, flash } from "/assets/js/list-filter.js";
+      const $ = (id) => document.getElementById(id);
+
+      // Tags become buttons: one click searches for that tag.
+      document.querySelectorAll(".post-list--main .post-tags .tag").forEach((t) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tag tag-btn";
+        b.textContent = t.textContent;
+        b.title = "Show articles tagged " + t.textContent;
+        b.addEventListener("click", () => {
+          $("b-q").value = t.textContent;
+          $("b-q").dispatchEvent(new Event("input"));
+          $("finder").scrollIntoView({ block: "center" });
         });
-      })();
+        t.replaceWith(b);
+      });
+
+      const chips = $("topics");
+      const buttons = Array.from(chips.querySelectorAll("button"));
+      const topic = {
+        _v: "",
+        options: buttons.map((b) => ({ value: b.dataset.value })),
+        get value() { return this._v; },
+        set value(v) {
+          this._v = v;
+          buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === v)));
+        },
+        addEventListener(_, fn) {
+          buttons.forEach((b) => b.addEventListener("click", () => { topic.value = b.dataset.value; fn(); }));
+        },
+      };
+      $("finder").hidden = false;
+      chips.hidden = false;
+
+      listFilter({
+        items: document.querySelectorAll(".post-list > li"),
+        search: $("b-q"),
+        facets: [{ el: topic, attr: "topics", param: "topic" }],
+        groupSelector: ".earlier",
+        status: $("b-status"),
+        noun: ["article", "articles"],
+        clear: $("b-clear"),
+        empty: $("b-empty"),
+      });
+
+      const feed = $("copy-feed");
+      feed.hidden = false;
+      feed.addEventListener("click", async () => flash(feed, (await copyText(feed.dataset.url)) ? "Copied" : "Copy failed"));
     </script>
   </body>
 </html>
@@ -478,6 +555,44 @@ ${current
 const re = /<!-- posts:start[\s\S]*?<!-- posts:end -->/;
 if (re.test(homeHtml)) writeFileSync(home, homeHtml.replace(re, list));
 
+// Research page: rows for the articles that explain the papers, newest first,
+// so titles, descriptions and dates never drift from the articles themselves.
+const RESEARCH_ARTICLES = [
+  "bm25-explained",
+  "hybrid-search-reciprocal-rank-fusion",
+  "tip-of-the-tongue-trec-2024",
+  "sycolex-sycophancy-legal-llms",
+  "agriir-domain-specific-rag",
+  "kohn-sham-dft-on-one-page",
+];
+const researchPath = join(ROOT, "pages/research.html");
+const researchHtml = readFileSync(researchPath, "utf8");
+const researchRows = RESEARCH_ARTICLES.map((slug) => {
+  const p = posts.find((q) => q.slug === slug);
+  if (!p) throw new Error(`research.html lists a missing article: ${slug}`);
+  return p;
+})
+  .sort((a, b) => b.date.localeCompare(a.date))
+  .map(
+    (p) => `          <li class="entry" data-yr="${p.date.slice(0, 4)}">
+            <span class="entry-when"><time datetime="${p.date}">${fmtDate(p.date)}</time></span>
+            <div>
+            <h3><a href="/pages/blogs/${p.slug}.html">${esc(p.title)}</a></h3>
+            <p>${esc(p.description)}</p>
+            </div>
+          </li>`,
+  )
+  .join("\n");
+const researchRe = /<!-- research-writing:start[^>]*-->[\s\S]*?<!-- research-writing:end -->/;
+if (researchRe.test(researchHtml))
+  writeFileSync(
+    researchPath,
+    researchHtml.replace(
+      researchRe,
+      `<!-- research-writing:start (generated by scripts/build-blog.mjs) -->\n${researchRows}\n          <!-- research-writing:end -->`,
+    ),
+  );
+
 // RSS
 const rss = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
@@ -487,12 +602,13 @@ const rss = `<?xml version="1.0" encoding="UTF-8"?>
     <atom:link href="${SITE}/feed.xml" rel="self" type="application/rss+xml" />
     <description>Information retrieval, quantum chemistry, molecular simulation and scientific software.</description>
     <language>en</language>
+    <lastBuildDate>${new Date(current.reduce((m, p) => (p.updated || p.date) > m ? p.updated || p.date : m, "2000-01-01") + "T00:00:00Z").toUTCString()}</lastBuildDate>
 ${current
   .map(
     (p) => `    <item>
       <title>${esc(p.title)}</title>
       <link>${SITE}/pages/blogs/${p.slug}.html</link>
-      <guid>${SITE}/pages/blogs/${p.slug}.html</guid>
+      <guid isPermaLink="true">${SITE}/pages/blogs/${p.slug}.html</guid>
       <pubDate>${new Date(p.date + "T00:00:00Z").toUTCString()}</pubDate>
       <description>${esc(p.description)}</description>
 ${p.tags.map((t) => `      <category>${esc(t)}</category>`).join("\n")}

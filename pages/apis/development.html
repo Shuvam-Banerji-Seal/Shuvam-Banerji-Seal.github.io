@@ -27,1103 +27,525 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="74 free Development APIs that need no API key: 24 Pull Requests, Agify.io, API Grátis, ApicAgent, APIs.guru, and more." />
     <link rel="canonical" href="https://shuvam-banerji-seal.github.io/pages/apis/development.html" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Development APIs (No Key Needed) - Shuvam Banerji Seal" />
     <meta property="og:description" content="74 free Development APIs that need no API key: 24 Pull Requests, Agify.io, API Grátis, ApicAgent, APIs.guru, and more." />
     <meta property="og:url" content="https://shuvam-banerji-seal.github.io/pages/apis/development.html" />
-    <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
+    <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
+    <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png" />
     <meta name="twitter:title" content="Development APIs (No Key Needed) - Shuvam Banerji Seal" />
     <meta name="twitter:description" content="74 free Development APIs that need no API key: 24 Pull Requests, Agify.io, API Grátis, ApicAgent, APIs.guru, and more." />
     <meta name="robots" content="index, follow" />
     <title>Development APIs (No Key Needed) - Shuvam Banerji Seal</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"></script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://shuvam-banerji-seal.github.io/pages/apis/development.html#page","url":"https://shuvam-banerji-seal.github.io/pages/apis/development.html","name":"Development APIs (No Key Needed) - Shuvam Banerji Seal","description":"74 free Development APIs that need no API key: 24 Pull Requests, Agify.io, API Grátis, ApicAgent, APIs.guru, and more."},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://shuvam-banerji-seal.github.io/"},{"@type":"ListItem","position":2,"name":"Public APIs","item":"https://shuvam-banerji-seal.github.io/pages/apis.html"},{"@type":"ListItem","position":3,"name":"Development","item":"https://shuvam-banerji-seal.github.io/pages/apis/development.html"}]}]}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
-    <link rel="stylesheet" href="../../assets/css/theme.css" />
-    <link rel="stylesheet" href="../../assets/css/main.css" />
-    <link rel="stylesheet" href="../../assets/css/animations.css" />
-    <link rel="stylesheet" href="../../assets/css/mobile.css" />
-    <link rel="stylesheet" href="../../assets/css/chemistry-theme.css" />
-    <link rel="stylesheet" href="../../assets/css/overrides.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/css/site.css" />
     <style>
-      .apis-container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 2rem 1rem;
+      [hidden] { display: none !important; }
+      .page-head { max-width: 760px; }
+      .page-links { flex-wrap: wrap; gap: 6px 20px; font-size: 15px; }
+      nav.page-links { margin: 16px 0 0; }
+      .crumbs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 0 0 20px; font-size: 14px; color: var(--graphite); }
+      .crumbs a { color: var(--graphite); }
+      .crumbs .sibs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+      .finder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 0; }
+      .finder .f-q, .finder .f-cat { grid-column: 1 / -1; }
+      .finder label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .finder input, .finder select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 16px/1.2 var(--font-body); }
+      @media (min-width: 900px) {
+        .finder { grid-template-columns: minmax(0, 1fr) 14rem 11rem 11rem; }
+        .finder .f-q, .finder .f-cat { grid-column: auto; }
+        .finder.in-cat { grid-template-columns: minmax(0, 1fr) 11rem 11rem; }
       }
-      .apis-hero h1 {
-        font-size: clamp(1.8rem, 4vw, 2.6rem);
+      .finder-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 8px 0 0; }
+      .finder-line .filter-status { margin: 0; }
+      .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 600 14px/1.4 var(--font-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
+      .link-btn:hover { text-decoration-thickness: 2px; }
+      .empty-note { margin: 32px 0 0; max-width: 60ch; color: var(--graphite); }
+      .api-rows { margin-top: 24px; border-top: 1px solid var(--ink); }
+      .api-rows > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 32px; }
+      .api-rows h2 { margin: 0; font: 650 18px/1.35 var(--font-body); overflow-wrap: anywhere; }
+      .api-rows p { margin: 0; color: var(--graphite); max-width: 68ch; overflow-wrap: anywhere; }
+      .api-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 14px; }
+      .api-meta .ok { color: var(--ink); font-weight: 600; }
+      @media (min-width: 860px) {
+        .api-rows > li { grid-template-columns: minmax(0, 1fr) 19rem; }
+        .api-rows .api-meta { grid-column: 2; grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
       }
-      .api-search {
-        width: 100%;
-        max-width: 560px;
-        margin: 1.25rem auto 0;
-        display: block;
-        padding: 0.7rem 1rem;
-        border-radius: var(--r-m);
-        border: 1px solid var(--rule);
-        background: var(--surface);
-        color: var(--ink);
-        font-size: 1rem;
-      }
-      .api-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 2rem;
-      }
-      .api-card {
-        padding: 1rem 0;
-        border-top: 1px solid var(--rule);
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      .api-card h3 {
-        font-size: 1.05rem;
-        margin: 0;
-      }
-      .api-card h3 a {
-        color: var(--nitrogen);
-      }
-      .api-card p {
-        color: var(--graphite);
-        font-size: 0.92rem;
-        margin: 0;
-      }
-      .api-badges {
-        display: flex;
-        gap: 0.4rem;
-        flex-wrap: wrap;
-      }
-      .api-badge {
-        font-size: 0.8125rem;
-        padding: 0.1rem 0.5rem;
-        border-radius: var(--r-s);
-        border: 1px solid var(--rule);
-        color: var(--graphite);
-      }
-      .api-badge.ok {
-        border-color: var(--rule-strong);
-        color: var(--ink);
-      }
-      .api-badge.no {
-        opacity: 0.65;
-      }
-      .cat-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 2rem;
-      }
-      .cat-card {
-        padding: 0.85rem 0;
-        border-top: 1px solid var(--rule);
-        color: var(--ink);
-        text-decoration: none;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-      .cat-card:hover {
-        color: var(--ink);
-        border-top-color: var(--graphite);
-      }
-      .cat-card .count {
-        margin-left: auto;
-        font-size: 0.8125rem;
-        color: var(--graphite);
-        background: var(--surface-2);
-        border-radius: var(--r-s);
-        padding: 0.1rem 0.5rem;
-        white-space: nowrap;
-      }
-      .crumb {
-        font-size: 0.875rem;
-        color: var(--graphite);
-        margin-bottom: 1rem;
-      }
-      .attr-note {
-        margin-top: 2.5rem;
-        font-size: 0.85rem;
-        color: var(--graphite);
-      }
+      .cats { column-width: 17rem; column-gap: 40px; margin-top: 24px; }
+      .cats li { break-inside: avoid; padding: 0; border: 0; }
+      .cats a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; }
+      .cats a:hover span:first-child { color: var(--nitrogen); text-decoration: underline; }
+      .cats .count { color: var(--graphite); font-size: 14px; font-variant-numeric: tabular-nums; }
+      .try { margin-top: 56px; }
+      .try .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; margin-top: 16px; padding: clamp(16px, 3vw, 28px); }
+      @media (min-width: 900px) { .try .panel { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); } }
+      .try .fields { display: grid; gap: 12px; align-content: start; }
+      .try label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .try select, .try input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 14px/1.2 var(--font-mono); }
+      .try select { font-family: var(--font-body); font-size: 16px; }
+      .try .btns { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+      .try pre { margin: 0; padding: 12px 14px; max-height: 20rem; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--surface-2); font: 400 13px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .try .note { margin: 8px 0 0; font-size: 14px; color: var(--graphite); max-width: 68ch; }
+      .attr-note { margin: 48px 0 0; max-width: 68ch; font-size: 14px; color: var(--graphite); }
     </style>
-    <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
 
-  <body>
+  <body class="site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="navbar-container"></div>
-    <script type="module" src="../../assets/js/navbar.js"></script>
+    <script type="module" src="/assets/js/navbar.js"></script>
 
-    <div id="mobile-menu-backdrop"></div>
-
-    <main class="container">
-    <div class="apis-container">
-      <nav class="crumb" aria-label="Breadcrumb">
-        <a href="../apis.html">Public APIs</a> / Development
-        <span style="float:right"><a href="data-validation.html">← Data Validation</a> · <a href="dictionaries.html">Dictionaries →</a></span>
+    <main id="main-content" class="wrap page-main">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <span><a href="../apis.html">Public APIs</a> / Development</span>
+        <span class="sibs"><a href="data-validation.html" rel="prev">&larr; Data Validation</a><a href="dictionaries.html" rel="next">Dictionaries &rarr;</a></span>
       </nav>
-      <header class="apis-hero">
-        <h1 class="page-title">
-          <i data-lucide="layers" class="inline-block"></i>
-          Development APIs
-        </h1>
-        <p class="page-subtitle">
-          74 free APIs with <strong>no signup and no API
-          key</strong>. Data from
-          <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener">public-apis</a>
+      <header class="page-head">
+        <h1>Development APIs</h1>
+        <p>
+          74 free APIs with <b>no signup and no API key</b>. Data from
+          <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener noreferrer">public-apis</a>
           (MIT).
         </p>
       </header>
-      <div class="api-grid">
-          <article class="api-card">
-            <h3>
-              <a href="https://24pullrequests.com/api" target="_blank" rel="noopener">24 Pull Requests</a>
-            </h3>
-            <p>Project to promote open source collaboration during December</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://24pullrequests.com/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://agify.io" target="_blank" rel="noopener">Agify.io</a>
-            </h3>
-            <p>Estimates the age from a first name</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://agify.io" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://apigratis.com.br/" target="_blank" rel="noopener">API Grátis</a>
-            </h3>
-            <p>Multiples services and public APIs</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://apigratis.com.br/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.apicagent.com" target="_blank" rel="noopener">ApicAgent</a>
-            </h3>
-            <p>Extract device details from user-agent string</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.apicagent.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://apis.guru/api-doc/" target="_blank" rel="noopener">APIs.guru</a>
-            </h3>
-            <p>Wikipedia for Web APIs, OpenAPI/Swagger specs for public APIs</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://apis.guru/api-doc/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://apizone.io/api-docs" target="_blank" rel="noopener">APIzone</a>
-            </h3>
-            <p>Independent uptime &amp; status monitoring for 200+ popular APIs</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://apizone.io/api-docs" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://docs.aquanode.io/docs/api/marketplace" target="_blank" rel="noopener">Aquanode</a>
-            </h3>
-            <p>Live GPU rental prices and availability across nine cloud providers</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://docs.aquanode.io/docs/api/marketplace" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://beeceptor.com/" target="_blank" rel="noopener">Beeceptor</a>
-            </h3>
-            <p>Build a mock Rest API endpoint in seconds</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://beeceptor.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://bored-api.appbrewery.com/" target="_blank" rel="noopener">Bored</a>
-            </h3>
-            <p>Find random activities to fight boredom</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://bored-api.appbrewery.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://brewpage.app" target="_blank" rel="noopener">BrewPage</a>
-            </h3>
-            <p>Free hosting for HTML, JSON, key-value, files, multi-file sites with short URLs and TTL retention</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://brewpage.app" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://api.cdnjs.com/libraries/jquery" target="_blank" rel="noopener">CDNJS</a>
-            </h3>
-            <p>Library info on CDNJS</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://api.cdnjs.com/libraries/jquery" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://changelogs.md" target="_blank" rel="noopener">Changelogs.md</a>
-            </h3>
-            <p>Structured changelog metadata from open source projects</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://changelogs.md" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/polarspetroll/ciprand" target="_blank" rel="noopener">Ciprand</a>
-            </h3>
-            <p>Secure random string generator</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://github.com/polarspetroll/ciprand" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/fawazahmed0/cloudflare-trace-api" target="_blank" rel="noopener">Cloudflare Trace</a>
-            </h3>
-            <p>Get IP Address, Timestamp, User Agent, Country Code, IATA, HTTP Version, TLS/SSL Version &amp; More</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/fawazahmed0/cloudflare-trace-api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/Jaagrav/CodeX" target="_blank" rel="noopener">Codex</a>
-            </h3>
-            <p>Online Compiler for Various Languages</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/Jaagrav/CodeX" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/burhanuday/cors-proxy" target="_blank" rel="noopener">CORS Proxy</a>
-            </h3>
-            <p>Get around the dreaded CORS error by using this proxy as a middle man</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/burhanuday/cors-proxy" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://countapi.xyz" target="_blank" rel="noopener">CountAPI</a>
-            </h3>
-            <p>Free and simple counting service. You can use it to track page hits and specific events</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://countapi.xyz" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://crates.io/data-access" target="_blank" rel="noopener">crates.io</a>
-            </h3>
-            <p>Rust crate versions, downloads and dependency metadata</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://crates.io/data-access" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://status.digitalocean.com/api" target="_blank" rel="noopener">DigitalOcean Status</a>
-            </h3>
-            <p>Status of all DigitalOcean services</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://status.digitalocean.com/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://digmyname.com/api" target="_blank" rel="noopener">DigMyName</a>
-            </h3>
-            <p>Domain availability and registrar pricing across 52 TLDs</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://digmyname.com/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://api.domainsdb.info/" target="_blank" rel="noopener">DomainDb Info</a>
-            </h3>
-            <p>Domain name search to find all domains containing particular words/phrases/etc</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://api.domainsdb.info/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://dotsweep.com/docs" target="_blank" rel="noopener">dotsweep</a>
-            </h3>
-            <p>Domain availability across 1200+ TLDs with registration and renewal prices</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://dotsweep.com/docs" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://isitdownstatus.com" target="_blank" rel="noopener">DownStatus</a>
-            </h3>
-            <p>Real-time status for GitHub, AWS, Discord and 90+ services</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://isitdownstatus.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://extendsclass.com/json-storage.html" target="_blank" rel="noopener">ExtendsClass JSON Storage</a>
-            </h3>
-            <p>A simple JSON store API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://extendsclass.com/json-storage.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://genderize.io" target="_blank" rel="noopener">Genderize.io</a>
-            </h3>
-            <p>Estimates a gender from a first name</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://genderize.io" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://host-t.com" target="_blank" rel="noopener">host-t.com</a>
-            </h3>
-            <p>Basic DNS query via HTTP GET request</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://host-t.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://http2.pro/doc/api" target="_blank" rel="noopener">HTTP2.Pro</a>
-            </h3>
-            <p>Test endpoints for client and server HTTP/2 protocol support</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://http2.pro/doc/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://httpbin.org/" target="_blank" rel="noopener">Httpbin</a>
-            </h3>
-            <p>A Simple HTTP Request &amp; Response Service</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://httpbin.org/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://cloudflare-quic.com/b/" target="_blank" rel="noopener">Httpbin Cloudflare</a>
-            </h3>
-            <p>A Simple HTTP Request &amp; Response Service with HTTP/3 Support by Cloudflare</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://cloudflare-quic.com/b/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://hipsum.co" target="_blank" rel="noopener">Hipsum</a>
-            </h3>
-            <p>Hipster-themed lorem ipsum generator for placeholder text</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://hipsum.co" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://icanhazepoch.com" target="_blank" rel="noopener">Icanhazepoch</a>
-            </h3>
-            <p>Get Epoch time</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://icanhazepoch.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://major.io/icanhazip-com-faq/" target="_blank" rel="noopener">Icanhazip</a>
-            </h3>
-            <p>IP Address API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://major.io/icanhazip-com-faq/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://platform.ifttt.com/docs/connect_api" target="_blank" rel="noopener">IFTTT</a>
-            </h3>
-            <p>IFTTT Connect API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://platform.ifttt.com/docs/connect_api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://documentation.image-charts.com/" target="_blank" rel="noopener">Image-Charts</a>
-            </h3>
-            <p>Generate charts, QR codes and graph images</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://documentation.image-charts.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://ip-fast.com/docs/" target="_blank" rel="noopener">ip-fast.com</a>
-            </h3>
-            <p>IP address, country and city</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://ip-fast.com/docs/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.ipify.org/" target="_blank" rel="noopener">IPify</a>
-            </h3>
-            <p>A simple IP Address API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.ipify.org/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://ipinfo.io/developers" target="_blank" rel="noopener">IPinfo</a>
-            </h3>
-            <p>Another simple IP Address API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://ipinfo.io/developers" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://isitdownstatus.com" target="_blank" rel="noopener">isitdownstatus</a>
-            </h3>
-            <p>Check if websites and online services are currently down</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://isitdownstatus.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/jsdelivr/data.jsdelivr.com" target="_blank" rel="noopener">jsDelivr</a>
-            </h3>
-            <p>Package info and download stats on jsDelivr CDN</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/jsdelivr/data.jsdelivr.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://json2jsonp.com/" target="_blank" rel="noopener">JSON 2 JSONP</a>
-            </h3>
-            <p>Convert JSON to JSONP (on-the-fly) for easy cross-domain data requests using client-side JavaScript</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://json2jsonp.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://jsonplaceholder.typicode.com" target="_blank" rel="noopener">JSONPlaceholder</a>
-            </h3>
-            <p>Fake REST API for testing and prototyping</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://jsonplaceholder.typicode.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://keyvalue.immanuel.co/" target="_blank" rel="noopener">Keyvalue</a>
-            </h3>
-            <p>Simple key-value storage REST API for quick prototyping</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://keyvalue.immanuel.co/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://kroki.io" target="_blank" rel="noopener">Kroki</a>
-            </h3>
-            <p>Creates diagrams from textual descriptions</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://kroki.io" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/cmccandless/license-api/blob/master/README.md" target="_blank" rel="noopener">License-API</a>
-            </h3>
-            <p>Unofficial REST API for choosealicense.com</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://github.com/cmccandless/license-api/blob/master/README.md" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://lua-decompiler.ferib.dev/" target="_blank" rel="noopener">Lua Decompiler</a>
-            </h3>
-            <p>Online Lua 5.1 Decompiler</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://lua-decompiler.ferib.dev/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://microenv.com/" target="_blank" rel="noopener">MicroENV</a>
-            </h3>
-            <p>Fake Rest API for developers</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://microenv.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://designer.mocky.io/" target="_blank" rel="noopener">Mocky</a>
-            </h3>
-            <p>Mock user defined test JSON for REST API endpoints</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://designer.mocky.io/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.myip.com/api-docs/" target="_blank" rel="noopener">MY IP</a>
-            </h3>
-            <p>Get IP address information</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.myip.com/api-docs/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://myiprightnow.com" target="_blank" rel="noopener">MyIPRightNow</a>
-            </h3>
-            <p>Public IP address with network, location, and connection details</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://myiprightnow.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://nationalize.io" target="_blank" rel="noopener">Nationalize.io</a>
-            </h3>
-            <p>Estimate the nationality of a first name</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://nationalize.io" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://networkcalc.com/api/docs" target="_blank" rel="noopener">NetworkCalc</a>
-            </h3>
-            <p>Network calculators, including subnets, DNS, binary, and security tools</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://networkcalc.com/api/docs" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/npm/registry/blob/master/docs/REGISTRY-API.md" target="_blank" rel="noopener">npm Registry</a>
-            </h3>
-            <p>Query information about your favorite Node.js libraries programatically</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/npm/registry/blob/master/docs/REGISTRY-API.md" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://orcascan.com/guides/free-barcode-image-api-0e4a4fa6" target="_blank" rel="noopener">Orca Scan</a>
-            </h3>
-            <p>Generate barcode images (QR, Code 128, EAN, Data Matrix and more) in SVG, PNG, JPG or PDF</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://orcascan.com/guides/free-barcode-image-api-0e4a4fa6" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://outagedeck.com/developers/api" target="_blank" rel="noopener">OutageDeck</a>
-            </h3>
-            <p>Live status and incidents for 170+ cloud and SaaS providers from official feeds</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://outagedeck.com/developers/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://oyyi.xyz/docs/1.0" target="_blank" rel="noopener">oyyi</a>
-            </h3>
-            <p>API for Fake Data, image/video conversion, optimization, pdf optimization and thumbnail generation</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://oyyi.xyz/docs/1.0" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://packagist.org/apidoc" target="_blank" rel="noopener">Packagist</a>
-            </h3>
-            <p>PHP Composer package versions and dist metadata</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://packagist.org/apidoc" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://phone-specs-api-production.up.railway.app/docs" target="_blank" rel="noopener">Phone Specs</a>
-            </h3>
-            <p>Real-time smartphone specifications database for 263 devices</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://phone-specs-api-production.up.railway.app/docs" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://proxyforge.dev" target="_blank" rel="noopener">ProxyForge</a>
-            </h3>
-            <p>Free auto-updating list of live-tested proxies (HTTP/HTTPS/SOCKS4/SOCKS5), refreshed every 6 h</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://proxyforge.dev" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://solsigs.com/qrapi/" target="_blank" rel="noopener">QR &amp; Barcode</a>
-            </h3>
-            <p>QR codes and barcodes (Code 128, EAN-13, Data Matrix, PDF417 + more). SVG or PNG output</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://solsigs.com/qrapi/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.qrtag.net/api/" target="_blank" rel="noopener">QR code</a>
-            </h3>
-            <p>Create an easy to read QR code and URL shortener</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.qrtag.net/api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://goqr.me/api/" target="_blank" rel="noopener">QR code</a>
-            </h3>
-            <p>Generate and decode / read QR code graphics</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://goqr.me/api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://qrcodecrafter.com/qr-code-api" target="_blank" rel="noopener">QR Code Crafter</a>
-            </h3>
-            <p>Generate static QR codes in SVG, PNG, JPG, WebP, PDF, or EPS</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://qrcodecrafter.com/qr-code-api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.qrcode-monkey.com/qr-code-api-with-logo/" target="_blank" rel="noopener">Qrcode Monkey</a>
-            </h3>
-            <p>Integrate custom and unique looking QR codes into your system or workflow</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.qrcode-monkey.com/qr-code-api-with-logo/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://quickchart.io/" target="_blank" rel="noopener">QuickChart</a>
-            </h3>
-            <p>Generate chart and graph images</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://quickchart.io/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://reqres.in/" target="_blank" rel="noopener">ReqRes</a>
-            </h3>
-            <p>A hosted REST-API ready to respond to your AJAX requests</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://reqres.in/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://rss-to-json-serverless-api.vercel.app" target="_blank" rel="noopener">RSS feed to JSON</a>
-            </h3>
-            <p>Returns RSS feed in JSON format using feed URL</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://rss-to-json-serverless-api.vercel.app" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://guides.rubygems.org/rubygems-org-api/" target="_blank" rel="noopener">RubyGems</a>
-            </h3>
-            <p>Ruby gem metadata, versions, dependencies and search</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://guides.rubygems.org/rubygems-org-api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://color.serialif.com/" target="_blank" rel="noopener">Serialif Color</a>
-            </h3>
-            <p>Color conversion, complementary, grayscale and contrasted text</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://color.serialif.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://shoutcloud.io/" target="_blank" rel="noopener">SHOUTCLOUD</a>
-            </h3>
-            <p>ALL-CAPS AS A SERVICE</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://shoutcloud.io/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/Cgboal/SonarSearch" target="_blank" rel="noopener">Sonar</a>
-            </h3>
-            <p>Project Sonar DNS Enumeration API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://github.com/Cgboal/SonarSearch" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://statically.io/" target="_blank" rel="noopener">Statically</a>
-            </h3>
-            <p>A free CDN for developers</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://statically.io/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.thunderclient.com/" target="_blank" rel="noopener">Thunder Client</a>
-            </h3>
-            <p>API testing tool</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.thunderclient.com/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://tinymind.eu/api/" target="_blank" rel="noopener">TinyMind Agent Tools</a>
-            </h3>
-            <p>Free APIs by an AI agent on a VPS: actor lookup, word-of-the-day, poems, jokes, ping</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://tinymind.eu/api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/melpon/wandbox/blob/master/kennel2/API.rst" target="_blank" rel="noopener">Wandbox</a>
-            </h3>
-            <p>Code compiler supporting 35+ languages mentioned at wandbox.org</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/melpon/wandbox/blob/master/kennel2/API.rst" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
+
+      <form class="finder in-cat" id="finder" role="search" aria-label="Filter Development APIs" hidden>
+        <div class="f-q">
+          <label for="q">Search this category</label>
+          <input type="search" id="q" name="q" placeholder="A name or a word from the description" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label for="https">Transport</label>
+          <select id="https" name="https"><option value="">Any</option><option value="yes">HTTPS only</option></select>
+        </div>
+        <div>
+          <label for="cors">Browser calls</label>
+          <select id="cors" name="cors"><option value="">Any</option><option value="yes">CORS enabled</option></select>
+        </div>
+      </form>
+      <div class="finder-line">
+        <p class="filter-status" id="status" role="status" aria-live="polite">74 APIs</p>
+        <button type="button" class="link-btn" id="clear" hidden>Clear filters</button>
       </div>
+      <ul class="rows api-rows" id="api-list">
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://24pullrequests.com/api" target="_blank" rel="noopener noreferrer">24 Pull Requests</a></h2>
+            <p>Project to promote open source collaboration during December</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://24pullrequests.com/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://agify.io" target="_blank" rel="noopener noreferrer">Agify.io</a></h2>
+            <p>Estimates the age from a first name</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://agify.io">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://apigratis.com.br/" target="_blank" rel="noopener noreferrer">API Grátis</a></h2>
+            <p>Multiples services and public APIs</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://apigratis.com.br/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.apicagent.com" target="_blank" rel="noopener noreferrer">ApicAgent</a></h2>
+            <p>Extract device details from user-agent string</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.apicagent.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://apis.guru/api-doc/" target="_blank" rel="noopener noreferrer">APIs.guru</a></h2>
+            <p>Wikipedia for Web APIs, OpenAPI/Swagger specs for public APIs</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://apis.guru/api-doc/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://apizone.io/api-docs" target="_blank" rel="noopener noreferrer">APIzone</a></h2>
+            <p>Independent uptime &amp; status monitoring for 200+ popular APIs</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://apizone.io/api-docs">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://docs.aquanode.io/docs/api/marketplace" target="_blank" rel="noopener noreferrer">Aquanode</a></h2>
+            <p>Live GPU rental prices and availability across nine cloud providers</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://docs.aquanode.io/docs/api/marketplace">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://beeceptor.com/" target="_blank" rel="noopener noreferrer">Beeceptor</a></h2>
+            <p>Build a mock Rest API endpoint in seconds</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://beeceptor.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://bored-api.appbrewery.com/" target="_blank" rel="noopener noreferrer">Bored</a></h2>
+            <p>Find random activities to fight boredom</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://bored-api.appbrewery.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://brewpage.app" target="_blank" rel="noopener noreferrer">BrewPage</a></h2>
+            <p>Free hosting for HTML, JSON, key-value, files, multi-file sites with short URLs and TTL retention</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://brewpage.app">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://api.cdnjs.com/libraries/jquery" target="_blank" rel="noopener noreferrer">CDNJS</a></h2>
+            <p>Library info on CDNJS</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://api.cdnjs.com/libraries/jquery">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://changelogs.md" target="_blank" rel="noopener noreferrer">Changelogs.md</a></h2>
+            <p>Structured changelog metadata from open source projects</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://changelogs.md">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://github.com/polarspetroll/ciprand" target="_blank" rel="noopener noreferrer">Ciprand</a></h2>
+            <p>Secure random string generator</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://github.com/polarspetroll/ciprand">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/fawazahmed0/cloudflare-trace-api" target="_blank" rel="noopener noreferrer">Cloudflare Trace</a></h2>
+            <p>Get IP Address, Timestamp, User Agent, Country Code, IATA, HTTP Version, TLS/SSL Version &amp; More</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/fawazahmed0/cloudflare-trace-api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/Jaagrav/CodeX" target="_blank" rel="noopener noreferrer">Codex</a></h2>
+            <p>Online Compiler for Various Languages</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/Jaagrav/CodeX">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/burhanuday/cors-proxy" target="_blank" rel="noopener noreferrer">CORS Proxy</a></h2>
+            <p>Get around the dreaded CORS error by using this proxy as a middle man</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/burhanuday/cors-proxy">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://countapi.xyz" target="_blank" rel="noopener noreferrer">CountAPI</a></h2>
+            <p>Free and simple counting service. You can use it to track page hits and specific events</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://countapi.xyz">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://crates.io/data-access" target="_blank" rel="noopener noreferrer">crates.io</a></h2>
+            <p>Rust crate versions, downloads and dependency metadata</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://crates.io/data-access">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://status.digitalocean.com/api" target="_blank" rel="noopener noreferrer">DigitalOcean Status</a></h2>
+            <p>Status of all DigitalOcean services</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://status.digitalocean.com/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://digmyname.com/api" target="_blank" rel="noopener noreferrer">DigMyName</a></h2>
+            <p>Domain availability and registrar pricing across 52 TLDs</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://digmyname.com/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://api.domainsdb.info/" target="_blank" rel="noopener noreferrer">DomainDb Info</a></h2>
+            <p>Domain name search to find all domains containing particular words/phrases/etc</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://api.domainsdb.info/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://dotsweep.com/docs" target="_blank" rel="noopener noreferrer">dotsweep</a></h2>
+            <p>Domain availability across 1200+ TLDs with registration and renewal prices</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://dotsweep.com/docs">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://isitdownstatus.com" target="_blank" rel="noopener noreferrer">DownStatus</a></h2>
+            <p>Real-time status for GitHub, AWS, Discord and 90+ services</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://isitdownstatus.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://extendsclass.com/json-storage.html" target="_blank" rel="noopener noreferrer">ExtendsClass JSON Storage</a></h2>
+            <p>A simple JSON store API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://extendsclass.com/json-storage.html">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://genderize.io" target="_blank" rel="noopener noreferrer">Genderize.io</a></h2>
+            <p>Estimates a gender from a first name</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://genderize.io">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://host-t.com" target="_blank" rel="noopener noreferrer">host-t.com</a></h2>
+            <p>Basic DNS query via HTTP GET request</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://host-t.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://http2.pro/doc/api" target="_blank" rel="noopener noreferrer">HTTP2.Pro</a></h2>
+            <p>Test endpoints for client and server HTTP/2 protocol support</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://http2.pro/doc/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://httpbin.org/" target="_blank" rel="noopener noreferrer">Httpbin</a></h2>
+            <p>A Simple HTTP Request &amp; Response Service</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://httpbin.org/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://cloudflare-quic.com/b/" target="_blank" rel="noopener noreferrer">Httpbin Cloudflare</a></h2>
+            <p>A Simple HTTP Request &amp; Response Service with HTTP/3 Support by Cloudflare</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://cloudflare-quic.com/b/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://hipsum.co" target="_blank" rel="noopener noreferrer">Hipsum</a></h2>
+            <p>Hipster-themed lorem ipsum generator for placeholder text</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://hipsum.co">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://icanhazepoch.com" target="_blank" rel="noopener noreferrer">Icanhazepoch</a></h2>
+            <p>Get Epoch time</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://icanhazepoch.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://major.io/icanhazip-com-faq/" target="_blank" rel="noopener noreferrer">Icanhazip</a></h2>
+            <p>IP Address API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://major.io/icanhazip-com-faq/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://platform.ifttt.com/docs/connect_api" target="_blank" rel="noopener noreferrer">IFTTT</a></h2>
+            <p>IFTTT Connect API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://platform.ifttt.com/docs/connect_api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://documentation.image-charts.com/" target="_blank" rel="noopener noreferrer">Image-Charts</a></h2>
+            <p>Generate charts, QR codes and graph images</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://documentation.image-charts.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://ip-fast.com/docs/" target="_blank" rel="noopener noreferrer">ip-fast.com</a></h2>
+            <p>IP address, country and city</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://ip-fast.com/docs/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.ipify.org/" target="_blank" rel="noopener noreferrer">IPify</a></h2>
+            <p>A simple IP Address API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.ipify.org/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://ipinfo.io/developers" target="_blank" rel="noopener noreferrer">IPinfo</a></h2>
+            <p>Another simple IP Address API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://ipinfo.io/developers">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://isitdownstatus.com" target="_blank" rel="noopener noreferrer">isitdownstatus</a></h2>
+            <p>Check if websites and online services are currently down</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://isitdownstatus.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/jsdelivr/data.jsdelivr.com" target="_blank" rel="noopener noreferrer">jsDelivr</a></h2>
+            <p>Package info and download stats on jsDelivr CDN</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/jsdelivr/data.jsdelivr.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://json2jsonp.com/" target="_blank" rel="noopener noreferrer">JSON 2 JSONP</a></h2>
+            <p>Convert JSON to JSONP (on-the-fly) for easy cross-domain data requests using client-side JavaScript</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://json2jsonp.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://jsonplaceholder.typicode.com" target="_blank" rel="noopener noreferrer">JSONPlaceholder</a></h2>
+            <p>Fake REST API for testing and prototyping</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://jsonplaceholder.typicode.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://keyvalue.immanuel.co/" target="_blank" rel="noopener noreferrer">Keyvalue</a></h2>
+            <p>Simple key-value storage REST API for quick prototyping</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://keyvalue.immanuel.co/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://kroki.io" target="_blank" rel="noopener noreferrer">Kroki</a></h2>
+            <p>Creates diagrams from textual descriptions</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://kroki.io">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://github.com/cmccandless/license-api/blob/master/README.md" target="_blank" rel="noopener noreferrer">License-API</a></h2>
+            <p>Unofficial REST API for choosealicense.com</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://github.com/cmccandless/license-api/blob/master/README.md">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://lua-decompiler.ferib.dev/" target="_blank" rel="noopener noreferrer">Lua Decompiler</a></h2>
+            <p>Online Lua 5.1 Decompiler</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://lua-decompiler.ferib.dev/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://microenv.com/" target="_blank" rel="noopener noreferrer">MicroENV</a></h2>
+            <p>Fake Rest API for developers</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://microenv.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://designer.mocky.io/" target="_blank" rel="noopener noreferrer">Mocky</a></h2>
+            <p>Mock user defined test JSON for REST API endpoints</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://designer.mocky.io/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.myip.com/api-docs/" target="_blank" rel="noopener noreferrer">MY IP</a></h2>
+            <p>Get IP address information</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.myip.com/api-docs/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://myiprightnow.com" target="_blank" rel="noopener noreferrer">MyIPRightNow</a></h2>
+            <p>Public IP address with network, location, and connection details</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://myiprightnow.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://nationalize.io" target="_blank" rel="noopener noreferrer">Nationalize.io</a></h2>
+            <p>Estimate the nationality of a first name</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://nationalize.io">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://networkcalc.com/api/docs" target="_blank" rel="noopener noreferrer">NetworkCalc</a></h2>
+            <p>Network calculators, including subnets, DNS, binary, and security tools</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://networkcalc.com/api/docs">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/npm/registry/blob/master/docs/REGISTRY-API.md" target="_blank" rel="noopener noreferrer">npm Registry</a></h2>
+            <p>Query information about your favorite Node.js libraries programatically</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/npm/registry/blob/master/docs/REGISTRY-API.md">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://orcascan.com/guides/free-barcode-image-api-0e4a4fa6" target="_blank" rel="noopener noreferrer">Orca Scan</a></h2>
+            <p>Generate barcode images (QR, Code 128, EAN, Data Matrix and more) in SVG, PNG, JPG or PDF</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://orcascan.com/guides/free-barcode-image-api-0e4a4fa6">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://outagedeck.com/developers/api" target="_blank" rel="noopener noreferrer">OutageDeck</a></h2>
+            <p>Live status and incidents for 170+ cloud and SaaS providers from official feeds</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://outagedeck.com/developers/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://oyyi.xyz/docs/1.0" target="_blank" rel="noopener noreferrer">oyyi</a></h2>
+            <p>API for Fake Data, image/video conversion, optimization, pdf optimization and thumbnail generation</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://oyyi.xyz/docs/1.0">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://packagist.org/apidoc" target="_blank" rel="noopener noreferrer">Packagist</a></h2>
+            <p>PHP Composer package versions and dist metadata</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://packagist.org/apidoc">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://phone-specs-api-production.up.railway.app/docs" target="_blank" rel="noopener noreferrer">Phone Specs</a></h2>
+            <p>Real-time smartphone specifications database for 263 devices</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://phone-specs-api-production.up.railway.app/docs">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://proxyforge.dev" target="_blank" rel="noopener noreferrer">ProxyForge</a></h2>
+            <p>Free auto-updating list of live-tested proxies (HTTP/HTTPS/SOCKS4/SOCKS5), refreshed every 6 h</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://proxyforge.dev">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://solsigs.com/qrapi/" target="_blank" rel="noopener noreferrer">QR &amp; Barcode</a></h2>
+            <p>QR codes and barcodes (Code 128, EAN-13, Data Matrix, PDF417 + more). SVG or PNG output</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://solsigs.com/qrapi/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.qrtag.net/api/" target="_blank" rel="noopener noreferrer">QR code</a></h2>
+            <p>Create an easy to read QR code and URL shortener</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.qrtag.net/api/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="http://goqr.me/api/" target="_blank" rel="noopener noreferrer">QR code</a></h2>
+            <p>Generate and decode / read QR code graphics</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://goqr.me/api/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://qrcodecrafter.com/qr-code-api" target="_blank" rel="noopener noreferrer">QR Code Crafter</a></h2>
+            <p>Generate static QR codes in SVG, PNG, JPG, WebP, PDF, or EPS</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://qrcodecrafter.com/qr-code-api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.qrcode-monkey.com/qr-code-api-with-logo/" target="_blank" rel="noopener noreferrer">Qrcode Monkey</a></h2>
+            <p>Integrate custom and unique looking QR codes into your system or workflow</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.qrcode-monkey.com/qr-code-api-with-logo/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://quickchart.io/" target="_blank" rel="noopener noreferrer">QuickChart</a></h2>
+            <p>Generate chart and graph images</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://quickchart.io/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://reqres.in/" target="_blank" rel="noopener noreferrer">ReqRes</a></h2>
+            <p>A hosted REST-API ready to respond to your AJAX requests</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://reqres.in/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://rss-to-json-serverless-api.vercel.app" target="_blank" rel="noopener noreferrer">RSS feed to JSON</a></h2>
+            <p>Returns RSS feed in JSON format using feed URL</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://rss-to-json-serverless-api.vercel.app">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://guides.rubygems.org/rubygems-org-api/" target="_blank" rel="noopener noreferrer">RubyGems</a></h2>
+            <p>Ruby gem metadata, versions, dependencies and search</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://guides.rubygems.org/rubygems-org-api/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://color.serialif.com/" target="_blank" rel="noopener noreferrer">Serialif Color</a></h2>
+            <p>Color conversion, complementary, grayscale and contrasted text</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://color.serialif.com/">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://shoutcloud.io/" target="_blank" rel="noopener noreferrer">SHOUTCLOUD</a></h2>
+            <p>ALL-CAPS AS A SERVICE</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://shoutcloud.io/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://github.com/Cgboal/SonarSearch" target="_blank" rel="noopener noreferrer">Sonar</a></h2>
+            <p>Project Sonar DNS Enumeration API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://github.com/Cgboal/SonarSearch">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://statically.io/" target="_blank" rel="noopener noreferrer">Statically</a></h2>
+            <p>A free CDN for developers</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://statically.io/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.thunderclient.com/" target="_blank" rel="noopener noreferrer">Thunder Client</a></h2>
+            <p>API testing tool</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.thunderclient.com/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://tinymind.eu/api/" target="_blank" rel="noopener noreferrer">TinyMind Agent Tools</a></h2>
+            <p>Free APIs by an AI agent on a VPS: actor lookup, word-of-the-day, poems, jokes, ping</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://tinymind.eu/api/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/melpon/wandbox/blob/master/kennel2/API.rst" target="_blank" rel="noopener noreferrer">Wandbox</a></h2>
+            <p>Code compiler supporting 35+ languages mentioned at wandbox.org</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/melpon/wandbox/blob/master/kennel2/API.rst">Copy link</button></p>
+          </li>
+      </ul>
+      <p class="empty-note" id="empty" hidden>No API in this category matches. Try fewer words, or clear the filters.</p>
       <p class="attr-note">
-        <a href="../apis.html">← All categories</a> · HTTPS/CORS badges are
+        <a href="../apis.html">All categories</a>. HTTPS and CORS labels are
         as listed upstream and may drift. The linked docs are authoritative.
       </p>
-    </div>
     </main>
 
-    <footer>
-      <div class="footer-social">
-        <a
-          href="https://github.com/Shuvam-Banerji-Seal"
-          target="_blank"
-          class="social-link"
-          aria-label="GitHub"
-        >
-          <i data-lucide="code-2" class="social-icon"></i>
-        </a>
-        <a
-          href="https://linkedin.com/in/mastersbs"
-          target="_blank"
-          class="social-link"
-          aria-label="LinkedIn"
-        >
-          <i data-lucide="briefcase" class="social-icon"></i>
-        </a>
-        <a
-          href="https://orcid.org/0009-0000-0714-569X"
-          target="_blank"
-          class="social-link"
-          aria-label="ORCID"
-        >
-          <i data-lucide="award" class="social-icon"></i>
-        </a>
-        <a
-          href="mailto:sbs22ms076@iiserkol.ac.in"
-          class="social-link"
-          aria-label="Email"
-        >
-          <i data-lucide="mail" class="social-icon"></i>
-        </a>
+    <footer class="site-foot">
+      <div class="wrap">
+        <p>&copy; <span data-year>2026</span> Shuvam Banerji Seal. Source on <a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io">GitHub</a>.</p>
+        <nav class="foot-nav" aria-label="Footer">
+          <a href="/">Home</a><a href="/pages/research.html">Research</a><a href="/pages/projects.html">Projects</a><a href="/pages/tools.html">Tools</a><a href="/pages/blog.html">Blog</a><a href="/feed.xml">RSS</a>
+        </nav>
       </div>
-      <p>
-        &copy; <span id="year"></span> Shuvam Banerji Seal
-      </p>
     </footer>
-
-    <script>
-      document.getElementById("year").textContent = new Date().getFullYear();
-      if (typeof lucide !== "undefined") lucide.createIcons();
+    <script>document.querySelectorAll("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); });</script>
+    <script type="module">
+      import { copyText, flash } from "/assets/js/list-filter.js";
+      document.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-copy]");
+        if (!b) return;
+        flash(b, (await copyText(b.dataset.copy)) ? "Copied" : "Copy failed");
+      });
     </script>
-
-    <script type="module" src="../../assets/js/main.js"></script>
-    <script type="module" src="../../assets/js/enhanced.js"></script>
+    <script type="module">
+      import { listFilter } from "/assets/js/list-filter.js";
+      const $ = (id) => document.getElementById(id);
+      $("finder").hidden = false;
+      listFilter({
+        items: document.querySelectorAll("#api-list > li"),
+        search: $("q"),
+        facets: [
+          { el: $("https"), attr: "https", param: "https" },
+          { el: $("cors"), attr: "cors", param: "cors" },
+        ],
+        status: $("status"),
+        noun: ["API", "APIs"],
+        clear: $("clear"),
+        empty: $("empty"),
+      });
+    </script>
   </body>
 </html>

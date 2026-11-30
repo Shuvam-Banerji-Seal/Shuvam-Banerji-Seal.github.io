@@ -27,683 +27,350 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="39 free Transportation APIs that need no API key: ADS-B Exchange, airportsapi, Apimetro, Aviation Safety Data, AviationAPI, and more." />
     <link rel="canonical" href="https://shuvam-banerji-seal.github.io/pages/apis/transportation.html" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Transportation APIs (No Key Needed) - Shuvam Banerji Seal" />
     <meta property="og:description" content="39 free Transportation APIs that need no API key: ADS-B Exchange, airportsapi, Apimetro, Aviation Safety Data, AviationAPI, and more." />
     <meta property="og:url" content="https://shuvam-banerji-seal.github.io/pages/apis/transportation.html" />
-    <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
+    <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
+    <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.png" />
     <meta name="twitter:title" content="Transportation APIs (No Key Needed) - Shuvam Banerji Seal" />
     <meta name="twitter:description" content="39 free Transportation APIs that need no API key: ADS-B Exchange, airportsapi, Apimetro, Aviation Safety Data, AviationAPI, and more." />
     <meta name="robots" content="index, follow" />
     <title>Transportation APIs (No Key Needed) - Shuvam Banerji Seal</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"></script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","@id":"https://shuvam-banerji-seal.github.io/pages/apis/transportation.html#page","url":"https://shuvam-banerji-seal.github.io/pages/apis/transportation.html","name":"Transportation APIs (No Key Needed) - Shuvam Banerji Seal","description":"39 free Transportation APIs that need no API key: ADS-B Exchange, airportsapi, Apimetro, Aviation Safety Data, AviationAPI, and more."},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://shuvam-banerji-seal.github.io/"},{"@type":"ListItem","position":2,"name":"Public APIs","item":"https://shuvam-banerji-seal.github.io/pages/apis.html"},{"@type":"ListItem","position":3,"name":"Transportation","item":"https://shuvam-banerji-seal.github.io/pages/apis/transportation.html"}]}]}</script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
-    <link rel="stylesheet" href="../../assets/css/theme.css" />
-    <link rel="stylesheet" href="../../assets/css/main.css" />
-    <link rel="stylesheet" href="../../assets/css/animations.css" />
-    <link rel="stylesheet" href="../../assets/css/mobile.css" />
-    <link rel="stylesheet" href="../../assets/css/chemistry-theme.css" />
-    <link rel="stylesheet" href="../../assets/css/overrides.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/css/site.css" />
     <style>
-      .apis-container {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 2rem 1rem;
+      [hidden] { display: none !important; }
+      .page-head { max-width: 760px; }
+      .page-links { flex-wrap: wrap; gap: 6px 20px; font-size: 15px; }
+      nav.page-links { margin: 16px 0 0; }
+      .crumbs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 0 0 20px; font-size: 14px; color: var(--graphite); }
+      .crumbs a { color: var(--graphite); }
+      .crumbs .sibs { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+      .finder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 28px 0 0; }
+      .finder .f-q, .finder .f-cat { grid-column: 1 / -1; }
+      .finder label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .finder input, .finder select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 16px/1.2 var(--font-body); }
+      @media (min-width: 900px) {
+        .finder { grid-template-columns: minmax(0, 1fr) 14rem 11rem 11rem; }
+        .finder .f-q, .finder .f-cat { grid-column: auto; }
+        .finder.in-cat { grid-template-columns: minmax(0, 1fr) 11rem 11rem; }
       }
-      .apis-hero h1 {
-        font-size: clamp(1.8rem, 4vw, 2.6rem);
+      .finder-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin: 8px 0 0; }
+      .finder-line .filter-status { margin: 0; }
+      .link-btn { padding: 4px 0; border: 0; background: none; color: var(--nitrogen); font: 600 14px/1.4 var(--font-body); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
+      .link-btn:hover { text-decoration-thickness: 2px; }
+      .empty-note { margin: 32px 0 0; max-width: 60ch; color: var(--graphite); }
+      .api-rows { margin-top: 24px; border-top: 1px solid var(--ink); }
+      .api-rows > li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 32px; }
+      .api-rows h2 { margin: 0; font: 650 18px/1.35 var(--font-body); overflow-wrap: anywhere; }
+      .api-rows p { margin: 0; color: var(--graphite); max-width: 68ch; overflow-wrap: anywhere; }
+      .api-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 14px; }
+      .api-meta .ok { color: var(--ink); font-weight: 600; }
+      @media (min-width: 860px) {
+        .api-rows > li { grid-template-columns: minmax(0, 1fr) 19rem; }
+        .api-rows .api-meta { grid-column: 2; grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
       }
-      .api-search {
-        width: 100%;
-        max-width: 560px;
-        margin: 1.25rem auto 0;
-        display: block;
-        padding: 0.7rem 1rem;
-        border-radius: var(--r-m);
-        border: 1px solid var(--rule);
-        background: var(--surface);
-        color: var(--ink);
-        font-size: 1rem;
-      }
-      .api-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 2rem;
-      }
-      .api-card {
-        padding: 1rem 0;
-        border-top: 1px solid var(--rule);
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      .api-card h3 {
-        font-size: 1.05rem;
-        margin: 0;
-      }
-      .api-card h3 a {
-        color: var(--nitrogen);
-      }
-      .api-card p {
-        color: var(--graphite);
-        font-size: 0.92rem;
-        margin: 0;
-      }
-      .api-badges {
-        display: flex;
-        gap: 0.4rem;
-        flex-wrap: wrap;
-      }
-      .api-badge {
-        font-size: 0.8125rem;
-        padding: 0.1rem 0.5rem;
-        border-radius: var(--r-s);
-        border: 1px solid var(--rule);
-        color: var(--graphite);
-      }
-      .api-badge.ok {
-        border-color: var(--rule-strong);
-        color: var(--ink);
-      }
-      .api-badge.no {
-        opacity: 0.65;
-      }
-      .cat-grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 2rem;
-      }
-      .cat-card {
-        padding: 0.85rem 0;
-        border-top: 1px solid var(--rule);
-        color: var(--ink);
-        text-decoration: none;
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-      .cat-card:hover {
-        color: var(--ink);
-        border-top-color: var(--graphite);
-      }
-      .cat-card .count {
-        margin-left: auto;
-        font-size: 0.8125rem;
-        color: var(--graphite);
-        background: var(--surface-2);
-        border-radius: var(--r-s);
-        padding: 0.1rem 0.5rem;
-        white-space: nowrap;
-      }
-      .crumb {
-        font-size: 0.875rem;
-        color: var(--graphite);
-        margin-bottom: 1rem;
-      }
-      .attr-note {
-        margin-top: 2.5rem;
-        font-size: 0.85rem;
-        color: var(--graphite);
-      }
+      .cats { column-width: 17rem; column-gap: 40px; margin-top: 24px; }
+      .cats li { break-inside: avoid; padding: 0; border: 0; }
+      .cats a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; }
+      .cats a:hover span:first-child { color: var(--nitrogen); text-decoration: underline; }
+      .cats .count { color: var(--graphite); font-size: 14px; font-variant-numeric: tabular-nums; }
+      .try { margin-top: 56px; }
+      .try .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; margin-top: 16px; padding: clamp(16px, 3vw, 28px); }
+      @media (min-width: 900px) { .try .panel { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); } }
+      .try .fields { display: grid; gap: 12px; align-content: start; }
+      .try label { display: block; margin: 0 0 6px; font: 600 14px/1.3 var(--font-body); }
+      .try select, .try input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 10px; font: 400 14px/1.2 var(--font-mono); }
+      .try select { font-family: var(--font-body); font-size: 16px; }
+      .try .btns { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+      .try pre { margin: 0; padding: 12px 14px; max-height: 20rem; overflow: auto; border: 1px solid var(--rule); border-radius: var(--r-m); background: var(--surface-2); font: 400 13px/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+      .try .note { margin: 8px 0 0; font-size: 14px; color: var(--graphite); max-width: 68ch; }
+      .attr-note { margin: 48px 0 0; max-width: 68ch; font-size: 14px; color: var(--graphite); }
     </style>
-    <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
 
-  <body>
+  <body class="site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="navbar-container"></div>
-    <script type="module" src="../../assets/js/navbar.js"></script>
+    <script type="module" src="/assets/js/navbar.js"></script>
 
-    <div id="mobile-menu-backdrop"></div>
-
-    <main class="container">
-    <div class="apis-container">
-      <nav class="crumb" aria-label="Breadcrumb">
-        <a href="../apis.html">Public APIs</a> / Transportation
-        <span style="float:right"><a href="tracking.html">← Tracking</a> · <a href="url-shorteners.html">URL Shorteners →</a></span>
+    <main id="main-content" class="wrap page-main">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <span><a href="../apis.html">Public APIs</a> / Transportation</span>
+        <span class="sibs"><a href="tracking.html" rel="prev">&larr; Tracking</a><a href="url-shorteners.html" rel="next">URL Shorteners &rarr;</a></span>
       </nav>
-      <header class="apis-hero">
-        <h1 class="page-title">
-          <i data-lucide="layers" class="inline-block"></i>
-          Transportation APIs
-        </h1>
-        <p class="page-subtitle">
-          39 free APIs with <strong>no signup and no API
-          key</strong>. Data from
-          <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener">public-apis</a>
+      <header class="page-head">
+        <h1>Transportation APIs</h1>
+        <p>
+          39 free APIs with <b>no signup and no API key</b>. Data from
+          <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener noreferrer">public-apis</a>
           (MIT).
         </p>
       </header>
-      <div class="api-grid">
-          <article class="api-card">
-            <h3>
-              <a href="https://www.adsbexchange.com/data/" target="_blank" rel="noopener">ADS-B Exchange</a>
-            </h3>
-            <p>Access real-time and historical data of any and all airborne aircraft</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.adsbexchange.com/data/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://airport-web.appspot.com/api/docs/" target="_blank" rel="noopener">airportsapi</a>
-            </h3>
-            <p>Get name and website-URL for airports by ICAO code</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://airport-web.appspot.com/api/docs/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://apimetro.dev/swagger/index.html" target="_blank" rel="noopener">Apimetro</a>
-            </h3>
-            <p>Geospatial data for Mexico City public transport system (Metro, Metrobús, Cablebús, RTP, etc.)</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://apimetro.dev/swagger/index.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://himaxym.com/developers" target="_blank" rel="noopener">Aviation Safety Data</a>
-            </h3>
-            <p>164,068 aircraft accident narratives from 128 official investigation authorities, plus FAA data</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://himaxym.com/developers" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://docs.aviationapi.com" target="_blank" rel="noopener">AviationAPI</a>
-            </h3>
-            <p>FAA Aeronautical Charts and Publications, Airport Information, and Airport Weather</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://docs.aviationapi.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.bcferriesapi.ca" target="_blank" rel="noopener">BC Ferries</a>
-            </h3>
-            <p>Sailing times and capacities for BC Ferries</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://www.bcferriesapi.ca" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://canienter.com" target="_blank" rel="noopener">Can I enter</a>
-            </h3>
-            <p>Visa and entry requirements for 199 passports, cited to official sources, verified daily</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://canienter.com" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/transitland/transitland-datastore/blob/master/README.md#api-endpoints" target="_blank" rel="noopener">Community Transit</a>
-            </h3>
-            <p>Transitland API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/transitland/transitland-datastore/blob/master/README.md#api-endpoints" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://n-number.starfile.org/api" target="_blank" rel="noopener">FAA N-Number Registry</a>
-            </h3>
-            <p>Every FAA-registered civil aircraft in the United States, lookup by N-number or Mode S hex code</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://n-number.starfile.org/api" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://docs.apis.is/" target="_blank" rel="noopener">Icelandic APIs</a>
-            </h3>
-            <p>Open APIs that deliver services in or regarding Iceland</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://docs.apis.is/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://bzsasson.github.io/traffic-camera-sources/api.html" target="_blank" rel="noopener">LiveTrafficCam</a>
-            </h3>
-            <p>Live US state DOT traffic cameras with verified live status and measured uptime</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://bzsasson.github.io/traffic-camera-sources/api.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://app.metrolisboa.pt/status/getLinhas.php" target="_blank" rel="noopener">Metro Lisboa</a>
-            </h3>
-            <p>Delays in subway lines</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="http://app.metrolisboa.pt/status/getLinhas.php" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://opensky-network.org/apidoc/index.html" target="_blank" rel="noopener">OpenSky Network</a>
-            </h3>
-            <p>Free real-time ADS-B aviation data</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://opensky-network.org/apidoc/index.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://openvan.camp/docs" target="_blank" rel="noopener">OpenVan</a>
-            </h3>
-            <p>Fuel prices for 121 countries, food cost index &amp; vanlife weather scores for RV travel</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://openvan.camp/docs" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.refugerestrooms.org/api/docs/#!/restrooms" target="_blank" rel="noopener">REFUGE Restrooms</a>
-            </h3>
-            <p>Provides safe restroom access for transgender, intersex and gender nonconforming individuals</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.refugerestrooms.org/api/docs/#!/restrooms" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://hormuz.data-tracking.net/llms.txt" target="_blank" rel="noopener">Strait of Hormuz Ship Monitor</a>
-            </h3>
-            <p>Live AIS vessel traffic, crossings and oil flow through the Strait of Hormuz</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://hormuz.data-tracking.net/llms.txt" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.transit.land/documentation/datastore/api-endpoints.html" target="_blank" rel="noopener">TransitLand</a>
-            </h3>
-            <p>Transit Aggregation</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.transit.land/documentation/datastore/api-endpoints.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://www.itsmarta.com/app-developer-resources.aspx" target="_blank" rel="noopener">Transport for Atlanta, US</a>
-            </h3>
-            <p>Marta</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://www.itsmarta.com/app-developer-resources.aspx" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://dev-portal.at.govt.nz/" target="_blank" rel="noopener">Transport for Auckland, New Zealand</a>
-            </h3>
-            <p>Auckland Transport</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://dev-portal.at.govt.nz/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://docs.irail.be/" target="_blank" rel="noopener">Transport for Belgium</a>
-            </h3>
-            <p>The iRail API is a third-party API for Belgian public transport by train</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://docs.irail.be/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/derhuerst/vbb-rest/blob/3/docs/index.md" target="_blank" rel="noopener">Transport for Berlin, Germany</a>
-            </h3>
-            <p>Third-party VBB API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/derhuerst/vbb-rest/blob/3/docs/index.md" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://bkkfutar.docs.apiary.io" target="_blank" rel="noopener">Transport for Budapest, Hungary</a>
-            </h3>
-            <p>Budapest public transport API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://bkkfutar.docs.apiary.io" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.chaps.cz/eng/products/idos-internet" target="_blank" rel="noopener">Transport for Czech Republic</a>
-            </h3>
-            <p>Czech transport API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://www.chaps.cz/eng/products/idos-internet" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://www.rtd-denver.com/gtfs-developer-guide.shtml" target="_blank" rel="noopener">Transport for Denver, US</a>
-            </h3>
-            <p>RTD</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://www.rtd-denver.com/gtfs-developer-guide.shtml" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://digitransit.fi/en/developers/" target="_blank" rel="noopener">Transport for Finland</a>
-            </h3>
-            <p>Finnish transport API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://digitransit.fi/en/developers/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.mobilites-m.fr/pages/opendata/OpenDataApi.html" target="_blank" rel="noopener">Transport for Grenoble, France</a>
-            </h3>
-            <p>Grenoble public transport</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://www.mobilites-m.fr/pages/opendata/OpenDataApi.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://opendata.rmv.de/site/start.html" target="_blank" rel="noopener">Transport for Hessen, Germany</a>
-            </h3>
-            <p>RMV API (Public Transport in Hessen)</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://opendata.rmv.de/site/start.html" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://developer.metro.net/api/" target="_blank" rel="noopener">Transport for Los Angeles, US</a>
-            </h3>
-            <p>Data about positions of Metro vehicles in real time and travel their routes</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://developer.metro.net/api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://developer.entur.org/" target="_blank" rel="noopener">Transport for Norway</a>
-            </h3>
-            <p>Transport APIs and dataset for Norway</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://developer.entur.org/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://data.ratp.fr/api/v1/console/datasets/1.0/search/" target="_blank" rel="noopener">Transport for Paris, France</a>
-            </h3>
-            <p>RATP Open Data API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://data.ratp.fr/api/v1/console/datasets/1.0/search/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="http://www3.septa.org/hackathon/" target="_blank" rel="noopener">Transport for Philadelphia, US</a>
-            </h3>
-            <p>SEPTA APIs</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="http://www3.septa.org/hackathon/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://data.renfe.com/api/1/util/snippet/api_info.html?resource_id=a2368cff-1562-4dde-8466-9635ea3a572a" target="_blank" rel="noopener">Transport for Spain</a>
-            </h3>
-            <p>Public trains of Spain</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://data.renfe.com/api/1/util/snippet/api_info.html?resource_id=a2368cff-1562-4dde-8466-9635ea3a572a" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://transport.opendata.ch/" target="_blank" rel="noopener">Transport for Switzerland</a>
-            </h3>
-            <p>Swiss public transport API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://transport.opendata.ch/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://github.com/skywave/KV78Turbo-OVAPI/wiki" target="_blank" rel="noopener">Transport for The Netherlands</a>
-            </h3>
-            <p>OVAPI, country-wide public transport</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://github.com/skywave/KV78Turbo-OVAPI/wiki" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://myttc.ca/developers" target="_blank" rel="noopener">Transport for Toronto, Canada</a>
-            </h3>
-            <p>TTC</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://myttc.ca/developers" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://retro.umoiq.com/xmlFeedDocs/NextBusXMLFeed.pdf" target="_blank" rel="noopener">Transport for United States</a>
-            </h3>
-            <p>NextBus API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge no">HTTP</span>
-              <span class="api-badge">CORS ?</span>
-              <a class="api-badge" href="https://retro.umoiq.com/xmlFeedDocs/NextBusXMLFeed.pdf" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://transport.rest" target="_blank" rel="noopener">transport.rest</a>
-            </h3>
-            <p>Community maintained, developer-friendly public transport API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://transport.rest" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://www.velib-metropole.fr/donnees-open-data-gbfs-du-service-velib-metropole" target="_blank" rel="noopener">Velib metropolis, Paris, France</a>
-            </h3>
-            <p>Velib Open Data API</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge no">No CORS</span>
-              <a class="api-badge" href="https://www.velib-metropole.fr/donnees-open-data-gbfs-du-service-velib-metropole" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
-          <article class="api-card">
-            <h3>
-              <a href="https://wanderatlasguides.com/api/" target="_blank" rel="noopener">Wander Atlas</a>
-            </h3>
-            <p>Hourly quiet and busy crowd windows for 620+ tourist attractions in 20 countries</p>
-            <div class="api-badges">
-              <span class="api-badge ok">No auth</span>
-              <span class="api-badge ok">HTTPS</span>
-              <span class="api-badge ok">CORS</span>
-              <a class="api-badge" href="https://wanderatlasguides.com/api/" target="_blank" rel="noopener" style="text-decoration:none">Visit ↗</a>
-            </div>
-          </article>
+
+      <form class="finder in-cat" id="finder" role="search" aria-label="Filter Transportation APIs" hidden>
+        <div class="f-q">
+          <label for="q">Search this category</label>
+          <input type="search" id="q" name="q" placeholder="A name or a word from the description" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label for="https">Transport</label>
+          <select id="https" name="https"><option value="">Any</option><option value="yes">HTTPS only</option></select>
+        </div>
+        <div>
+          <label for="cors">Browser calls</label>
+          <select id="cors" name="cors"><option value="">Any</option><option value="yes">CORS enabled</option></select>
+        </div>
+      </form>
+      <div class="finder-line">
+        <p class="filter-status" id="status" role="status" aria-live="polite">39 APIs</p>
+        <button type="button" class="link-btn" id="clear" hidden>Clear filters</button>
       </div>
+      <ul class="rows api-rows" id="api-list">
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.adsbexchange.com/data/" target="_blank" rel="noopener noreferrer">ADS-B Exchange</a></h2>
+            <p>Access real-time and historical data of any and all airborne aircraft</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.adsbexchange.com/data/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://airport-web.appspot.com/api/docs/" target="_blank" rel="noopener noreferrer">airportsapi</a></h2>
+            <p>Get name and website-URL for airports by ICAO code</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://airport-web.appspot.com/api/docs/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://apimetro.dev/swagger/index.html" target="_blank" rel="noopener noreferrer">Apimetro</a></h2>
+            <p>Geospatial data for Mexico City public transport system (Metro, Metrobús, Cablebús, RTP, etc.)</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://apimetro.dev/swagger/index.html">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://himaxym.com/developers" target="_blank" rel="noopener noreferrer">Aviation Safety Data</a></h2>
+            <p>164,068 aircraft accident narratives from 128 official investigation authorities, plus FAA data</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://himaxym.com/developers">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://docs.aviationapi.com" target="_blank" rel="noopener noreferrer">AviationAPI</a></h2>
+            <p>FAA Aeronautical Charts and Publications, Airport Information, and Airport Weather</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://docs.aviationapi.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://www.bcferriesapi.ca" target="_blank" rel="noopener noreferrer">BC Ferries</a></h2>
+            <p>Sailing times and capacities for BC Ferries</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://www.bcferriesapi.ca">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://canienter.com" target="_blank" rel="noopener noreferrer">Can I enter</a></h2>
+            <p>Visa and entry requirements for 199 passports, cited to official sources, verified daily</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://canienter.com">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/transitland/transitland-datastore/blob/master/README.md#api-endpoints" target="_blank" rel="noopener noreferrer">Community Transit</a></h2>
+            <p>Transitland API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/transitland/transitland-datastore/blob/master/README.md#api-endpoints">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://n-number.starfile.org/api" target="_blank" rel="noopener noreferrer">FAA N-Number Registry</a></h2>
+            <p>Every FAA-registered civil aircraft in the United States, lookup by N-number or Mode S hex code</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://n-number.starfile.org/api">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="http://docs.apis.is/" target="_blank" rel="noopener noreferrer">Icelandic APIs</a></h2>
+            <p>Open APIs that deliver services in or regarding Iceland</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://docs.apis.is/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://bzsasson.github.io/traffic-camera-sources/api.html" target="_blank" rel="noopener noreferrer">LiveTrafficCam</a></h2>
+            <p>Live US state DOT traffic cameras with verified live status and measured uptime</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://bzsasson.github.io/traffic-camera-sources/api.html">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="no">
+            <h2><a href="http://app.metrolisboa.pt/status/getLinhas.php" target="_blank" rel="noopener noreferrer">Metro Lisboa</a></h2>
+            <p>Delays in subway lines</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>No CORS</span><button type="button" class="link-btn" data-copy="http://app.metrolisboa.pt/status/getLinhas.php">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://opensky-network.org/apidoc/index.html" target="_blank" rel="noopener noreferrer">OpenSky Network</a></h2>
+            <p>Free real-time ADS-B aviation data</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://opensky-network.org/apidoc/index.html">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://openvan.camp/docs" target="_blank" rel="noopener noreferrer">OpenVan</a></h2>
+            <p>Fuel prices for 121 countries, food cost index &amp; vanlife weather scores for RV travel</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://openvan.camp/docs">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.refugerestrooms.org/api/docs/#!/restrooms" target="_blank" rel="noopener noreferrer">REFUGE Restrooms</a></h2>
+            <p>Provides safe restroom access for transgender, intersex and gender nonconforming individuals</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.refugerestrooms.org/api/docs/#!/restrooms">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://hormuz.data-tracking.net/llms.txt" target="_blank" rel="noopener noreferrer">Strait of Hormuz Ship Monitor</a></h2>
+            <p>Live AIS vessel traffic, crossings and oil flow through the Strait of Hormuz</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://hormuz.data-tracking.net/llms.txt">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.transit.land/documentation/datastore/api-endpoints.html" target="_blank" rel="noopener noreferrer">TransitLand</a></h2>
+            <p>Transit Aggregation</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.transit.land/documentation/datastore/api-endpoints.html">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://www.itsmarta.com/app-developer-resources.aspx" target="_blank" rel="noopener noreferrer">Transport for Atlanta, US</a></h2>
+            <p>Marta</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://www.itsmarta.com/app-developer-resources.aspx">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://dev-portal.at.govt.nz/" target="_blank" rel="noopener noreferrer">Transport for Auckland, New Zealand</a></h2>
+            <p>Auckland Transport</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://dev-portal.at.govt.nz/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://docs.irail.be/" target="_blank" rel="noopener noreferrer">Transport for Belgium</a></h2>
+            <p>The iRail API is a third-party API for Belgian public transport by train</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://docs.irail.be/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/derhuerst/vbb-rest/blob/3/docs/index.md" target="_blank" rel="noopener noreferrer">Transport for Berlin, Germany</a></h2>
+            <p>Third-party VBB API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/derhuerst/vbb-rest/blob/3/docs/index.md">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://bkkfutar.docs.apiary.io" target="_blank" rel="noopener noreferrer">Transport for Budapest, Hungary</a></h2>
+            <p>Budapest public transport API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://bkkfutar.docs.apiary.io">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://www.chaps.cz/eng/products/idos-internet" target="_blank" rel="noopener noreferrer">Transport for Czech Republic</a></h2>
+            <p>Czech transport API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://www.chaps.cz/eng/products/idos-internet">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://www.rtd-denver.com/gtfs-developer-guide.shtml" target="_blank" rel="noopener noreferrer">Transport for Denver, US</a></h2>
+            <p>RTD</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://www.rtd-denver.com/gtfs-developer-guide.shtml">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://digitransit.fi/en/developers/" target="_blank" rel="noopener noreferrer">Transport for Finland</a></h2>
+            <p>Finnish transport API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://digitransit.fi/en/developers/">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="no">
+            <h2><a href="https://www.mobilites-m.fr/pages/opendata/OpenDataApi.html" target="_blank" rel="noopener noreferrer">Transport for Grenoble, France</a></h2>
+            <p>Grenoble public transport</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://www.mobilites-m.fr/pages/opendata/OpenDataApi.html">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://opendata.rmv.de/site/start.html" target="_blank" rel="noopener noreferrer">Transport for Hessen, Germany</a></h2>
+            <p>RMV API (Public Transport in Hessen)</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://opendata.rmv.de/site/start.html">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://developer.metro.net/api/" target="_blank" rel="noopener noreferrer">Transport for Los Angeles, US</a></h2>
+            <p>Data about positions of Metro vehicles in real time and travel their routes</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://developer.metro.net/api/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://developer.entur.org/" target="_blank" rel="noopener noreferrer">Transport for Norway</a></h2>
+            <p>Transport APIs and dataset for Norway</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://developer.entur.org/">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://data.ratp.fr/api/v1/console/datasets/1.0/search/" target="_blank" rel="noopener noreferrer">Transport for Paris, France</a></h2>
+            <p>RATP Open Data API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://data.ratp.fr/api/v1/console/datasets/1.0/search/">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="http://www3.septa.org/hackathon/" target="_blank" rel="noopener noreferrer">Transport for Philadelphia, US</a></h2>
+            <p>SEPTA APIs</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="http://www3.septa.org/hackathon/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://data.renfe.com/api/1/util/snippet/api_info.html?resource_id=a2368cff-1562-4dde-8466-9635ea3a572a" target="_blank" rel="noopener noreferrer">Transport for Spain</a></h2>
+            <p>Public trains of Spain</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://data.renfe.com/api/1/util/snippet/api_info.html?resource_id=a2368cff-1562-4dde-8466-9635ea3a572a">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://transport.opendata.ch/" target="_blank" rel="noopener noreferrer">Transport for Switzerland</a></h2>
+            <p>Swiss public transport API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://transport.opendata.ch/">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://github.com/skywave/KV78Turbo-OVAPI/wiki" target="_blank" rel="noopener noreferrer">Transport for The Netherlands</a></h2>
+            <p>OVAPI, country-wide public transport</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://github.com/skywave/KV78Turbo-OVAPI/wiki">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="unknown">
+            <h2><a href="https://myttc.ca/developers" target="_blank" rel="noopener noreferrer">Transport for Toronto, Canada</a></h2>
+            <p>TTC</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://myttc.ca/developers">Copy link</button></p>
+          </li>
+          <li data-https="no" data-cors="unknown">
+            <h2><a href="https://retro.umoiq.com/xmlFeedDocs/NextBusXMLFeed.pdf" target="_blank" rel="noopener noreferrer">Transport for United States</a></h2>
+            <p>NextBus API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTP only</span><span>CORS unknown</span><button type="button" class="link-btn" data-copy="https://retro.umoiq.com/xmlFeedDocs/NextBusXMLFeed.pdf">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://transport.rest" target="_blank" rel="noopener noreferrer">transport.rest</a></h2>
+            <p>Community maintained, developer-friendly public transport API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://transport.rest">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="no">
+            <h2><a href="https://www.velib-metropole.fr/donnees-open-data-gbfs-du-service-velib-metropole" target="_blank" rel="noopener noreferrer">Velib metropolis, Paris, France</a></h2>
+            <p>Velib Open Data API</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>No CORS</span><button type="button" class="link-btn" data-copy="https://www.velib-metropole.fr/donnees-open-data-gbfs-du-service-velib-metropole">Copy link</button></p>
+          </li>
+          <li data-https="yes" data-cors="yes">
+            <h2><a href="https://wanderatlasguides.com/api/" target="_blank" rel="noopener noreferrer">Wander Atlas</a></h2>
+            <p>Hourly quiet and busy crowd windows for 620+ tourist attractions in 20 countries</p>
+            <p class="api-meta"><span class="ok">No key</span><span>HTTPS</span><span>CORS</span><button type="button" class="link-btn" data-copy="https://wanderatlasguides.com/api/">Copy link</button></p>
+          </li>
+      </ul>
+      <p class="empty-note" id="empty" hidden>No API in this category matches. Try fewer words, or clear the filters.</p>
       <p class="attr-note">
-        <a href="../apis.html">← All categories</a> · HTTPS/CORS badges are
+        <a href="../apis.html">All categories</a>. HTTPS and CORS labels are
         as listed upstream and may drift. The linked docs are authoritative.
       </p>
-    </div>
     </main>
 
-    <footer>
-      <div class="footer-social">
-        <a
-          href="https://github.com/Shuvam-Banerji-Seal"
-          target="_blank"
-          class="social-link"
-          aria-label="GitHub"
-        >
-          <i data-lucide="code-2" class="social-icon"></i>
-        </a>
-        <a
-          href="https://linkedin.com/in/mastersbs"
-          target="_blank"
-          class="social-link"
-          aria-label="LinkedIn"
-        >
-          <i data-lucide="briefcase" class="social-icon"></i>
-        </a>
-        <a
-          href="https://orcid.org/0009-0000-0714-569X"
-          target="_blank"
-          class="social-link"
-          aria-label="ORCID"
-        >
-          <i data-lucide="award" class="social-icon"></i>
-        </a>
-        <a
-          href="mailto:sbs22ms076@iiserkol.ac.in"
-          class="social-link"
-          aria-label="Email"
-        >
-          <i data-lucide="mail" class="social-icon"></i>
-        </a>
+    <footer class="site-foot">
+      <div class="wrap">
+        <p>&copy; <span data-year>2026</span> Shuvam Banerji Seal. Source on <a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io">GitHub</a>.</p>
+        <nav class="foot-nav" aria-label="Footer">
+          <a href="/">Home</a><a href="/pages/research.html">Research</a><a href="/pages/projects.html">Projects</a><a href="/pages/tools.html">Tools</a><a href="/pages/blog.html">Blog</a><a href="/feed.xml">RSS</a>
+        </nav>
       </div>
-      <p>
-        &copy; <span id="year"></span> Shuvam Banerji Seal
-      </p>
     </footer>
-
-    <script>
-      document.getElementById("year").textContent = new Date().getFullYear();
-      if (typeof lucide !== "undefined") lucide.createIcons();
+    <script>document.querySelectorAll("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); });</script>
+    <script type="module">
+      import { copyText, flash } from "/assets/js/list-filter.js";
+      document.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-copy]");
+        if (!b) return;
+        flash(b, (await copyText(b.dataset.copy)) ? "Copied" : "Copy failed");
+      });
     </script>
-
-    <script type="module" src="../../assets/js/main.js"></script>
-    <script type="module" src="../../assets/js/enhanced.js"></script>
+    <script type="module">
+      import { listFilter } from "/assets/js/list-filter.js";
+      const $ = (id) => document.getElementById(id);
+      $("finder").hidden = false;
+      listFilter({
+        items: document.querySelectorAll("#api-list > li"),
+        search: $("q"),
+        facets: [
+          { el: $("https"), attr: "https", param: "https" },
+          { el: $("cors"), attr: "cors", param: "cors" },
+        ],
+        status: $("status"),
+        noun: ["API", "APIs"],
+        clear: $("clear"),
+        empty: $("empty"),
+      });
+    </script>
   </body>
 </html>
