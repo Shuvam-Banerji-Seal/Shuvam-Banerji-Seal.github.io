@@ -574,13 +574,15 @@ function renderList() {
   const cols = listColumns();
   if (!cols.find((c) => c.key === S.sort.key)) S.sort = { key: "z", dir: 1 };
   const col = cols.find((c) => c.key === S.sort.key);
-  const rows = [...ELEMENTS].sort((a, b) => {
+  // The grid dims what does not match; a list is easier to read when it narrows instead.
+  const filtering = !!(S.q || S.cat || S.state);
+  const rows = ELEMENTS.filter((e) => !filtering || matches(e)).sort((a, b) => {
     const x = col.get(a);
     const y = col.get(b);
     const c = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
     return (c || a.z - b.z) * S.sort.dir;
   });
-  el.list.innerHTML = `<caption class="ct-sr">All elements. Sort by choosing a column heading.</caption><thead><tr>${cols
+  el.list.innerHTML = `<caption class="ct-sr">${filtering ? "Elements that match the search and filters" : "All elements"}. Sort by choosing a column heading.</caption><thead><tr>${cols
     .map((c) => `<th scope="col" class="${c.num ? "num" : ""}" aria-sort="${c.key === S.sort.key ? (S.sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-sort="${c.key}">${esc(c.label)}</button></th>`)
     .join("")}</tr></thead><tbody>${rows
     .map(
@@ -624,7 +626,8 @@ function writeState() {
     state: S.state,
     q: S.q,
     T: S.by === "state" && S.T !== 298 ? S.T : "",
-    view: S.view === "list" ? "list" : "",
+    // A narrow screen opens in the list by default, so choosing the table has to be remembered.
+    view: S.view === "list" ? "list" : window.matchMedia("(max-width: 700px)").matches ? "table" : "",
   });
 }
 

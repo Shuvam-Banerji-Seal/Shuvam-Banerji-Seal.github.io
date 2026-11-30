@@ -437,6 +437,9 @@
 .ct-page sup {
   line-height: 0;
 }
+.ct-nw {
+  white-space: nowrap;
+}
 .ct-formula sub,
 .ct-formula sup {
   font-size: 0.7em;
@@ -446,6 +449,18 @@
   .ct-table th,
   .ct-table td {
     padding: 0.5rem 0.4rem;
+  }
+}
+
+/* On a phone four tabs do not fit in one row, and a scrolling row hides the rest. Wrap them. */
+@media (max-width: 480px) {
+  .ct-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .ct-tab {
+    flex: 1 1 auto;
+    text-align: center;
   }
 }
 

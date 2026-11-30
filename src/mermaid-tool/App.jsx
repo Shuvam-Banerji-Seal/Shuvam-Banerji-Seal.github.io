@@ -521,9 +521,15 @@ function App() {
     };
 
     // Handle code from visual builder
+    // The builder regenerates the diagram on every edit, so only the first
+    // takeover of hand-written code offers an Undo.
+    const lastBuilt = useRef(null);
     const handleVisualBuilderCode = (generatedCode) => {
         if (generatedCode && generatedCode.trim()) {
-            setCode(generatedCode);
+            const takingOver = code.trim() && code !== lastBuilt.current && code !== generatedCode;
+            lastBuilt.current = generatedCode;
+            if (takingOver) replaceCode(generatedCode, 'Replaced the diagram with the builder output');
+            else setCode(generatedCode);
         }
     };
 

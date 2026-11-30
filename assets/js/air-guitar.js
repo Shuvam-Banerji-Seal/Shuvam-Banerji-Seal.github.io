@@ -602,7 +602,8 @@ class AirGuitar {
     if (this.handsReady && this.results?.multiHandLandmarks) {
       this.detectPlucks(this.results.multiHandLandmarks);
       this.drawHands(this.results.multiHandLandmarks);
-      this.updateTrackingStatus(this.results.multiHandLandmarks.length);
+      // MediaPipe reports "no hands" as an empty array, not as null.
+      this.updateTrackingStatus(this.results.multiHandLandmarks.length || -1);
       this.drawTrails(now);
     } else if (this.handsReady) {
       this.updateTrackingStatus(-1);

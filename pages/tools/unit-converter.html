@@ -593,6 +593,20 @@
           flex-basis: 100%;
         }
       }
+      @media (max-width: 480px) {
+        /* The copy buttons were pushed past the edge of the table on a phone. */
+        .uc-table th,
+        .uc-table td {
+          padding: 0.5rem 0.25rem;
+        }
+        .uc-table td.num {
+          min-width: 0;
+        }
+        .uc-table .uc-ico {
+          width: 36px;
+          height: 36px;
+        }
+      }
     </style>
     <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
@@ -1276,14 +1290,14 @@
           if (!s) return { empty: true };
           let left = s;
           let right = null;
-          const strong = [...s.matchAll(/\s+(?:to|into)\s+|\s*(?:->|=>|→|=)\s*/gi)];
+          const strong = [...s.matchAll(/(?:^|\s+)(?:to|into)\s+|\s*(?:->|=>|→|=)\s*/gi)];
           const weak = [...s.matchAll(/\s+in\s+/gi)];
           const pick = strong.length ? strong[strong.length - 1] : weak.length ? weak[weak.length - 1] : null;
           if (pick) {
             left = s.slice(0, pick.index);
             right = s.slice(pick.index + pick[0].length);
           }
-          const m = left.match(/^\s*([-+]?(?:\d[\d,]*\.?\d*|\.\d+)(?:\s*(?:e|E|[×x]\s*10\^?)\s*[-+]?\d+)?)?\s*(.*?)\s*$/);
+          const m = left.match(/^\s*([-+]?(?:\d[\d,]*\.?\d*|\.\d+)(?:\s*(?:e|E|[×x]\s*10\^?)\s*[-+]?\d+|\s*\/\s*[-+]?(?:\d+\.?\d*|\.\d+))?)?\s*(.*?)\s*$/);
           const numText = m && m[1] ? m[1] : "";
           const fromText = m ? m[2] : left;
           const value = numText ? parseValue(numText) : null;
@@ -1920,6 +1934,11 @@
                   state.fi = defaultPair(r.t.cat)[0];
                 }
                 state.ti = r.t.idx;
+                // "10 to kg" must not read as kg to kg: move the source unit instead.
+                if (state.fi === state.ti) {
+                  const alt = defaultPair(CAT[state.cat])[1];
+                  state.fi = alt !== state.ti ? alt : (state.ti + 1) % CAT[state.cat].units.length;
+                }
               }
               if (r.value !== null && r.value !== undefined) state.value = String(r.value);
               state.delta = state.delta && state.cat === "temperature";

@@ -33,6 +33,11 @@ function fmt(x, digits = 4) {
   }
   return (x < 0 ? MINUS : "") + out;
 }
+const SUPERSCRIPT = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", [MINUS]: "⁻" };
+/** fmt() output as plain text, for textContent and aria-label: powers of ten become superscript characters. */
+function plain(html) {
+  return html.replace(/<sup>(.*?)<\/sup>/g, (_, e) => [...e].map((c) => SUPERSCRIPT[c] ?? c).join("")).replace(/<[^>]+>/g, "");
+}
 const tick = (v) => {
   const s = String(Number(v.toPrecision(6)));
   return s.replace("-", MINUS);
@@ -168,7 +173,7 @@ const GASES = [
     const tc = (8 * a) / (27 * R_BAR * b), pc = a / (27 * b * b), vc = 3 * b, tB = a / (R_BAR * b);
     const z = (pVw * v) / (R_BAR * t);
     const gap = ((pVw - pId) / pId) * 100;
-    summary.textContent = `At ${fmt(t, 4)} K and ${fmt(v, 4)} L/mol the van der Waals pressure is ${fmt(pVw, 4)} bar, ${Math.abs(gap) < 0.05 ? "the same as" : `${fmt(Math.abs(gap), 3)}% ${gap < 0 ? "below" : "above"}`} the ideal gas value of ${fmt(pId, 4)} bar.`;
+    summary.textContent = plain(`At ${fmt(t, 4)} K and ${fmt(v, 4)} L/mol the van der Waals pressure is ${fmt(pVw, 4)} bar, ${Math.abs(gap) < 0.05 ? "the same as" : `${fmt(Math.abs(gap), 3)}% ${gap < 0 ? "below" : "above"}`} the ideal gas value of ${fmt(pId, 4)} bar.`);
     rows(results, [
       ["Pressure, ideal gas", `${fmt(pId, 4)} bar`],
       ["Pressure, van der Waals", `${fmt(pVw, 4)} bar`],
@@ -196,7 +201,7 @@ const GASES = [
       ylim: [Math.max(dip, -0.6 * pc), ymax],
       xlabel: "Molar volume (L/mol)",
       ylabel: "Pressure (bar)",
-      label: `Pressure against molar volume at ${fmt(t, 4)} kelvin for the van der Waals gas and the ideal gas, with the critical isotherm. The marked points are at ${fmt(v, 4)} litres per mole.`,
+      label: plain(`Pressure against molar volume at ${fmt(t, 4)} kelvin for the van der Waals gas and the ideal gas, with the critical isotherm. The marked points are at ${fmt(v, 4)} litres per mole.`),
       lines: [
         { pts: curve(tc, (tt, x) => pressure(tt, x, a, b)), cls: "l3" },
         { pts: curve(t, (tt, x) => (R_BAR * tt) / x), cls: "l2" },
@@ -242,7 +247,7 @@ const GASES = [
     const eta = 1 - tc / th;
     const w = eta * qh, qc = qh - w;
     const ds = (qh * 1000) / th; // J/K
-    summary.textContent = `A Carnot engine between ${fmt(th, 4)} K and ${fmt(tc, 4)} K turns ${fmt(eta * 100, 4)}% of the heat into work: ${fmt(w, 4)} kJ from ${fmt(qh, 4)} kJ.`;
+    summary.textContent = plain(`A Carnot engine between ${fmt(th, 4)} K and ${fmt(tc, 4)} K turns ${fmt(eta * 100, 4)}% of the heat into work: ${fmt(w, 4)} kJ from ${fmt(qh, 4)} kJ.`);
     rows(results, [
       ["Efficiency <i>&eta;</i> = 1 &minus; <i>T</i><sub>c</sub>/<i>T</i><sub>h</sub>", `${fmt(eta * 100, 4)}%`],
       ["Work <i>W</i>", `${fmt(w, 4)} kJ`],
@@ -258,7 +263,7 @@ const GASES = [
       ylim: [0, th * 1.12],
       xlabel: "Entropy (J/K)",
       ylabel: "Temperature (K)",
-      label: `Temperature against entropy for a Carnot cycle between ${fmt(th, 4)} and ${fmt(tc, 4)} kelvin. The rectangle above the cold temperature is the work, ${fmt(w, 4)} kilojoules, and the area below it is the heat rejected, ${fmt(qc, 4)} kilojoules.`,
+      label: plain(`Temperature against entropy for a Carnot cycle between ${fmt(th, 4)} and ${fmt(tc, 4)} kelvin. The rectangle above the cold temperature is the work, ${fmt(w, 4)} kilojoules, and the area below it is the heat rejected, ${fmt(qc, 4)} kilojoules.`),
       areas: [
         { x0: s0, x1: s0 + ds, y0: 0, y1: tc, cls: "area2" },
         { x0: s0, x1: s0 + ds, y0: tc, y1: th, cls: "area1" },
@@ -292,7 +297,7 @@ const GASES = [
     const K = Math.exp(lnK);
     const tStar = s !== 0 && h / (s / 1000) > 0 ? h / (s / 1000) : null;
     const verdict = g < -0.05 ? "favours products (spontaneous as written)" : g > 0.05 ? "favours reactants (not spontaneous as written)" : "is at equilibrium";
-    summary.textContent = `At ${fmt(t, 5)} K, ΔG = ${fmt(g, 4).replace(/<[^>]+>/g, "")} kJ/mol, so the change ${verdict}.`;
+    summary.textContent = plain(`At ${fmt(t, 5)} K, ΔG = ${fmt(g, 4)} kJ/mol, so the change ${verdict}.`);
     rows(results, [
       ["&Delta;<i>G</i> = &Delta;<i>H</i> &minus; <i>T</i>&Delta;<i>S</i>", `${fmt(g, 4)} kJ/mol`],
       ["Equilibrium constant <i>K</i>", Math.abs(lnK) > 700 ? `e<sup>${fmt(lnK, 4)}</sup>` : fmt(K, 4)],
@@ -308,7 +313,7 @@ const GASES = [
       ylim: [lo - pad, hi + pad],
       xlabel: "Temperature (K)",
       ylabel: "ΔG (kJ/mol)",
-      label: `Gibbs energy change against temperature from ${t0} to ${t1} kelvin. At ${fmt(t, 5)} kelvin it is ${fmt(g, 4)} kilojoules per mole${tStar ? `, and it crosses zero at ${fmt(tStar, 4)} kelvin` : ""}.`,
+      label: plain(`Gibbs energy change against temperature from ${t0} to ${t1} kelvin. At ${fmt(t, 5)} kelvin it is ${fmt(g, 4)} kilojoules per mole${tStar ? `, and it crosses zero at ${fmt(tStar, 4)} kelvin` : ""}.`),
       lines: [
         { pts: [[t0, 0], [t1, 0]], cls: "l3" },
         { pts: [[t0, h - (t0 * s) / 1000], [t1, h - (t1 * s) / 1000]], cls: "l1" },
@@ -385,7 +390,7 @@ const GASES = [
     const u = eMean * CM1_KJ; // kJ/mol
     const sOverR = Math.log(q) + (C2 * eMean) / t;
     const top = pop.indexOf(Math.max(...pop));
-    summary.textContent = `At ${fmt(t, 5)} K the partition function is ${fmt(q, 4)}. The most populated level is at ${fmt(lv[top].e, 4)} cm⁻¹, holding ${fmt(pop[top] * 100, 3)}% of the molecules.`;
+    summary.textContent = plain(`At ${fmt(t, 5)} K the partition function is ${fmt(q, 4)}. The most populated level is at ${fmt(lv[top].e, 4)} cm⁻¹, holding ${fmt(pop[top] * 100, 3)}% of the molecules.`);
     rows(results, [
       ["Partition function <i>q</i>", fmt(q, 5)],
       ["Mean energy &#10216;<i>&epsilon;</i>&#10217;", `${fmt(eMean, 4)} cm<sup>&minus;1</sup> (${fmt(u, 4)} kJ/mol)`],
@@ -411,7 +416,7 @@ const GASES = [
       ylim: log ? [floor, 0] : [0, Math.max(...pop) * 1.1],
       xlabel: "Level energy (cm⁻¹)",
       ylabel: "Fraction of molecules",
-      label: `Bar chart of the fraction of molecules in each of ${n} levels at ${fmt(t, 5)} kelvin. The most populated level is at ${fmt(lv[top].e, 4)} wavenumbers.`,
+      label: plain(`Bar chart of the fraction of molecules in each of ${n} levels at ${fmt(t, 5)} kelvin. The most populated level is at ${fmt(lv[top].e, 4)} wavenumbers.`),
       xticks,
       yticks: yTicks || undefined,
       bars: pop.map((y, i) => ({ x: i, y: ymap(y), w: barW })),

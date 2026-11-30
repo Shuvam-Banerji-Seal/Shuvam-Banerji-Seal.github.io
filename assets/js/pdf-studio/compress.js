@@ -58,6 +58,37 @@ function components(L, ctx, dict) {
   return 0;
 }
 
+/**
+ * A copy of a JPEG without its EXIF block. PDF readers ignore the EXIF
+ * orientation tag, but createImageBitmap obeys it. Decoding the raw file would
+ * turn a photo (and swap its width and height) relative to how the PDF draws
+ * it, so the tag is removed before decoding. Re-encoding drops EXIF anyway.
+ */
+function withoutExif(bytes) {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return new Blob([bytes], { type: "image/jpeg" });
+  const parts = [bytes.subarray(0, 2)];
+  let off = 2;
+  while (off + 4 <= bytes.length && bytes[off] === 0xff) {
+    const marker = bytes[off + 1];
+    if (marker === 0xda) break; // start of scan: the rest is picture data
+    if (marker === 0xff) {
+      off++; // fill byte
+      continue;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd9)) {
+      parts.push(bytes.subarray(off, off + 2)); // markers that carry no length
+      off += 2;
+      continue;
+    }
+    const end = off + 2 + ((bytes[off + 2] << 8) | bytes[off + 3]);
+    const isExif = marker === 0xe1 && bytes[off + 4] === 0x45 && bytes[off + 5] === 0x78 && bytes[off + 6] === 0x69 && bytes[off + 7] === 0x66;
+    if (!isExif) parts.push(bytes.subarray(off, end));
+    off = end;
+  }
+  parts.push(bytes.subarray(Math.min(off, bytes.length)));
+  return new Blob(parts, { type: "image/jpeg" });
+}
+
 async function shrinkImages(file, level, { set, check }) {
   const L = await libs.pdflib();
   const { PDFDocument, PDFName, PDFArray, PDFRawStream } = L;
@@ -86,7 +117,7 @@ async function shrinkImages(file, level, { set, check }) {
     set(5 + (85 * i) / targets.length, `Image ${i + 1} of ${targets.length}`);
     const [ref, obj] = targets[i];
     try {
-      const bmp = await createImageBitmap(new Blob([obj.contents], { type: "image/jpeg" }));
+      const bmp = await createImageBitmap(withoutExif(obj.contents));
       const k = Math.min(1, preset.maxSide / Math.max(bmp.width, bmp.height));
       const w = Math.max(1, Math.round(bmp.width * k));
       const hh = Math.max(1, Math.round(bmp.height * k));

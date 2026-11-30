@@ -268,7 +268,7 @@ export async function checkPdf(file, max = MAX_PDF_SIZE) {
 }
 
 // ---------- Drop zones ----------
-const zones = new Map(); // pane id -> { handle, el }
+const zones = new Map(); // mode id -> { handle, el }
 let activePane = "compress";
 export const setActivePane = (id) => {
   activePane = id;
@@ -285,7 +285,7 @@ export function dropZone({ drop, input, accept = "pdf", multiple = false, label,
     const all = [...list];
     const ok = all.filter(test);
     if (!ok.length) {
-      if (all.length) notify(`That is not a ${noun} file.`, "error");
+      if (all.length) notify(`That is not ${accept === "pdf" ? "a" : "an"} ${noun} file.`, "error");
       return;
     }
     if (ok.length < all.length) notify(`Skipped ${all.length - ok.length} file(s) that are not ${noun}s.`, "info");
@@ -324,8 +324,10 @@ export function dropZone({ drop, input, accept = "pdf", multiple = false, label,
     handle(e.dataTransfer.files);
   });
 
+  // Keyed by mode id ("split"), the same id setActivePane gets; the pane element id is "pane-split".
   const pane = drop.closest(".mode-pane");
-  if (pane && !zones.has(pane.id)) zones.set(pane.id, { handle, el: drop });
+  const modeId = pane ? pane.id.replace(/^pane-/, "") : "";
+  if (modeId && !zones.has(modeId)) zones.set(modeId, { handle, el: drop });
   return { handle, setHasFile: (v) => drop.classList.toggle("has-file", v) };
 }
 

@@ -239,11 +239,11 @@ function renderStoich() {
           : "";
       return `<tr data-row="${i}">
         <th scope="row"><span class="ct-formula">${sp.html}</span> <span class="ct-muted ct-small">${reactant ? "reactant" : "product"}</span></th>
-        <td class="num">${coef}</td>
-        <td class="num">${sp.electron ? "n/a" : sp.mass.toFixed(3)}</td>
-        <td>${input}</td>
-        <td class="num" data-used="${i}"></td>
-        <td class="num" data-left="${i}"></td>
+        <td class="num" data-label="Coefficient">${coef}</td>
+        <td class="num" data-label="Molar mass (g/mol)">${sp.electron ? "n/a" : sp.mass.toFixed(3)}</td>
+        <td data-label="Available (g)">${input}</td>
+        <td class="num" data-label="Used or formed (g)" data-used="${i}"></td>
+        <td class="num" data-label="Left over (g)" data-left="${i}"></td>
       </tr>`;
     })
     .join("");

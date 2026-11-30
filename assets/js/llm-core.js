@@ -423,9 +423,12 @@ export async function runChat(opts) {
       }
       throw err;
     }
-    const out = wantStream && res.body
-      ? await readStream(p, res, opts, t0)
-      : await readJson(p, res, opts, t0);
+    // A proxy or an endpoint that ignores "stream" answers with plain JSON (or
+    // an HTML error page) instead of an event stream: read that as a whole so
+    // it is parsed, or reported, instead of looking like an empty reply.
+    const ctype = (res.headers.get("content-type") || "").toLowerCase();
+    const asStream = wantStream && res.body && !/^application\/json|^text\/html/.test(ctype);
+    const out = asStream ? await readStream(p, res, opts, t0) : await readJson(p, res, opts, t0);
     out.notes = notes;
     return out;
   }

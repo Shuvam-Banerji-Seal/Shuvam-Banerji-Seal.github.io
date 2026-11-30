@@ -284,7 +284,7 @@ function makeSubstanceControls(host, prefix, kinds, defaults) {
 
   function fillNames() {
     const kind = kindSel.value;
-    const opts = SUBSTANCES.filter((s) => s.kind === kind || (kind === "weak-acid" && s.id === "H2SO4" && false));
+    const opts = SUBSTANCES.filter((s) => s.kind === kind);
     nameSel.innerHTML = opts.map((s) => `<option value="${s.id}">${s.label}</option>`).join("");
     if (kind !== "salt") nameSel.insertAdjacentHTML("beforeend", `<option value="custom">Custom...</option>`);
     onName();

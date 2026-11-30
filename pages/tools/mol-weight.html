@@ -262,6 +262,34 @@
         .mw-name {
           display: none;
         }
+        /* Three columns do not fit a phone: show each row of the syntax guide as a small card. */
+        .mw-syntax,
+        .mw-syntax tbody,
+        .mw-syntax tr,
+        .mw-syntax td {
+          display: block;
+        }
+        .mw-syntax thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        .mw-syntax tr {
+          padding: 0.75rem 0;
+          border-bottom: 1px solid var(--rule);
+        }
+        .mw-syntax tr:last-child {
+          border-bottom: 0;
+        }
+        .ct-table.mw-syntax td {
+          padding: 0.125rem 0;
+          border: 0;
+        }
+        .mw-syntax td:first-child {
+          white-space: normal;
+        }
       }
     </style>
     <link rel="stylesheet" href="../../assets/css/element.css" />

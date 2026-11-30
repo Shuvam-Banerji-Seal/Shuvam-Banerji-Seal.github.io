@@ -110,7 +110,7 @@
   padding: 4px 0;
   background: none;
   border: 0;
-  color: var(--nitrogen);
+  color: var(--nitrogen-hover); /* --nitrogen is 4.4:1 on the side panel; this clears 4.5:1 */
   font: 500 0.875rem/1.3 var(--font-body);
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -128,6 +128,9 @@
   min-height: 0;
   background: var(--surface-2);
   border-right: 1px solid var(--rule);
+}
+.llm-side-close {
+  display: none;
 }
 .llm-side-top {
   display: grid;
@@ -692,7 +695,8 @@
   margin: 0;
   padding: 12px;
   overflow-x: auto;
-  background: none;
+  /* --surface, not --surface-2: the token colours below only clear 4.5:1 there */
+  background: var(--surface);
   border: 0;
 }
 .code-block code {
@@ -926,9 +930,15 @@
 .cmp-col header {
   margin-bottom: 10px;
 }
-.cmp-col h3 {
+/* h2 for a valid outline under the page h1, set like the small heading it replaced */
+.cmp-col h2 {
   margin: 0;
+  font-family: var(--font-body);
   font-size: 0.9375rem;
+  font-stretch: 100%;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 .cmp-stats {
@@ -968,6 +978,9 @@
   }
   .llm-side-toggle {
     display: inline-flex !important;
+  }
+  .llm-side-close {
+    display: inline-flex;
   }
 }
 @media (max-width: 720px) {

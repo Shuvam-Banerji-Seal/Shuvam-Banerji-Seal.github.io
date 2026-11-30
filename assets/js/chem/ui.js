@@ -132,7 +132,8 @@ export function sci(x, decimals = 2) {
     .split("")
     .map((c) => (c === "-" ? "⁻" : "⁰¹²³⁴⁵⁶⁷⁸⁹"[+c]))
     .join("");
-  return { html: `${mant}×10<sup>${e}</sup>`, text: `${mant}×10${sup}` };
+  // The nowrap span keeps "1.31×10⁻³" on one line, so a narrow tile breaks before the unit instead.
+  return { html: `<span class="ct-nw">${mant}×10<sup>${e}</sup></span>`, text: `${mant}×10${sup}` };
 }
 
 export function refreshIcons() {

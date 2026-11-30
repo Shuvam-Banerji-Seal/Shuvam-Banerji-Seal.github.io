@@ -253,6 +253,11 @@ export async function mountLLM(root, cfg) {
     return state.conv;
   }
 
+  function closeSide() {
+    app.classList.remove("side-open");
+    $("#side-toggle").setAttribute("aria-expanded", "false");
+  }
+
   function stopIfBusy() {
     if (state.busy && state.abort) state.abort.abort();
   }
@@ -265,7 +270,7 @@ export async function mountLLM(root, cfg) {
     renderChips();
     renderThread();
     renderConvList();
-    app.classList.remove("side-open");
+    closeSide();
     setView("chat");
   }
 
@@ -277,7 +282,7 @@ export async function mountLLM(root, cfg) {
     renderChips();
     renderThread();
     renderConvList();
-    app.classList.remove("side-open");
+    closeSide();
     setView("chat");
     ui.input.focus();
   }
@@ -628,7 +633,7 @@ export async function mountLLM(root, cfg) {
         else live.art.remove();
       } else {
         const p = err && err.partial;
-        if (p && p.text.trim()) commit(p, { stopped: true });
+        if (p && p.text.trim()) commit(p, { stopped: true, failed: true });
         else live.art.remove();
         if (visible() || state.conv === conv)
           showNotice(err && err.message ? err.message : "Something went wrong.", {
@@ -717,7 +722,18 @@ export async function mountLLM(root, cfg) {
       return;
     }
     if (t.hasAttribute("data-act-open-settings")) return openSettings(true);
-    if (t.hasAttribute("data-act-retry")) return generate();
+    if (t.hasAttribute("data-act-retry")) {
+      // A reply that broke off on an error is kept for reading, but a retry must
+      // not send it back to the model as if it were a finished answer.
+      const c = state.conv;
+      const last = c && c.messages[c.messages.length - 1];
+      if (last && last.role === "assistant" && last.meta && last.meta.failed && !state.busy) {
+        c.messages.pop();
+        persistConvs();
+        renderThread();
+      }
+      return generate();
+    }
     const act = t.dataset.act;
     if (!act) return;
     const art = t.closest(".msg");
@@ -842,8 +858,8 @@ export async function mountLLM(root, cfg) {
     if (e.key === "Escape") {
       if (!ui.settings.hidden) closeSettings();
       else if (app.classList.contains("side-open")) {
-        app.classList.remove("side-open");
-        $("#side-toggle").setAttribute("aria-expanded", "false");
+        closeSide();
+        $("#side-toggle").focus();
       } else if (state.busy) stopIfBusy();
     }
   });
@@ -1044,9 +1060,18 @@ export async function mountLLM(root, cfg) {
       const ids = await listModels(id, getKey(id));
       if (!ids.length) throw new Error("The provider returned no models for this key.");
       S.loaded[id] = ids;
+      // The built-in default may not be offered to this key. Without a choice
+      // of the user's own the select would show nothing, so pick a listed model.
+      let picked = "";
+      if (!S.models[id] && !ids.includes(PROVIDERS[id].models[0])) {
+        picked = ids[0];
+        S.models[id] = picked;
+      }
       if (id === S.provider) {
         fillModels();
-        ui.modelsNote.textContent = `Loaded ${ids.length} models from ${PROVIDERS[id].name}.`;
+        refreshSamplingHint();
+        refreshSummary();
+        ui.modelsNote.textContent = `Loaded ${ids.length} models from ${PROVIDERS[id].name}.` + (picked ? ` ${PROVIDERS[id].models[0]} is not available to this key, so ${picked} is selected.` : "");
       }
       persistSettings();
     } catch (err) {
@@ -1236,6 +1261,13 @@ export async function mountLLM(root, cfg) {
   $("#side-toggle").addEventListener("click", () => {
     const open = app.classList.toggle("side-open");
     $("#side-toggle").setAttribute("aria-expanded", String(open));
+    if (open) $("#side-close").focus({ preventScroll: true });
+  });
+  // On narrow screens the chat list is a drawer that covers the toggle button,
+  // so it needs its own way out.
+  $("#side-close").addEventListener("click", () => {
+    closeSide();
+    $("#side-toggle").focus();
   });
 
   function clearChat() {
@@ -1338,7 +1370,10 @@ export async function mountLLM(root, cfg) {
     const cc = $("#cmp-model-custom");
     const ck = $("#cmp-key");
     if (!S.cmp.provider || !providerIds.includes(S.cmp.provider)) {
-      S.cmp.provider = providerIds.find((id) => id !== S.provider) || S.provider;
+      // Skip the demo-only provider unless the site supplies a key for it:
+      // visitors have none, so it would be a dead default for model B.
+      const usable = (id) => id !== S.provider && (!PROVIDERS[id].studioOnly || PROVIDERS[id].presetKey);
+      S.cmp.provider = providerIds.find(usable) || providerIds.find((id) => id !== S.provider) || S.provider;
     }
     const cmpModel = () => S.cmp.model || PROVIDERS[S.cmp.provider].models[0];
     const fill = () => {
@@ -1542,6 +1577,7 @@ function shellHtml(studio) {
 <div class="llm panel" data-mode="${studio ? "studio" : "chat"}">
   <aside class="llm-side" id="llm-side" aria-label="Chats">
     <div class="llm-side-top">
+      <button type="button" class="btn llm-side-close" id="side-close">Close chat list</button>
       <button type="button" class="btn btn-primary" id="new-chat-btn">New chat</button>
       <input type="search" id="conv-search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" />
     </div>
@@ -1685,12 +1721,12 @@ function shellHtml(studio) {
       </div>
       <div class="cmp-cols">
         <section class="cmp-col" aria-labelledby="cmp-a-title">
-          <header><h3 id="cmp-a-title">Model A</h3><p class="cmp-stats" id="cmp-a-stats"></p></header>
+          <header><h2 id="cmp-a-title">Model A</h2><p class="cmp-stats" id="cmp-a-stats"></p></header>
           <div class="msg-body" id="cmp-a-body"></div>
           <div class="cmp-actions" id="cmp-a-actions" hidden><button type="button" class="msg-act" data-cmp="copy">Copy</button><button type="button" class="msg-act" data-cmp="continue">Continue in chat</button></div>
         </section>
         <section class="cmp-col" aria-labelledby="cmp-b-title">
-          <header><h3 id="cmp-b-title">Model B</h3><p class="cmp-stats" id="cmp-b-stats"></p></header>
+          <header><h2 id="cmp-b-title">Model B</h2><p class="cmp-stats" id="cmp-b-stats"></p></header>
           <div class="msg-body" id="cmp-b-body"></div>
           <div class="cmp-actions" id="cmp-b-actions" hidden><button type="button" class="msg-act" data-cmp="copy">Copy</button><button type="button" class="msg-act" data-cmp="continue">Continue in chat</button></div>
         </section>
