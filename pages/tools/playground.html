@@ -23,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Live HTML/CSS/JS playground: paste code, see it render instantly in a sandboxed iframe. Console capture, auto-run, layout presets, download, shareable links, all local."
+      content="Live HTML, CSS and JavaScript playground. Syntax-highlighted editors, a sandboxed preview, a console you can type into, starter templates, saved snippets, shareable links and file import. Everything stays in your browser."
     />
     <link
       rel="canonical"
@@ -33,7 +33,15 @@
     <meta property="og:title" content="HTML Playground - SBS Tools" />
     <meta
       property="og:description"
-      content="Paste HTML, CSS and JS — rendered live in a sandboxed frame with console capture, auto-run, layout presets, download and shareable links."
+      content="Write HTML, CSS and JavaScript and see it run in a sandboxed frame, with a console, templates, saved snippets and shareable links."
+    />
+    <meta
+      property="og:url"
+      content="https://shuvam-banerji-seal.github.io/pages/tools/playground.html"
+    />
+    <meta
+      property="og:image"
+      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
     />
     <meta name="robots" content="index, follow" />
     <title>HTML Playground - SBS Tools</title>
@@ -53,333 +61,432 @@
     <link rel="stylesheet" href="../../assets/css/mobile.css" />
     <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
     <link rel="stylesheet" href="../../assets/css/tool-page.css" />
-    <style>
-      .pg-wrap {
-        max-width: 1400px;
-        margin: 0 auto;
-        padding-top: 6rem;
-        padding-bottom: 2rem;
-      }
-      .pg-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 0.8rem;
-        margin-bottom: 1rem;
-      }
-      .pg-title {
-        font-size: 1.625rem;
-      }
-      .pg-actions {
-        display: flex;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-      }
-      .pg-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.875rem;
-        padding: 0.5rem 0.9rem;
-        background: var(--surface);
-        color: var(--ink);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        cursor: pointer;
-        transition:
-          border-color 0.15s ease,
-          background 0.15s ease;
-      }
-      .pg-btn:hover {
-        border-color: var(--ink);
-        background: var(--surface-2);
-      }
-      .pg-btn.primary {
-        background: var(--btn-primary-bg);
-        color: var(--btn-primary-text);
-        border-color: transparent;
-      }
-      .pg-btn svg {
-        width: 15px;
-        height: 15px;
-      }
-      .pg-grid {
-        display: grid;
-        gap: 0.8rem;
-        grid-template-columns: 1fr 1fr;
-        grid-template-areas: "editors preview";
-      }
-      .pg-grid[data-layout="col"] {
-        grid-template-columns: 1fr;
-        grid-template-areas: "editors" "preview";
-      }
-      .pg-editors {
-        grid-area: editors;
-        display: flex;
-        flex-direction: column;
-        gap: 0.6rem;
-        min-width: 0;
-      }
-      .pg-preview-wrap {
-        grid-area: preview;
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-      }
-      .editor-box {
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        overflow: hidden;
-        background: var(--surface);
-      }
-      .editor-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.45rem 0.8rem;
-        background: var(--surface-2);
-        border-bottom: 1px solid var(--border);
-        font-size: 0.8125rem;
-        color: var(--graphite);
-      }
-      .editor-head .lang-dot {
-        display: inline-block;
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        margin-right: 0.45rem;
-      }
-      .editor-box textarea {
-        width: 100%;
-        min-height: 130px;
-        padding: 0.8rem;
-        resize: vertical;
-        background: transparent;
-        color: var(--text-primary);
-        font-family: var(--font-mono);
-        font-size: 0.84rem;
-        line-height: 1.55;
-        border: none;
-        outline: none;
-        tab-size: 2;
-        white-space: pre;
-        overflow: auto;
-      }
-      .preview-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.45rem 0.8rem;
-        background: var(--surface-2);
-        border-bottom: 1px solid var(--border);
-        font-size: 0.8125rem;
-        color: var(--graphite);
-      }
-      .preview-frame-box {
-        position: relative;
-        background: var(--surface);
-        border-radius: 0 0 10px 10px;
-        overflow: hidden;
-        border: 1px solid var(--border);
-        border-top: none;
-        min-height: 420px;
-      }
-      #pg-frame {
-        width: 100%;
-        height: 520px;
-        border: none;
-        background: #fff; /* rendered page canvas: user HTML expects a white page */
-        display: block;
-      }
-      .console-box {
-        margin-top: 0.6rem;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        background: var(--surface);
-        overflow: hidden;
-      }
-      .console-box .console-head {
-        padding: 0.4rem 0.8rem;
-        font-size: 0.8125rem;
-        color: var(--graphite);
-        border-bottom: 1px solid var(--rule);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-      }
-      #pg-console {
-        max-height: 160px;
-        overflow-y: auto;
-        padding: 0.5rem 0.8rem;
-        font-family: var(--font-mono);
-        font-size: 0.78rem;
-      }
-      #pg-console .line {
-        padding: 0.12rem 0;
-        border-bottom: 1px dashed var(--rule);
-        word-break: break-word;
-        white-space: pre-wrap;
-      }
-      #pg-console .l-log {
-        color: var(--ink);
-      }
-      #pg-console .l-warn {
-        color: var(--ink);
-        font-weight: 600;
-      }
-      #pg-console .l-err {
-        color: var(--oxygen);
-      }
-      #pg-console .l-sys {
-        color: var(--graphite);
-      }
-      .status-chip {
-        font-size: 0.8125rem;
-        padding: 0.1rem 0.5rem;
-        border-radius: var(--r-s);
-        background: transparent;
-        color: var(--graphite);
-        border: 1px solid var(--rule);
-      }
-      .status-chip.dirty {
-        background: var(--nitrogen-wash);
-        color: var(--nitrogen);
-        border-color: var(--nitrogen);
-      }
-      @media (max-width: 900px) {
-        .pg-grid {
-          grid-template-columns: 1fr;
-          grid-template-areas: "editors" "preview";
-        }
-        #pg-frame {
-          height: 420px;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="../../assets/css/playground.css" />
     <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
   <body>
     <div id="navbar-container"></div>
     <script type="module" src="../../assets/js/navbar.js"></script>
 
-    <main class="tool-page">
+    <main class="tool-page" id="main">
       <div class="pg-wrap">
-        <div class="pg-head">
+        <header class="pg-head">
           <h1 class="pg-title">HTML playground</h1>
-          <div class="pg-actions">
+          <p class="pg-sub">
+            Write HTML, CSS and JavaScript and watch it run in a sandboxed
+            frame. Your code stays in this browser.
+          </p>
+        </header>
+
+        <!-- Controls -->
+        <div class="pg-bar" id="pg-bar" role="toolbar" aria-label="Playground controls">
+          <button class="btn btn-primary pg-btn" id="run-btn" type="button">
+            <i data-lucide="play"></i> <span class="pg-label">Run</span>
+          </button>
+          <label class="pg-check" for="autorun-toggle">
+            <input type="checkbox" id="autorun-toggle" checked />
+            Auto-run
+          </label>
+
+          <label class="pg-select-wrap" for="tpl-select">
+            <span class="pg-vh">Starter templates</span>
+            <select id="tpl-select" class="pg-select">
+              <option value="">Templates</option>
+              <option value="blank">Blank page</option>
+              <option value="hello">Hello button</option>
+              <option value="flex">Flexbox layout</option>
+              <option value="grid">CSS grid gallery</option>
+              <option value="canvas">Canvas animation</option>
+              <option value="fetch">Fetch JSON</option>
+              <option value="form">Form validation</option>
+              <option value="audio">Web Audio beep</option>
+            </select>
+          </label>
+
+          <div class="pg-pop-wrap">
             <button
-              class="pg-btn"
+              class="btn pg-btn"
+              id="libs-btn"
+              type="button"
+              aria-expanded="false"
+              aria-controls="libs-pop"
+            >
+              <span class="pg-label">Libraries</span>
+              <span class="pg-count" id="libs-count" hidden></span>
+              <i data-lucide="chevron-down"></i>
+            </button>
+            <div class="pg-pop" id="libs-pop" role="group" aria-label="Libraries" hidden>
+              <p class="pg-hint">
+                Ticked libraries are added to the preview and load from
+                cdn.jsdelivr.net each time it runs.
+              </p>
+              <ul class="pg-checklist" id="libs-list"></ul>
+            </div>
+          </div>
+
+          <div class="pg-pop-wrap">
+            <button
+              class="btn pg-btn"
+              id="snip-btn"
+              type="button"
+              aria-expanded="false"
+              aria-controls="snip-pop"
+            >
+              <span class="pg-label">Snippets</span>
+              <span class="pg-count" id="snip-count" hidden></span>
+              <i data-lucide="chevron-down"></i>
+            </button>
+            <div class="pg-pop" id="snip-pop" role="group" aria-label="Saved snippets" hidden>
+              <form class="pg-pop-row" id="snip-form">
+                <label class="pg-vh" for="snip-name">Snippet name</label>
+                <input
+                  type="text"
+                  id="snip-name"
+                  class="pg-input"
+                  maxlength="60"
+                  autocomplete="off"
+                  placeholder="Name this snippet"
+                />
+                <button class="btn btn-primary pg-btn" type="submit">Save</button>
+              </form>
+              <ul class="pg-snips" id="snip-list"></ul>
+              <p class="pg-hint" id="snip-empty">
+                No saved snippets yet. Snippets stay in this browser.
+              </p>
+              <button class="btn pg-btn" id="restore-backup" type="button" hidden>
+                Restore the code from before the last replace
+              </button>
+            </div>
+          </div>
+
+          <span class="pg-spacer"></span>
+
+          <button
+            class="btn pg-btn pg-more"
+            id="more-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="pg-actions"
+          >
+            <span class="pg-label">More</span>
+            <i data-lucide="chevron-down"></i>
+          </button>
+          <div class="pg-actions" id="pg-actions">
+            <button
+              class="btn pg-btn"
               id="layout-btn"
+              type="button"
+              aria-pressed="false"
               title="Stack editors above preview"
             >
-              <i data-lucide="rows-3"></i> Layout
+              <i data-lucide="rows-3"></i> <span class="pg-label">Layout</span>
             </button>
-            <button class="pg-btn" id="copy-link-btn">
-              <i data-lucide="link"></i> Copy link
+            <button class="btn pg-btn" id="copy-link-btn" type="button">
+              <i data-lucide="link"></i> <span class="pg-label">Copy link</span>
             </button>
-            <button class="pg-btn" id="download-btn">
-              <i data-lucide="download"></i> Download
+            <button class="btn pg-btn" id="download-btn" type="button">
+              <i data-lucide="download"></i> <span class="pg-label">Download</span>
             </button>
-            <button class="pg-btn" id="clear-btn">
-              <i data-lucide="trash-2"></i> Clear
+            <button class="btn pg-btn" id="import-btn" type="button">
+              <i data-lucide="upload"></i> <span class="pg-label">Import</span>
             </button>
-            <button class="pg-btn primary" id="run-btn">
-              <i data-lucide="play"></i> Run
+            <input
+              type="file"
+              id="import-file"
+              accept=".html,.htm,.css,.js,.mjs,.txt,text/html,text/css,text/javascript"
+              multiple
+              hidden
+            />
+            <button class="btn pg-btn" id="clear-btn" type="button">
+              <i data-lucide="trash-2"></i> <span class="pg-label">Clear</span>
             </button>
+            <button
+              class="btn pg-btn"
+              id="help-btn"
+              type="button"
+              aria-expanded="false"
+              aria-controls="help-pop"
+              title="Keyboard shortcuts"
+            >
+              <i data-lucide="keyboard"></i> <span class="pg-label pg-label-sr">Shortcuts</span>
+            </button>
+          </div>
+
+          <div class="pg-pop pg-pop-right" id="help-pop" role="group" aria-label="Keyboard shortcuts" hidden>
+            <dl class="pg-keys">
+              <dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt>
+              <dd>Run the code</dd>
+              <dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt>
+              <dd>Download as an HTML file</dd>
+              <dt><kbd>Ctrl</kbd> <kbd>/</kbd></dt>
+              <dd>Comment or uncomment the selected lines</dd>
+              <dt><kbd>Tab</kbd> and <kbd>Shift</kbd> <kbd>Tab</kbd></dt>
+              <dd>Indent or outdent (works on several lines)</dd>
+              <dt><kbd>Esc</kbd> then <kbd>Tab</kbd></dt>
+              <dd>Leave the editor with the keyboard</dd>
+              <dt><kbd>Left</kbd> <kbd>Right</kbd></dt>
+              <dd>Move the divider when it has focus (hold Shift for bigger steps)</dd>
+              <dt><kbd>Up</kbd> <kbd>Down</kbd></dt>
+              <dd>Recall earlier expressions in the console input</dd>
+            </dl>
+            <p class="pg-hint">
+              On a Mac, use Cmd instead of Ctrl. Brackets, quotes and HTML
+              tags close themselves; press Backspace to remove a pair.
+            </p>
           </div>
         </div>
 
-        <div class="pg-grid" id="pg-grid">
-          <div class="pg-editors">
-            <div class="editor-box">
-              <div class="editor-head">
-                <span
-                  ><span class="lang-dot" style="background: #e34c26"></span
-                  >HTML</span
-                >
+        <!-- Messages: shared link loaded, undo, link too long, errors -->
+        <div class="pg-notice" id="pg-notice" role="status" hidden></div>
+
+        <!-- Narrow screens show one panel at a time -->
+        <div class="pg-tabs" id="pg-tabs" role="tablist" aria-label="Editor and preview panels">
+          <button class="pg-tab" id="tab-html" role="tab" type="button" data-tab="html" aria-selected="true" aria-controls="pane-html">HTML</button>
+          <button class="pg-tab" id="tab-css" role="tab" type="button" data-tab="css" aria-selected="false" tabindex="-1" aria-controls="pane-css">CSS</button>
+          <button class="pg-tab" id="tab-js" role="tab" type="button" data-tab="js" aria-selected="false" tabindex="-1" aria-controls="pane-js">JS</button>
+          <button class="pg-tab" id="tab-preview" role="tab" type="button" data-tab="preview" aria-selected="false" tabindex="-1" aria-controls="pane-preview">Preview</button>
+        </div>
+
+        <div class="pg-grid" id="pg-grid" data-tab="html">
+          <div class="pg-editors" id="pg-editors">
+            <div class="pg-ed" id="pane-html" data-lang="html" role="group" aria-labelledby="name-html">
+              <div class="pg-ed-head">
+                <h2 class="pg-ed-name" id="name-html">HTML</h2>
+                <span class="pg-pos" id="pos-html">Ln 1, Col 1</span>
                 <span class="status-chip" id="chip-html">synced</span>
               </div>
-              <textarea
-                id="ed-html"
-                spellcheck="false"
-                aria-label="HTML editor"
-              ></textarea>
+              <div class="pg-code">
+                <div class="pg-gutter" aria-hidden="true"></div>
+                <div class="pg-text">
+                  <pre class="pg-hl" aria-hidden="true"></pre>
+                  <textarea
+                    id="ed-html"
+                    class="pg-ta"
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    wrap="off"
+                    aria-label="HTML editor"
+                    aria-describedby="pg-esc-hint"
+                  ></textarea>
+                </div>
+              </div>
             </div>
-            <div class="editor-box">
-              <div class="editor-head">
-                <span
-                  ><span class="lang-dot" style="background: #563d7c"></span
-                  >CSS</span
-                >
+
+            <div class="pg-ed" id="pane-css" data-lang="css" role="group" aria-labelledby="name-css">
+              <div class="pg-ed-head">
+                <h2 class="pg-ed-name" id="name-css">CSS</h2>
+                <span class="pg-pos" id="pos-css">Ln 1, Col 1</span>
                 <span class="status-chip" id="chip-css">synced</span>
               </div>
-              <textarea
-                id="ed-css"
-                spellcheck="false"
-                aria-label="CSS editor"
-              ></textarea>
+              <div class="pg-code">
+                <div class="pg-gutter" aria-hidden="true"></div>
+                <div class="pg-text">
+                  <pre class="pg-hl" aria-hidden="true"></pre>
+                  <textarea
+                    id="ed-css"
+                    class="pg-ta"
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    wrap="off"
+                    aria-label="CSS editor"
+                    aria-describedby="pg-esc-hint"
+                  ></textarea>
+                </div>
+              </div>
             </div>
-            <div class="editor-box">
-              <div class="editor-head">
-                <span
-                  ><span class="lang-dot" style="background: #f1e05a"></span
-                  >JS</span
-                >
+
+            <div class="pg-ed" id="pane-js" data-lang="js" role="group" aria-labelledby="name-js">
+              <div class="pg-ed-head">
+                <h2 class="pg-ed-name" id="name-js">JavaScript</h2>
+                <span class="pg-pos" id="pos-js">Ln 1, Col 1</span>
                 <span class="status-chip" id="chip-js">synced</span>
               </div>
-              <textarea
-                id="ed-js"
-                spellcheck="false"
-                aria-label="JavaScript editor"
-              ></textarea>
+              <div class="pg-code">
+                <div class="pg-gutter" aria-hidden="true"></div>
+                <div class="pg-text">
+                  <pre class="pg-hl" aria-hidden="true"></pre>
+                  <textarea
+                    id="ed-js"
+                    class="pg-ta"
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    wrap="off"
+                    aria-label="JavaScript editor"
+                    aria-describedby="pg-esc-hint"
+                  ></textarea>
+                </div>
+              </div>
+            </div>
+            <p class="pg-vh" id="pg-esc-hint">
+              Press Escape, then Tab, to move focus out of the editor.
+            </p>
+          </div>
+
+          <div
+            class="pg-split"
+            id="pg-split"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize editors and preview"
+            aria-valuemin="20"
+            aria-valuemax="80"
+            aria-valuenow="50"
+            tabindex="0"
+          ></div>
+
+          <div class="pg-right">
+            <div class="pg-preview" id="pane-preview" role="group" aria-labelledby="name-preview">
+              <div class="pg-pv-head">
+                <h2 class="pg-ed-name" id="name-preview">Preview</h2>
+                <span class="pg-pos" id="render-info">Not run yet</span>
+                <span class="pg-spacer"></span>
+                <div class="pg-seg" id="pg-device" role="group" aria-label="Preview width">
+                  <button type="button" class="pg-seg-btn" data-w="fit" aria-pressed="true">Fit</button>
+                  <button type="button" class="pg-seg-btn" data-w="375" aria-pressed="false" aria-label="Phone width, 375 pixels">375</button>
+                  <button type="button" class="pg-seg-btn" data-w="768" aria-pressed="false" aria-label="Tablet width, 768 pixels">768</button>
+                  <button type="button" class="pg-seg-btn" data-w="1280" aria-pressed="false" aria-label="Desktop width, 1280 pixels">1280</button>
+                </div>
+                <button class="btn pg-btn pg-icon" id="reload-btn" type="button" aria-label="Reload preview" title="Reload preview">
+                  <i data-lucide="refresh-cw"></i>
+                </button>
+                <button class="btn pg-btn pg-icon" id="newtab-btn" type="button" aria-label="Open preview in a new tab" title="Open preview in a new tab">
+                  <i data-lucide="external-link"></i>
+                </button>
+                <button class="btn pg-btn pg-icon" id="fullscreen-btn" type="button" aria-label="Full screen preview" title="Full screen preview">
+                  <i data-lucide="maximize"></i>
+                </button>
+              </div>
+              <div class="pg-frame-wrap" id="pg-frame-wrap">
+                <iframe
+                  id="pg-frame"
+                  title="Live preview"
+                  sandbox="allow-scripts allow-modals allow-forms allow-popups"
+                ></iframe>
+              </div>
+            </div>
+
+            <div class="pg-console-box" id="console-box" role="group" aria-labelledby="console-title">
+              <div class="pg-con-head">
+                <h2 class="pg-ed-name" id="console-title">Console</h2>
+                <span class="pg-pos" id="console-count" role="status"></span>
+                <span class="pg-spacer"></span>
+                <button class="btn pg-btn pg-btn-sm" id="console-clear-btn" type="button">Clear</button>
+                <button
+                  class="btn pg-btn pg-icon pg-btn-sm"
+                  id="console-toggle"
+                  type="button"
+                  aria-expanded="true"
+                  aria-controls="console-body"
+                  aria-label="Hide console"
+                  title="Hide console"
+                >
+                  <i data-lucide="chevron-down"></i>
+                </button>
+                <div class="pg-con-opts">
+                  <div class="pg-seg" id="console-filter" role="group" aria-label="Filter console output">
+                    <button type="button" class="pg-seg-btn" data-filter="all" aria-pressed="true">All</button>
+                    <button type="button" class="pg-seg-btn" data-filter="log" aria-pressed="false">Logs</button>
+                    <button type="button" class="pg-seg-btn" data-filter="warn" aria-pressed="false">Warnings</button>
+                    <button type="button" class="pg-seg-btn" data-filter="error" aria-pressed="false">Errors</button>
+                  </div>
+                  <label class="pg-check" for="keep-logs">
+                    <input type="checkbox" id="keep-logs" /> Keep logs
+                  </label>
+                  <label class="pg-check" for="show-times">
+                    <input type="checkbox" id="show-times" /> Times
+                  </label>
+                </div>
+              </div>
+              <div class="pg-con-body" id="console-body">
+                <div
+                  id="pg-console"
+                  data-filter="all"
+                  role="log"
+                  aria-live="off"
+                  aria-label="Console output"
+                  tabindex="0"
+                ></div>
+                <form class="pg-eval" id="eval-form" autocomplete="off">
+                  <label class="pg-vh" for="pg-eval">Evaluate JavaScript in the preview</label>
+                  <span class="pg-prompt" aria-hidden="true">&gt;</span>
+                  <input
+                    type="text"
+                    id="pg-eval"
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    placeholder="Evaluate an expression and press Enter"
+                  />
+                </form>
+              </div>
             </div>
           </div>
 
-          <div class="pg-preview-wrap">
-            <div class="preview-frame-box">
-              <div class="preview-head">
-                <span>Preview (sandboxed)</span>
-                <span id="render-info">Not run yet</span>
-              </div>
-              <iframe
-                id="pg-frame"
-                title="Live preview"
-                sandbox="allow-scripts allow-modals allow-forms allow-popups"
-              ></iframe>
-            </div>
-            <div class="console-box">
-              <div class="console-head">
-                <span>Console</span>
-                <button
-                  class="pg-btn"
-                  id="console-clear-btn"
-                  style="padding: 0.2rem 0.55rem; font-size: 0.8125rem"
-                >
-                  Clear
-                </button>
-              </div>
-              <div id="pg-console">
-                <div class="line l-sys">› console output appears here</div>
-              </div>
-            </div>
+          <div class="pg-drop" id="pg-drop" hidden>
+            Drop an HTML, CSS or JavaScript file to load it
           </div>
         </div>
       </div>
     </main>
 
+    <dialog class="pg-dialog" id="pg-dialog" aria-labelledby="pg-dialog-title">
+      <form id="pg-dialog-form" method="dialog">
+        <h2 id="pg-dialog-title">Confirm</h2>
+        <p id="pg-dialog-body"></p>
+        <input type="text" id="pg-dialog-input" class="pg-input" maxlength="60" autocomplete="off" hidden />
+        <div class="pg-dialog-actions">
+          <button class="btn pg-btn" id="pg-dialog-cancel" type="button">Cancel</button>
+          <button class="btn btn-primary pg-btn" id="pg-dialog-ok" type="submit">OK</button>
+        </div>
+      </form>
+    </dialog>
+
     <footer>
-      <div class="container">
-        <p>
-          &copy; <span id="year"></span> Shuvam Banerji Seal
-        </p>
+      <div class="footer-social">
+        <a
+          href="https://github.com/Shuvam-Banerji-Seal"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="GitHub"
+        >
+          <i data-lucide="code-2" class="social-icon"></i>
+        </a>
+        <a
+          href="https://linkedin.com/in/mastersbs"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="LinkedIn"
+        >
+          <i data-lucide="briefcase" class="social-icon"></i>
+        </a>
+        <a
+          href="https://orcid.org/0009-0000-0714-569X"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="ORCID"
+        >
+          <i data-lucide="award" class="social-icon"></i>
+        </a>
+        <a
+          href="mailto:sbs22ms076@iiserkol.ac.in"
+          class="social-link"
+          aria-label="Email"
+        >
+          <i data-lucide="mail" class="social-icon"></i>
+        </a>
       </div>
+      <p>&copy; <span id="year"></span> Shuvam Banerji Seal</p>
     </footer>
 
     <script type="module" src="../../assets/js/playground.js"></script>
-    <script>
-      if (typeof lucide !== "undefined") lucide.createIcons();
-      document.getElementById("year").textContent = new Date().getFullYear();
-    </script>
   </body>
 </html>

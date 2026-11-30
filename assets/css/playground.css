@@ -1,0 +1,1128 @@
+/* ================================================================
+   HTML playground (pages/tools/playground.html, assets/js/playground.js)
+   Tokens only. Spec: plans/design-element.md
+   ================================================================ */
+
+.pg-wrap {
+  width: 100%;
+  margin: 0 auto;
+  padding: 1.25rem 0 2.5rem;
+}
+@media (min-width: 900px) {
+  .pg-wrap {
+    width: var(--container);
+  }
+}
+
+.pg-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Heading ---------- */
+.pg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 1rem;
+}
+.pg-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  line-height: 1;
+}
+.pg-sub {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--graphite);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Toolbar ---------- */
+.pg-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.pg-spacer {
+  flex: 1 1 0;
+}
+.btn.pg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.pg-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.btn.pg-btn-sm {
+  min-height: 30px;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8125rem;
+}
+.btn.pg-icon {
+  padding-inline: 0.55rem;
+}
+.pg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  font-size: 0.875rem;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pg-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--nitrogen);
+}
+.pg-count[hidden] {
+  display: none;
+}
+.pg-count {
+  display: inline-block;
+  padding: 0 0.35rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--graphite);
+}
+.pg-select-wrap {
+  display: inline-flex;
+}
+.pg-select,
+.pg-input {
+  min-height: 36px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-m);
+}
+.pg-select {
+  width: auto;
+  max-width: 100%;
+  cursor: pointer;
+}
+.pg-input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+/* Secondary actions: inline on wide screens, a menu on narrow ones. */
+.pg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.btn.pg-more {
+  display: none;
+}
+
+/* ---------- Popovers (float above the page, so they may lift) ---------- */
+.pg-pop-wrap {
+  position: relative;
+}
+.pg-pop {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(340px, calc(100vw - 2rem));
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-l);
+  box-shadow: var(--lift);
+  font-size: 0.875rem;
+}
+.pg-pop[hidden] {
+  display: none;
+}
+.pg-pop-right {
+  left: auto;
+  right: 0;
+  width: min(420px, calc(100vw - 2rem));
+}
+.pg-pop-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.pg-hint {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--graphite);
+}
+.pg-checklist,
+.pg-snips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-checklist label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.35rem 0.25rem;
+  border-radius: var(--r-s);
+  cursor: pointer;
+}
+.pg-checklist label:hover {
+  background: var(--surface-2);
+}
+.pg-checklist input {
+  accent-color: var(--nitrogen);
+  flex: none;
+}
+.pg-checklist small {
+  display: block;
+  color: var(--graphite);
+  font-size: 0.8125rem;
+}
+.pg-snips li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0;
+  border-top: 1px solid var(--rule);
+}
+.pg-snips li:first-child {
+  border-top: 0;
+}
+.pg-snip-load {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0.4rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--r-s);
+  color: var(--ink);
+  font: 500 0.875rem/1.3 var(--font-body);
+  cursor: pointer;
+}
+.pg-snip-load:hover {
+  background: var(--surface-2);
+}
+.pg-snip-load small {
+  display: block;
+  color: var(--graphite);
+  font-weight: 400;
+  font-size: 0.8125rem;
+}
+.pg-snip-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0 0 0.5rem;
+  align-items: baseline;
+}
+.pg-keys dt {
+  white-space: nowrap;
+}
+.pg-keys dd {
+  margin: 0;
+  color: var(--graphite);
+}
+.pg-keys kbd {
+  padding: 0.05rem 0.35rem;
+  font-size: 0.75rem;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+}
+
+/* ---------- Notice: a toast, so it never pushes the editors around ---------- */
+.pg-notice {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  width: max-content;
+  max-width: min(760px, calc(100vw - 2rem));
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-m);
+  box-shadow: var(--lift);
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+.pg-notice[hidden] {
+  display: none;
+}
+.pg-notice.is-warn {
+  background: var(--oxygen-wash);
+  border-color: var(--oxygen-text);
+}
+.pg-notice-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pg-notice .btn.pg-btn {
+  min-height: 30px;
+  padding: 0.1rem 0.65rem;
+}
+.pg-notice .btn.pg-icon {
+  padding-inline: 0.45rem;
+}
+.pg-notice input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0.1rem 0.5rem;
+  font: 0.75rem var(--font-mono);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+}
+
+/* ---------- Narrow-screen tabs ---------- */
+.pg-tabs {
+  display: none;
+}
+
+/* ---------- Layout grid ---------- */
+.pg-grid {
+  --pg-h: clamp(540px, calc(100vh - 250px), 960px);
+  --pg-h: clamp(540px, calc(100dvh - 250px), 960px);
+  position: relative;
+  display: grid;
+  height: var(--pg-h);
+  grid-template-columns: minmax(0, var(--pg-split, 50%)) 14px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "editors split right";
+}
+.pg-grid[data-layout="col"] {
+  height: calc(var(--pg-h) + 140px);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, var(--pg-split-h, 45%)) 14px minmax(0, 1fr);
+  grid-template-areas: "editors" "split" "right";
+}
+.pg-grid.is-drag iframe {
+  pointer-events: none;
+}
+.pg-grid.is-drag {
+  user-select: none;
+}
+
+.pg-editors {
+  grid-area: editors;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.pg-grid[data-layout="col"] .pg-editors {
+  flex-direction: row;
+}
+.pg-right {
+  grid-area: right;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.pg-grid[data-layout="col"] .pg-right {
+  flex-direction: row;
+}
+.pg-grid[data-layout="col"] .pg-console-box {
+  flex: 0 0 36%;
+  height: auto;
+}
+
+/* ---------- Splitter ---------- */
+.pg-split {
+  grid-area: split;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: var(--r-s);
+}
+.pg-grid[data-layout="col"] .pg-split {
+  cursor: row-resize;
+}
+.pg-split::before {
+  content: "";
+  width: 3px;
+  height: 40px;
+  border-radius: 2px;
+  background: var(--rule-strong);
+}
+.pg-grid[data-layout="col"] .pg-split::before {
+  width: 40px;
+  height: 3px;
+}
+.pg-split:hover::before,
+.pg-split:focus-visible::before,
+.pg-split.is-drag::before {
+  background: var(--nitrogen);
+}
+
+/* ---------- Editors ---------- */
+.pg-ed,
+.pg-preview,
+.pg-console-box {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-l);
+  overflow: hidden;
+}
+.pg-ed {
+  flex: 1 1 0;
+}
+.pg-ed:focus-within {
+  border-color: var(--nitrogen);
+  outline: 1px solid var(--nitrogen);
+}
+.pg-ed-head,
+.pg-pv-head,
+.pg-con-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  min-height: 38px;
+  padding: 0.3rem 0.75rem;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--rule);
+}
+.pg-con-opts {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.pg-console-box.is-closed .pg-con-opts {
+  display: none;
+}
+.pg-con-opts .pg-check {
+  min-height: 30px;
+}
+.pg-wrap .pg-ed-name {
+  margin: 0;
+  font: 600 0.8125rem/1.2 var(--font-body);
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.pg-pos {
+  font-size: 0.8125rem;
+  color: var(--graphite);
+}
+.pg-ed-head .pg-pos {
+  margin-left: auto;
+}
+.status-chip {
+  padding: 0.05rem 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--graphite);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-s);
+  white-space: nowrap;
+}
+.status-chip.dirty {
+  color: var(--nitrogen);
+  background: var(--nitrogen-wash);
+  border-color: var(--nitrogen);
+}
+
+/* Code surface: textarea on top of a highlighted <pre> with identical metrics. */
+.pg-code {
+  --pg-fs: 13px;
+  --pg-lh: 22px;
+  --pg-padx: 12px;
+  --pg-pady: 10px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  font-family: var(--font-mono);
+  font-size: var(--pg-fs);
+  line-height: var(--pg-lh);
+}
+.pg-gutter,
+.pg-hl,
+.pg-ta {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: var(--pg-fs);
+  font-weight: 400;
+  line-height: var(--pg-lh);
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+  font-feature-settings: normal;
+  font-kerning: none;
+  text-rendering: auto;
+  text-transform: none;
+  tab-size: 2;
+  white-space: pre;
+  word-spacing: 0;
+}
+.pg-gutter {
+  flex: none;
+  width: calc(var(--digits, 2) * 1ch + 22px);
+  padding: var(--pg-pady) 8px calc(var(--pg-pady) + 80px) 0;
+  overflow: hidden;
+  text-align: right;
+  color: var(--graphite);
+  background: var(--surface);
+  border-right: 1px solid var(--rule);
+  user-select: none;
+}
+.pg-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.pg-hl,
+.pg-ta {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: var(--pg-pady) var(--pg-padx);
+}
+.pg-hl {
+  /* Extra room so this layer can always scroll as far as the textarea does,
+     whatever the scrollbar thickness. */
+  padding-right: calc(var(--pg-padx) + 80px);
+  padding-bottom: calc(var(--pg-pady) + 80px);
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--ink);
+  background: transparent;
+}
+.pg-ta {
+  z-index: 1;
+  overflow: auto;
+  resize: none;
+  color: var(--ink);
+  background: transparent;
+  caret-color: var(--ink);
+  outline: none;
+  scrollbar-width: thin;
+}
+.pg-ta:focus-visible {
+  outline: none;
+}
+/* Once the highlighter is running, the textarea only draws caret and selection. */
+.pg-ed.is-hl .pg-ta {
+  color: transparent;
+}
+.pg-ed.is-hl .pg-ta::selection {
+  /* Translucent, so the highlighted text underneath stays readable. */
+  color: transparent;
+  background: color-mix(in srgb, var(--nitrogen) 32%, transparent);
+}
+
+.t-k {
+  color: var(--nitrogen);
+}
+.t-s {
+  color: var(--oxygen-text);
+}
+.t-c {
+  color: var(--graphite);
+}
+.t-n {
+  color: color-mix(in srgb, var(--oxygen-text) 55%, var(--ink));
+}
+.t-f {
+  color: color-mix(in srgb, var(--nitrogen) 55%, var(--ink));
+}
+.t-p {
+  color: var(--graphite);
+}
+
+/* ---------- Preview ---------- */
+.pg-preview {
+  flex: 1 1 0;
+  min-height: 200px;
+}
+.pg-preview:fullscreen {
+  border-radius: 0;
+  border: 0;
+}
+.pg-seg {
+  display: inline-flex;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-m);
+  overflow: hidden;
+}
+.pg-seg-btn {
+  min-height: 30px;
+  min-width: 0;
+  padding: 0.1rem 0.6rem;
+  font: 500 0.8125rem/1.2 var(--font-body);
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-left: 1px solid var(--rule);
+  cursor: pointer;
+}
+.pg-seg-btn:focus-visible {
+  outline-offset: -3px;
+}
+.pg-seg-btn:first-child {
+  border-left: 0;
+}
+.pg-seg-btn:hover {
+  background: var(--surface-2);
+}
+.pg-seg-btn[aria-pressed="true"] {
+  color: var(--on-nitrogen);
+  background: var(--nitrogen);
+}
+.pg-frame-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: flex-start;
+  overflow: auto;
+  background: var(--surface-2);
+}
+#pg-frame {
+  flex: none;
+  display: block;
+  width: var(--pg-w, 100%);
+  height: 100%;
+  margin: 0 auto;
+  border: 0;
+  /* The preview document paints its own white ground (color-scheme: light),
+     because pages written in the playground expect a light canvas. */
+  color-scheme: light;
+  background: Canvas;
+}
+.pg-frame-wrap[data-device="phone"] #pg-frame,
+.pg-frame-wrap[data-device="tablet"] #pg-frame,
+.pg-frame-wrap[data-device="desktop"] #pg-frame {
+  border-inline: 1px solid var(--rule-strong);
+}
+
+/* ---------- Console ---------- */
+.pg-console-box {
+  flex: 0 1 auto;
+  height: clamp(170px, 28vh, 270px);
+  height: clamp(170px, 28dvh, 270px);
+  min-height: 0;
+}
+.pg-console-box.is-closed {
+  height: auto;
+}
+.pg-console-box.is-closed .pg-con-body {
+  display: none;
+}
+.pg-console-box.is-closed .pg-con-head {
+  border-bottom: 0;
+}
+.pg-con-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#pg-console {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font: 12.5px/1.5 var(--font-mono);
+}
+#pg-console:focus-visible {
+  outline-offset: -2px;
+}
+.pg-empty {
+  padding: 0.75rem;
+  color: var(--graphite);
+  font: 0.8125rem/1.5 var(--font-body);
+}
+.pg-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 3px 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+}
+.pg-line .ts {
+  display: none;
+  flex: none;
+  color: var(--graphite);
+}
+#pg-console[data-times="on"] .ts {
+  display: inline;
+}
+.pg-line .rep {
+  flex: none;
+  padding: 0 0.35rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+  font-size: 0.75rem;
+  color: var(--graphite);
+}
+.pg-line .lvl {
+  flex: none;
+  font: 600 0.75rem/1.5 var(--font-body);
+}
+.pg-line .msg {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pg-line .msg > * + * {
+  margin-left: 0.5rem;
+}
+.pg-line .where {
+  flex: none;
+  color: var(--graphite);
+  font-size: 0.75rem;
+}
+.pg-line.l-warn {
+  background: var(--surface-2);
+}
+.pg-line.l-warn .lvl {
+  color: var(--ink);
+}
+.pg-line.l-error {
+  color: var(--oxygen-text);
+  background: var(--oxygen-wash);
+}
+.pg-line.l-error .lvl {
+  color: var(--oxygen-text);
+}
+.pg-line.l-in {
+  color: var(--graphite);
+}
+.pg-line.l-run {
+  padding: 1px 0.75rem;
+  color: var(--graphite);
+  font-size: 0.75rem;
+  background: var(--surface-2);
+}
+.pg-line.l-sys {
+  color: var(--graphite);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+}
+.pg-line.is-group {
+  padding-left: calc(0.75rem + var(--g, 0) * 14px);
+}
+#pg-console[data-filter="log"] .pg-line[data-lvl="warn"],
+#pg-console[data-filter="log"] .pg-line[data-lvl="error"],
+#pg-console[data-filter="warn"] .pg-line[data-lvl="log"],
+#pg-console[data-filter="warn"] .pg-line[data-lvl="error"],
+#pg-console[data-filter="error"] .pg-line[data-lvl="log"],
+#pg-console[data-filter="error"] .pg-line[data-lvl="warn"] {
+  display: none;
+}
+
+/* Values */
+.v-str {
+  color: var(--oxygen-text);
+}
+.v-num,
+.v-bool {
+  color: color-mix(in srgb, var(--oxygen-text) 55%, var(--ink));
+}
+.v-null,
+.v-fn,
+.v-sym,
+.v-circ {
+  color: var(--graphite);
+}
+.v-key {
+  color: color-mix(in srgb, var(--nitrogen) 55%, var(--ink));
+}
+.pg-tree {
+  display: inline-block;
+  vertical-align: top;
+  max-width: 100%;
+}
+.pg-tree > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.pg-tree > summary::-webkit-details-marker {
+  display: none;
+}
+.pg-tree > summary::before {
+  content: "\25B8";
+  display: inline-block;
+  width: 1em;
+  color: var(--graphite);
+}
+.pg-tree[open] > summary::before {
+  content: "\25BE";
+}
+.pg-tree .kids {
+  margin: 0;
+  padding: 0 0 0 1.25em;
+  list-style: none;
+}
+.pg-tree .kids > li {
+  white-space: pre-wrap;
+}
+.pg-tree .more {
+  color: var(--graphite);
+}
+.pg-table {
+  border-collapse: collapse;
+  font: inherit;
+}
+.pg-table th,
+.pg-table td {
+  padding: 1px 0.6rem;
+  text-align: left;
+  border: 1px solid var(--rule-strong);
+  white-space: pre;
+}
+.pg-table th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.pg-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.pg-eval {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+}
+.pg-prompt {
+  color: var(--nitrogen);
+  font: 600 13px/1 var(--font-mono);
+}
+.pg-eval input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0.3rem 0;
+  font: 12.5px/1.5 var(--font-mono);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+}
+.pg-eval:focus-within {
+  outline: 2px solid var(--nitrogen);
+  outline-offset: -2px;
+}
+.pg-eval input:focus-visible {
+  outline: none;
+}
+
+/* ---------- Drop zone ---------- */
+.pg-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--nitrogen-wash);
+  border: 2px dashed var(--nitrogen);
+  border-radius: var(--r-l);
+  pointer-events: none;
+}
+.pg-drop[hidden] {
+  display: none;
+}
+
+/* ---------- Dialog ---------- */
+.pg-dialog {
+  width: min(420px, calc(100vw - 2rem));
+  padding: 1.25rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-l);
+  box-shadow: var(--lift);
+}
+.pg-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.pg-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
+}
+.pg-dialog p {
+  margin: 0 0 1rem;
+  color: var(--graphite);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.pg-dialog .pg-input {
+  display: block;
+  width: 100%;
+  margin-bottom: 1rem;
+}
+.pg-dialog .pg-input[hidden] {
+  display: none;
+}
+.pg-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.pg-label-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Toolbar: secondary actions fold into a menu below 1100px. */
+@media (max-width: 1099px) {
+  .btn.pg-more {
+    display: inline-flex;
+  }
+  .pg-actions {
+    display: none;
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 6px);
+    right: 0;
+    flex-direction: column;
+    width: min(220px, calc(100vw - 2rem));
+    padding: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-l);
+    box-shadow: var(--lift);
+  }
+  .pg-actions.is-open {
+    display: flex;
+  }
+  .pg-actions .btn.pg-btn {
+    justify-content: flex-start;
+    width: 100%;
+    border-color: transparent;
+    background: transparent;
+  }
+  .pg-actions .btn.pg-btn:hover {
+    background: var(--surface-2);
+    border-color: transparent;
+  }
+  .pg-actions .pg-label-sr {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+}
+
+/* ================================================================
+   Narrow screens: one panel at a time
+   ================================================================ */
+@media (max-width: 899px) {
+  .pg-bar .pg-spacer {
+    display: none;
+  }
+  #run-btn {
+    order: 1;
+  }
+  .pg-bar > .pg-check {
+    order: 2;
+  }
+  .btn.pg-more {
+    order: 3;
+    margin-left: auto;
+  }
+  .pg-select-wrap {
+    order: 4;
+    flex: 1 1 7rem;
+    min-width: 0;
+  }
+  .pg-select-wrap .pg-select {
+    width: 100%;
+  }
+  .pg-pop-wrap {
+    order: 5;
+  }
+  .pg-tabs {
+    display: flex;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .pg-tab {
+    flex: 1;
+    min-height: 44px;
+    padding: 0.4rem 0.5rem;
+    font: 600 0.9375rem/1.2 var(--font-body);
+    color: var(--graphite);
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+  }
+  .pg-tab[aria-selected="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--nitrogen);
+  }
+
+  .pg-grid,
+  .pg-grid[data-layout="col"] {
+    display: block;
+    height: auto;
+  }
+  .pg-editors,
+  .pg-grid[data-layout="col"] .pg-editors {
+    display: block;
+  }
+  .pg-ed {
+    display: none;
+    height: min(64vh, 520px);
+    height: min(64dvh, 520px);
+  }
+  .pg-grid[data-tab="html"] #pane-html,
+  .pg-grid[data-tab="css"] #pane-css,
+  .pg-grid[data-tab="js"] #pane-js {
+    display: flex;
+  }
+  .pg-right,
+  .pg-grid[data-layout="col"] .pg-right {
+    display: none;
+    flex-direction: column;
+    height: min(82vh, 760px);
+    height: min(82dvh, 760px);
+  }
+  .pg-grid[data-tab="preview"] .pg-right {
+    display: flex;
+  }
+  .pg-grid[data-layout="col"] .pg-console-box {
+    flex: 0 0 auto;
+    height: 250px;
+  }
+  .pg-console-box {
+    flex: 0 0 auto;
+    height: 250px;
+  }
+  .pg-grid[data-layout="col"] .pg-console-box.is-closed {
+    height: auto;
+  }
+  .pg-split,
+  #layout-btn {
+    display: none;
+  }
+  .pg-code {
+    /* The site keeps form text at 16px so iOS does not zoom on focus. */
+    --pg-fs: 16px;
+    --pg-lh: 24px;
+  }
+}
+
+/* The shared mobile sheet forces textarea/input padding and size; keep the
+   editor layers in lockstep. */
+.pg-text .pg-ta {
+  padding: var(--pg-pady) var(--pg-padx);
+  font-size: var(--pg-fs);
+  line-height: var(--pg-lh);
+  width: 100%;
+}
+.pg-select-wrap .pg-select,
+.pg-bar .pg-select {
+  width: auto;
+  padding: 0.3rem 0.65rem;
+}
+.pg-pop .pg-input,
+.pg-bar .pg-input {
+  width: auto;
+  padding: 0.3rem 0.65rem;
+}
+.pg-eval input {
+  width: auto;
+  padding: 0.3rem 0;
+  font-size: 12.5px;
+}
+.pg-check input {
+  width: 16px;
+}
+@media (max-width: 767px) {
+  .btn.pg-icon {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .pg-pop-wrap > .btn.pg-btn {
+    padding-inline: 0.55rem;
+  }
+  .pg-eval input {
+    font-size: 16px;
+  }
+  .pg-pop .pg-input,
+  .pg-bar .pg-input,
+  .pg-dialog .pg-input {
+    font-size: 16px;
+  }
+  .pg-dialog .pg-input {
+    width: 100%;
+  }
+  .pg-select {
+    font-size: 16px;
+  }
+}
