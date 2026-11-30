@@ -23,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Compress and convert images in your browser: JPG, PNG, WebP. Quality control, resize, batch processing. No uploads, everything local."
+      content="Compress, resize, crop, rotate and convert images in your browser: JPG, PNG, WebP. Target a file size, batch process, download a ZIP. No uploads."
     />
     <link
       rel="canonical"
@@ -33,7 +33,7 @@
     <meta property="og:title" content="Image Studio - SBS Tools" />
     <meta
       property="og:description"
-      content="Compress and convert images locally: JPG, PNG, WebP. Quality control, resize, batch processing."
+      content="Compress, resize, crop and convert images locally: JPG, PNG, WebP. Batch processing, no uploads."
     />
     <meta
       property="og:url"
@@ -47,7 +47,7 @@
     <meta name="twitter:title" content="Image Studio - SBS Tools" />
     <meta
       name="twitter:description"
-      content="Compress and convert images locally: JPG, PNG, WebP."
+      content="Compress, resize and convert images locally: JPG, PNG, WebP."
     />
     <meta
       name="twitter:image"
@@ -71,605 +71,199 @@
     <link rel="stylesheet" href="../../assets/css/mobile.css" />
     <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
     <link rel="stylesheet" href="../../assets/css/tool-page.css" />
-    <style>
-      /* ── Image Studio layout ── */
-      .img-studio {
-        max-width: 1100px;
-        margin: 0 auto;
-        padding: 1.5rem 1rem 3rem;
-      }
-      .img-studio-header {
-        text-align: left;
-        margin-bottom: 2rem;
-      }
-      .img-studio-header h1 {
-        font-family: var(--font-display);
-        font-stretch: 68%;
-        font-size: 2.125rem;
-        line-height: 1.05;
-        letter-spacing: -0.01em;
-        margin-bottom: 0.4rem;
-      }
-      .img-studio-header p {
-        color: var(--graphite);
-        font-size: 1rem;
-      }
-      .img-drop-zone {
-        border: 1.5px dashed var(--rule-strong);
-        border-radius: var(--r-l);
-        padding: 3rem 2rem;
-        text-align: center;
-        cursor: pointer;
-        transition: border-color 0.15s ease;
-        background: var(--surface);
-      }
-      .img-drop-zone:hover,
-      .img-drop-zone.dragover {
-        border-color: var(--nitrogen);
-      }
-      .img-drop-zone svg,
-      .img-drop-zone i {
-        width: 40px;
-        height: 40px;
-        color: var(--graphite);
-        margin-bottom: 0.8rem;
-      }
-      .img-drop-zone p {
-        font-weight: 500;
-        color: var(--ink);
-        margin-bottom: 0.3rem;
-      }
-      .img-drop-zone small {
-        color: var(--graphite);
-        font-size: 0.875rem;
-      }
-      .img-controls {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 1rem;
-        margin-top: 1.5rem;
-        padding: 1.25rem;
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-      }
-
-      .img-controls label {
-        display: block;
-        font-size: 0.875rem;
-        font-weight: 500;
-        color: var(--graphite);
-        margin-bottom: 0.4rem;
-      }
-
-      .img-controls select {
-        width: 100%;
-        padding: 0.5rem;
-        background: var(--surface);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        color: var(--ink);
-        font-family: var(--font-body);
-        font-size: 0.9375rem;
-      }
-
-      .img-controls input[type="range"] {
-        width: 100%;
-        padding: 0;
-        height: 4px;
-        -webkit-appearance: none;
-        appearance: none;
-        background: var(--rule);
-        border-radius: 2px;
-        cursor: pointer;
-      }
-
-      .img-controls input[type="range"]::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: var(--nitrogen);
-        cursor: pointer;
-      }
-
-      .img-controls input[type="range"]::-moz-range-thumb {
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: var(--nitrogen);
-        border: none;
-        cursor: pointer;
-      }
-
-      .img-batch {
-        margin-top: 1.5rem;
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 1rem;
-      }
-
-      .img-card {
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-m);
-        overflow: hidden;
-        transition: border-color 0.15s ease;
-      }
-
-      .img-card:hover {
-        border-color: var(--rule-strong);
-      }
-
-      .img-card-preview {
-        position: relative;
-        background: repeating-conic-gradient( /* data */
-            var(--surface-2) 0% 25%,
-            var(--surface) 0% 50%
-          )
-          50% / 16px 16px;
-        aspect-ratio: 4/3;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-      }
-
-      .img-card-preview img {
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
-      }
-
-      .img-card-info {
-        padding: 0.75rem;
-        font-size: 0.8125rem;
-        color: var(--graphite);
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-
-      .img-card-info .fname {
-        color: var(--ink);
-        font-weight: 600;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .img-card-info .stats {
-        display: flex;
-        gap: 0.6rem;
-        flex-wrap: wrap;
-        font-family: var(--font-mono);
-        font-size: 0.78rem;
-      }
-
-      .img-card-info .stat {
-        color: var(--ink);
-      }
-
-      .img-card-info .saved {
-        color: var(--success);
-      }
-
-      .img-card-info .grew {
-        color: var(--oxygen);
-      }
-
-      .img-card-actions {
-        padding: 0 0.75rem 0.75rem;
-        display: flex;
-        gap: 0.4rem;
-      }
-
-      .img-card-actions button {
-        flex: 1;
-        padding: 0.45rem;
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        background: var(--surface);
-        color: var(--ink);
-        font: 600 0.8125rem/1.2 var(--font-body);
-        cursor: pointer;
-        transition: border-color 0.15s ease;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.3rem;
-      }
-
-      .img-card-actions button:hover {
-        border-color: var(--ink);
-      }
-
-      .img-card-actions button svg,
-      .img-card-actions button i {
-        width: 12px;
-        height: 12px;
-      }
-
-      .img-summary {
-        margin-top: 1.5rem;
-        padding: 1rem 1.25rem;
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        font-size: 0.9375rem;
-        color: var(--graphite);
-      }
-
-      .img-summary strong {
-        color: var(--ink);
-      }
-
-      .img-summary .total-saved {
-        color: var(--success);
-        font-weight: 600;
-      }
-
-      .btn-dl-all {
-        margin-left: auto;
-        padding: 0.5rem 1rem;
-        min-height: 40px;
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        background: var(--surface);
-        color: var(--ink);
-        font: 600 0.9375rem/1.2 var(--font-body);
-        cursor: pointer;
-        transition: border-color 0.15s ease;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-      }
-
-      .btn-dl-all:hover {
-        border-color: var(--ink);
-      }
-
-      .btn-dl-all svg,
-      .btn-dl-all i {
-        width: 14px;
-        height: 14px;
-      }
-
-      .resize-row {
-        display: flex;
-        gap: 0.75rem;
-        align-items: end;
-      }
-
-      .resize-row .form-group {
-        flex: 1;
-      }
-
-      .resize-row input[type="number"] {
-        width: 100%;
-        padding: 0.5rem;
-        background: var(--surface);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        color: var(--ink);
-        font-family: var(--font-mono);
-        font-size: 0.9375rem;
-      }
-
-      @media (max-width: 640px) {
-        .img-batch {
-          grid-template-columns: 1fr;
-        }
-        .img-summary {
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 0.75rem;
-        }
-        .btn-dl-all {
-          margin-left: 0;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="../../assets/css/image-studio.css" />
     <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
   <body>
     <div id="navbar-container"></div>
     <script type="module" src="../../assets/js/navbar.js"></script>
 
-    <main class="tool-page">
-      <div class="img-studio">
-        <header class="img-studio-header">
+    <main class="tool-page" id="main">
+      <div class="tool-container im-wrap">
+        <div class="tool-header">
           <h1>Image Studio</h1>
           <p>
-            Compress and convert images locally: JPG, PNG, WebP. Nothing
-            leaves your browser.
+            Compress, resize, crop and convert images. Everything runs in this
+            browser tab and nothing is uploaded.
           </p>
-        </header>
-
-        <!-- Drop zone -->
-        <div
-          class="img-drop-zone"
-          id="img-drop"
-          role="button"
-          tabindex="0"
-          aria-label="Upload images"
-        >
-          <i data-lucide="image-plus"></i>
-          <p>Drag &amp; drop images or click to browse</p>
-          <small>JPG · PNG · WebP · GIF · BMP. Batch supported.</small>
-          <input type="file" id="img-input" accept="image/*" multiple hidden />
         </div>
 
-        <!-- Controls -->
-        <div class="img-controls" id="img-controls" style="display: none">
-          <div class="form-group">
-            <label>Output format</label>
-            <select id="out-format">
-              <option value="image/jpeg">JPEG</option>
-              <option value="image/png">PNG</option>
-              <option value="image/webp" selected>
-                WebP (best compression)
-              </option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>
-              Quality: <span id="q-val">80</span>%
-              <small style="opacity: 0.6">(JPEG / WebP only)</small>
-            </label>
-            <input type="range" id="quality" min="10" max="100" value="80" />
-          </div>
-          <div class="form-group">
-            <label>Max width (px, 0 = keep)</label>
-            <input type="number" id="max-w" value="0" min="0" step="100" />
-          </div>
-          <div class="form-group">
-            <label>Max height (px, 0 = keep)</label>
-            <input type="number" id="max-h" value="0" min="0" step="100" />
-          </div>
-        </div>
-
-        <!-- Summary bar -->
-        <div class="img-summary" id="img-summary" style="display: none">
-          <span
-            ><strong id="sum-count">0</strong> images ·
-            <span id="sum-before">0 KB</span> →
-            <span id="sum-after">0 KB</span></span
+        <div class="panel im-panel">
+          <!-- Drop zone -->
+          <div
+            class="im-drop"
+            id="img-drop"
+            role="button"
+            tabindex="0"
+            aria-label="Choose images to process"
           >
-          <span class="total-saved" id="sum-saved">Saved 0%</span>
-          <button class="btn-dl-all" id="dl-all-btn">
-            <i data-lucide="download"></i> Download All
-          </button>
-        </div>
+            <i data-lucide="image-plus"></i>
+            <p class="im-drop-main">
+              Drop images here, paste them, or
+              <span class="im-drop-link">browse</span>
+            </p>
+            <p class="im-drop-sub">
+              JPG, PNG, WebP, GIF, BMP or AVIF. Add as many as you like.
+            </p>
+            <input type="file" id="img-input" accept="image/*" multiple hidden />
+          </div>
 
-        <!-- Results grid -->
-        <div class="img-batch" id="img-batch"></div>
+          <!-- Settings -->
+          <details class="im-settings" id="img-settings" open>
+            <summary>Settings for all images</summary>
+          <div class="im-controls" id="img-controls" role="group" aria-label="Settings for all images">
+            <div class="im-presets">
+              <label for="img-preset">Preset</label>
+              <select id="img-preset">
+                <option value="custom">Custom</option>
+                <option value="web">Web page (WebP, up to 1920 px)</option>
+                <option value="email">Email (JPEG, up to 1280 px)</option>
+                <option value="thumb">Thumbnail (WebP, 512 px)</option>
+                <option value="square">Square post (JPEG, 1080 px)</option>
+                <option value="avatar">Avatar (WebP, 256 px square)</option>
+              </select>
+            </div>
+
+            <fieldset class="im-group">
+              <legend>Output</legend>
+              <div class="im-field">
+                <label for="out-format">Format</label>
+                <select id="out-format" data-persist>
+                  <option value="image/jpeg">JPEG</option>
+                  <option value="image/png">PNG (lossless)</option>
+                  <option value="image/webp" selected>WebP (best compression)</option>
+                </select>
+              </div>
+              <div class="im-field" id="q-field">
+                <label for="quality">Quality <output for="quality" id="q-val">80</output>%</label>
+                <input type="range" id="quality" min="10" max="100" value="80" data-persist />
+              </div>
+              <div class="im-field" id="target-field">
+                <label for="target-kb">Target size (KB)</label>
+                <input type="number" id="target-kb" min="0" step="10" value="0" inputmode="numeric" data-persist />
+                <p class="im-hint">0 turns it off. Otherwise quality (and size, if needed) is lowered until each file fits.</p>
+              </div>
+            </fieldset>
+
+            <fieldset class="im-group">
+              <legend>Size</legend>
+              <div class="im-field">
+                <label for="scale-pct">Scale <output for="scale-pct" id="scale-val">100</output>%</label>
+                <input type="range" id="scale-pct" min="5" max="100" step="5" value="100" />
+              </div>
+              <div class="im-row">
+                <div class="im-field">
+                  <label for="max-w">Max width (px)</label>
+                  <input type="number" id="max-w" value="0" min="0" step="100" inputmode="numeric" data-persist />
+                </div>
+                <div class="im-field">
+                  <label for="max-h">Max height (px)</label>
+                  <input type="number" id="max-h" value="0" min="0" step="100" inputmode="numeric" data-persist />
+                </div>
+              </div>
+              <p class="im-hint">0 keeps the original. Images are never enlarged.</p>
+              <div class="im-field">
+                <label for="crop-ratio">Crop to shape</label>
+                <select id="crop-ratio">
+                  <option value="0">Keep the original shape</option>
+                  <option value="1">Square (1:1)</option>
+                  <option value="1.3333">Landscape 4:3</option>
+                  <option value="1.5">Landscape 3:2</option>
+                  <option value="1.7778">Widescreen 16:9</option>
+                  <option value="0.75">Portrait 3:4</option>
+                  <option value="0.6667">Portrait 2:3</option>
+                  <option value="0.5625">Portrait 9:16</option>
+                </select>
+                <p class="im-hint">Crops from the centre.</p>
+              </div>
+            </fieldset>
+
+            <fieldset class="im-group">
+              <legend>Adjust</legend>
+              <div class="im-field">
+                <label for="rotate">Rotate</label>
+                <select id="rotate">
+                  <option value="0">Not rotated</option>
+                  <option value="90">90° clockwise</option>
+                  <option value="180">180°</option>
+                  <option value="270">90° counter-clockwise</option>
+                </select>
+              </div>
+              <div class="im-checks">
+                <label class="im-check"><input type="checkbox" id="flip-h" /> Flip horizontally</label>
+                <label class="im-check"><input type="checkbox" id="flip-v" /> Flip vertically</label>
+                <label class="im-check"><input type="checkbox" id="grayscale" /> Convert to grayscale</label>
+              </div>
+              <div class="im-field" id="bg-field">
+                <label for="bg-color">Background for transparent areas</label>
+                <input type="color" id="bg-color" value="#ffffff" data-persist />
+                <p class="im-hint">Used for JPEG, which has no transparency.</p>
+              </div>
+            </fieldset>
+
+            <fieldset class="im-group">
+              <legend>Files</legend>
+              <div class="im-field">
+                <label for="name-suffix">Add to the file name</label>
+                <input type="text" id="name-suffix" value="-sbs" maxlength="24" autocomplete="off" spellcheck="false" data-persist />
+                <p class="im-hint">Example: photo.jpg becomes photo<span id="suffix-demo">-sbs</span>.webp</p>
+              </div>
+              <p class="im-hint">
+                Re-encoding removes camera metadata such as location and
+                device, and applies any EXIF rotation.
+              </p>
+            </fieldset>
+          </div>
+          </details>
+
+          <!-- Status and summary -->
+          <p class="im-status" id="img-status" hidden role="status">
+            <thinking-orb size="18" label="Processing"></thinking-orb>
+            <span id="img-status-text">Processing…</span>
+          </p>
+
+          <div class="im-summary" id="img-summary" hidden>
+            <p class="im-summary-text" aria-live="polite">
+              <strong id="sum-count">0</strong> images,
+              <span id="sum-before">0 KB</span> to
+              <span id="sum-after">0 KB</span>.
+              <span class="total-saved" id="sum-saved">Saved 0%</span>
+            </p>
+            <div class="im-summary-actions">
+              <button type="button" class="btn btn-primary" id="dl-all-btn">
+                <i data-lucide="download"></i> <span id="dl-all-label">Download all (ZIP)</span>
+              </button>
+              <button type="button" class="btn" id="clear-btn">Clear all</button>
+            </div>
+          </div>
+
+          <!-- Results -->
+          <ul class="im-batch" id="img-batch" aria-label="Processed images"></ul>
+        </div>
       </div>
     </main>
 
-    <script>
-      (function () {
-        const drop = document.getElementById("img-drop");
-        const input = document.getElementById("img-input");
-        const controls = document.getElementById("img-controls");
-        const batch = document.getElementById("img-batch");
-        const summary = document.getElementById("img-summary");
-        const qSlider = document.getElementById("quality");
-        const qVal = document.getElementById("q-val");
-        const fmtSel = document.getElementById("out-format");
-        const maxW = document.getElementById("max-w");
-        const maxH = document.getElementById("max-h");
-        const dlAllBtn = document.getElementById("dl-all-btn");
+    <dialog class="im-dialog" id="cmp-dialog" aria-labelledby="cmp-title">
+      <div class="im-dialog-head">
+        <h2 id="cmp-title">Compare</h2>
+        <button type="button" class="im-x" id="cmp-close" aria-label="Close comparison">&times;</button>
+      </div>
+      <div class="im-stage" id="cmp-stage">
+        <img id="cmp-result" alt="Processed image" />
+        <img id="cmp-orig" alt="Original image" />
+        <span class="im-divider" id="cmp-divider" aria-hidden="true"></span>
+      </div>
+      <div class="im-compare-bar">
+        <label for="cmp-slider" class="im-compare-label">Drag to reveal the original</label>
+        <input type="range" id="cmp-slider" min="0" max="100" value="50" />
+      </div>
+      <p class="im-compare-info" id="cmp-info" aria-live="polite"></p>
+    </dialog>
 
-        let files = []; // {file, origBlob, outBlob, origW, origH, outW, outH}
-        let results = [];
+    <div class="im-toasts" id="im-toasts" role="region" aria-label="Notifications"></div>
 
-        qSlider.addEventListener("input", () => {
-          qVal.textContent = qSlider.value;
-        });
-
-        // ── file intake ──
-        drop.addEventListener("click", () => input.click());
-        drop.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") input.click();
-        });
-        input.addEventListener("change", (e) => addFiles(e.target.files));
-        drop.addEventListener("dragover", (e) => {
-          e.preventDefault();
-          drop.classList.add("dragover");
-        });
-        drop.addEventListener("dragleave", () =>
-          drop.classList.remove("dragover"),
-        );
-        drop.addEventListener("drop", (e) => {
-          e.preventDefault();
-          drop.classList.remove("dragover");
-          addFiles(e.dataTransfer.files);
-        });
-
-        function addFiles(list) {
-          const imgs = [...list].filter((f) => f.type.startsWith("image/"));
-          if (!imgs.length) return;
-          files = imgs;
-          controls.style.display = "grid";
-          processAll();
-        }
-
-        // ── core: compress/convert one image ──
-        async function processImage(file) {
-          const bitmap = await createImageBitmap(file);
-          let w = bitmap.width;
-          let h = bitmap.height;
-
-          // resize if requested
-          const mw = parseInt(maxW.value) || 0;
-          const mh = parseInt(maxH.value) || 0;
-          let outW = w;
-          let outH = h;
-          if (mw > 0 && w > mw) {
-            outW = mw;
-            outH = Math.round((h * mw) / w);
-          }
-          if (mh > 0 && outH > mh) {
-            outH = mh;
-            outW = Math.round((outW * mh) / outH);
-          }
-
-          const canvas = document.createElement("canvas");
-          canvas.width = outW;
-          canvas.height = outH;
-          const ctx = canvas.getContext("2d");
-          // white background for JPEG (no alpha)
-          const fmt = fmtSel.value;
-          if (fmt === "image/jpeg") {
-            ctx.fillStyle = "#fff";
-            ctx.fillRect(0, 0, outW, outH);
-          }
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(bitmap, 0, 0, outW, outH);
-
-          const q = parseInt(qSlider.value) / 100;
-          const blob = await new Promise((res) => canvas.toBlob(res, fmt, q));
-          bitmap.close?.();
-          return {
-            file,
-            origBlob: file,
-            outBlob: blob,
-            origW: w,
-            origH: h,
-            outW,
-            outH,
-          };
-        }
-
-        async function processAll() {
-          batch.innerHTML = "";
-          results = [];
-          for (const f of files) {
-            try {
-              const r = await processImage(f);
-              results.push(r);
-              renderCard(r, results.length - 1);
-            } catch (e) {
-              console.warn("Failed:", f.name, e);
-            }
-          }
-          updateSummary();
-          if (results.length) {
-            summary.style.display = "flex";
-            if (typeof lucide !== "undefined") lucide.createIcons();
-          }
-        }
-
-        function fmtSize(bytes) {
-          if (bytes < 1024) return bytes + " B";
-          if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-          return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-        }
-
-        function renderCard(r, idx) {
-          const card = document.createElement("div");
-          card.className = "img-card";
-          const origURL = URL.createObjectURL(r.origBlob);
-          const outURL = URL.createObjectURL(r.outBlob);
-          const saved =
-            r.origBlob.size > 0
-              ? Math.round((1 - r.outBlob.size / r.origBlob.size) * 100)
-              : 0;
-          const ext =
-            fmtSel.value === "image/jpeg"
-              ? "jpg"
-              : fmtSel.value === "image/png"
-                ? "png"
-                : "webp";
-          const baseName = r.file.name.replace(/\.[^.]+$/, "");
-
-          card.innerHTML = `
-            <div class="img-card-preview">
-              <img src="${outURL}" alt="Processed ${r.file.name}" loading="lazy">
-            </div>
-            <div class="img-card-info">
-              <span class="fname">${r.file.name}</span>
-              <div class="stats">
-                <span class="stat">${r.outW}×${r.outH}</span>
-                <span>${fmtSize(r.origBlob.size)} → ${fmtSize(r.outBlob.size)}</span>
-                ${saved > 0 ? `<span class="saved">−${saved}%</span>` : saved < 0 ? `<span class="grew">+${-saved}%</span>` : ""}
-              </div>
-            </div>
-            <div class="img-card-actions">
-              <button data-act="dl" title="Download processed image">
-                <i data-lucide="download"></i> ${ext.toUpperCase()}
-              </button>
-              <button data-act="orig" title="View original">
-                <i data-lucide="eye"></i>
-              </button>
-            </div>`;
-          card
-            .querySelector('[data-act="dl"]')
-            .addEventListener("click", () => {
-              const a = document.createElement("a");
-              a.href = outURL;
-              a.download = `${baseName}-sbs.${ext}`;
-              a.click();
-            });
-          card
-            .querySelector('[data-act="orig"]')
-            .addEventListener("click", () => {
-              window.open(origURL, "_blank");
-            });
-          batch.appendChild(card);
-        }
-
-        function updateSummary() {
-          const totalBefore = results.reduce((s, r) => s + r.origBlob.size, 0);
-          const totalAfter = results.reduce((s, r) => s + r.outBlob.size, 0);
-          const savedPct =
-            totalBefore > 0
-              ? Math.round((1 - totalAfter / totalBefore) * 100)
-              : 0;
-          document.getElementById("sum-count").textContent = results.length;
-          document.getElementById("sum-before").textContent =
-            fmtSize(totalBefore);
-          document.getElementById("sum-after").textContent =
-            fmtSize(totalAfter);
-          document.getElementById("sum-saved").textContent =
-            savedPct >= 0
-              ? `Saved ${savedPct}%`
-              : `+${-savedPct}% (format change)`;
-        }
-
-        dlAllBtn.addEventListener("click", () => {
-          results.forEach((r, i) => {
-            setTimeout(() => {
-              const ext =
-                fmtSel.value === "image/jpeg"
-                  ? "jpg"
-                  : fmtSel.value === "image/png"
-                    ? "png"
-                    : "webp";
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(r.outBlob);
-              a.download = `${r.file.name.replace(/\.[^.]+$/, "")}-sbs.${ext}`;
-              a.click();
-            }, i * 250);
-          });
-        });
-
-        // re-process when settings change
-        [fmtSel, qSlider, maxW, maxH].forEach((el) =>
-          el.addEventListener("change", () => {
-            if (files.length) processAll();
-          }),
-        );
-
-        if (typeof lucide !== "undefined") lucide.createIcons();
-      })();
-      document.getElementById("year")?.remove();
-    </script>
-
+    <script type="module" src="../../assets/js/thinking-orb.js"></script>
+    <script type="module" src="../../assets/js/image-studio.js"></script>
     <footer>
       <div class="footer-social">
         <a

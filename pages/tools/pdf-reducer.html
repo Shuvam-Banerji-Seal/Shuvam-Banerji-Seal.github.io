@@ -24,7 +24,7 @@
     <title>PDF Reducer moved to PDF Studio - SBS Tools</title>
     <meta
       name="description"
-      content="PDF compression now lives in PDF Studio's Compress mode. Redirecting…"
+      content="PDF compression now lives in PDF Studio's Compress tool. Redirecting."
     />
     <link
       rel="canonical"
@@ -36,41 +36,87 @@
     />
     <meta
       property="og:description"
-      content="PDF compression now lives in PDF Studio's Compress mode. Redirecting…"
+      content="PDF compression now lives in PDF Studio's Compress tool. Redirecting."
     />
     <meta property="og:type" content="website" />
+    <meta http-equiv="refresh" content="0;url=pdf-studio.html#compress" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="../../assets/css/theme.css" />
     <link rel="stylesheet" href="../../assets/css/main.css" />
     <link rel="stylesheet" href="../../assets/css/tool-page.css" />
-    <meta http-equiv="refresh" content="0;url=pdf-studio.html#compress" />
     <style>
-      body {
-        font-family: system-ui, sans-serif;
-        display: grid;
-        place-items: center;
-        min-height: 100vh;
-        margin: 0;
-        background: var(--paper);
+      .moved {
+        width: min(620px, 100% - 2 * var(--gutter));
+        margin: 0 auto;
+        padding: 96px 0 72px;
+      }
+      .moved h1 {
+        margin: 0 0 16px;
+        font-size: clamp(2rem, 6vw, 3rem);
+        line-height: 1.04;
         color: var(--ink);
       }
-      a {
-        color: var(--nitrogen);
+      .moved p {
+        margin: 0 0 16px;
+        color: var(--graphite);
+        font-size: 1.0625rem;
+        line-height: 1.6;
+        max-width: 56ch;
+      }
+      .moved-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 28px;
+      }
+      .moved .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px 20px;
+        border-radius: var(--r-m);
+        border: 1px solid var(--rule-strong);
+        background: var(--surface);
+        color: var(--ink);
+        font: 600 0.9375rem/1.2 var(--font-body);
+        text-decoration: none;
+      }
+      .moved .btn:hover {
+        border-color: var(--ink);
+      }
+      .moved .btn-primary {
+        background: var(--nitrogen);
+        border-color: var(--nitrogen);
+        color: var(--on-nitrogen) !important;
+      }
+      .moved .btn-primary:hover {
+        background: var(--nitrogen-hover);
+        border-color: var(--nitrogen-hover);
+      }
+      .moved .btn:focus-visible {
+        outline: 2px solid var(--nitrogen);
+        outline-offset: 2px;
       }
     </style>
     <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
   <body>
-    <div style="text-align: center">
-      <h2>PDF Reducer has moved into PDF Studio</h2>
-      <p>
-        Redirecting to the
-        <a href="pdf-studio.html#compress">Compress</a> mode&hellip; (<a
-          href="pdf-studio.html#compress"
-          >click here</a
-        >
-        if nothing happens)
-      </p>
-    </div>
+    <main class="moved" id="main">
+      <h1>PDF Reducer is now part of PDF Studio</h1>
+      <p>Compression now lives in the Compress tool. It can shrink only the images inside a file, which keeps text sharp and selectable, or rasterise every page for the smallest result.</p>
+      <p role="status">Taking you there now. If nothing happens, use the button below.</p>
+      <div class="moved-actions">
+        <a class="btn btn-primary" href="pdf-studio.html#compress">Open Compress</a>
+        <a class="btn" href="pdf-studio.html">See all PDF tools</a>
+        <a class="btn" href="../tools.html">Back to tools</a>
+      </div>
+    </main>
     <script>
       location.replace("pdf-studio.html#compress");
     </script>

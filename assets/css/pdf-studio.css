@@ -1,0 +1,1122 @@
+/* ================================================================
+   PDF Studio (pages/tools/pdf-studio.html, assets/js/pdf-studio/*)
+   Tokens only; no colours are written here. Load before element.css.
+   One .panel holds the work area; steps inside it are separated by
+   space and hairlines, never by nested boxes.
+   ================================================================ */
+
+.ps-wrap {
+  max-width: 1160px;
+  padding-bottom: 72px;
+}
+.ps-wrap [hidden] {
+  display: none !important;
+}
+
+.sr-only-ps {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Shell ---------- */
+.studio-shell {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+/* ---------- Tool list ---------- */
+.mode-panel {
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mode-group-title {
+  margin: 20px 12px 6px;
+  font: 600 0.8125rem/1.3 var(--font-body);
+  color: var(--graphite);
+}
+.mode-group-title:first-child {
+  margin-top: 0;
+}
+.mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  margin: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-m);
+  color: var(--ink);
+  font: 500 0.9375rem/1.25 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.mode-btn svg,
+.mode-btn i {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--graphite);
+}
+.mode-btn:hover {
+  background: var(--surface-2);
+}
+.mode-btn[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 650;
+}
+.mode-btn[aria-selected="true"] svg,
+.mode-btn[aria-selected="true"] i {
+  color: var(--paper);
+}
+
+/* ---------- Work area ---------- */
+.studio-content {
+  padding: 32px;
+  min-width: 0;
+}
+.mode-pane {
+  display: none;
+  outline: none;
+}
+.mode-pane.active {
+  display: block;
+}
+
+.ps-head h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.ps-head p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--graphite);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.ps-section {
+  margin-top: 28px;
+}
+.ps-section > h3,
+.ps-label {
+  display: block;
+  margin: 0 0 10px;
+  font: 650 0.9375rem/1.3 var(--font-body);
+  color: var(--ink);
+}
+
+/* ---------- Drop zone ---------- */
+.ps-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 24px;
+  padding: 32px 24px;
+  border: 1.5px dashed var(--rule-strong);
+  border-radius: var(--r-l);
+  background: var(--surface);
+  color: var(--graphite);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+.ps-drop svg,
+.ps-drop > i {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  color: var(--graphite);
+}
+.ps-drop-main {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.ps-drop-link {
+  color: var(--nitrogen);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.ps-drop-sub {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.ps-drop:hover,
+.ps-drop.dragover {
+  border-color: var(--nitrogen);
+  background: var(--nitrogen-wash);
+}
+.ps-drop:focus-visible {
+  outline: 2px solid var(--nitrogen);
+  outline-offset: 2px;
+}
+.ps-drop.dragover {
+  border-style: solid;
+}
+.ps-drop.has-file {
+  flex-direction: row;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.ps-drop.has-file svg,
+.ps-drop.has-file > i {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.ps-drop.has-file .ps-drop-sub {
+  display: none;
+}
+
+/* ---------- Loaded file ---------- */
+.ps-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-radius: var(--r-m);
+}
+.ps-file > svg,
+.ps-file > i {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--graphite);
+}
+.ps-file-text {
+  flex: 1;
+  min-width: 0;
+}
+.ps-file-name {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-file-meta {
+  display: block;
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.ps-file .ps-link-btn {
+  flex: none;
+}
+
+/* ---------- Text-style buttons and links ---------- */
+.ps-link-btn {
+  padding: 4px 8px;
+  min-height: 32px;
+  background: none;
+  border: 0;
+  border-radius: var(--r-s);
+  color: var(--nitrogen);
+  font: 600 0.875rem/1.2 var(--font-body);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.ps-link-btn:hover {
+  text-decoration-thickness: 2px;
+}
+.ps-link-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Buttons (scoped so main.css .btn does not leak in) ---------- */
+.ps-wrap .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--rule-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 0.9375rem/1.2 var(--font-body);
+  cursor: pointer;
+}
+.ps-wrap .btn:hover {
+  border-color: var(--ink);
+}
+.ps-wrap .btn svg,
+.ps-wrap .btn i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.ps-wrap .btn-primary {
+  background: var(--nitrogen);
+  border-color: var(--nitrogen);
+  color: var(--on-nitrogen) !important;
+}
+.ps-wrap .btn-primary:hover {
+  background: var(--nitrogen-hover);
+  border-color: var(--nitrogen-hover);
+}
+.ps-wrap .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ps-wrap .btn-sm {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 0.875rem;
+}
+
+/* ---------- Form fields ---------- */
+.ps-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px 20px;
+}
+.ps-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ps-field > label,
+.ps-field > .ps-label {
+  margin: 0;
+  color: var(--ink);
+  font: 600 0.875rem/1.3 var(--font-body);
+}
+.ps-field output {
+  color: var(--graphite);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.ps-hint {
+  margin: 0;
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.ps-wrap input[type="text"],
+.ps-wrap input[type="password"],
+.ps-wrap input[type="number"],
+.ps-wrap select,
+.ps-wrap textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-m);
+  font: 400 0.9375rem/1.3 var(--font-body);
+}
+.ps-wrap input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+.ps-wrap input:focus-visible,
+.ps-wrap select:focus-visible,
+.ps-wrap textarea:focus-visible {
+  outline: 2px solid var(--nitrogen);
+  outline-offset: 1px;
+}
+.ps-wrap input:disabled,
+.ps-wrap select:disabled {
+  opacity: 0.6;
+  background: var(--surface-2);
+}
+.ps-wrap input[type="color"] {
+  width: 56px;
+  height: 40px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-m);
+  cursor: pointer;
+}
+.ps-wrap input[type="range"] {
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  accent-color: var(--nitrogen);
+  cursor: pointer;
+}
+.ps-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.ps-check-row input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--nitrogen);
+}
+.ps-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.ps-invalid {
+  border-color: var(--oxygen) !important;
+}
+.ps-fielderr {
+  margin: 0;
+  color: var(--oxygen-text);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Choice list (radio rows) ---------- */
+.ps-choices {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-m);
+  overflow: hidden;
+}
+.ps-choice {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.ps-choice + .ps-choice {
+  border-top: 1px solid var(--rule);
+}
+.ps-choice:hover {
+  background: var(--surface-2);
+}
+.ps-choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--nitrogen);
+}
+.ps-choice:has(input:checked) {
+  background: var(--nitrogen-wash);
+}
+.ps-choice:has(input:focus-visible) {
+  outline: 2px solid var(--nitrogen);
+  outline-offset: -2px;
+}
+.ps-choice-title {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.ps-choice-desc {
+  display: block;
+  margin-top: 2px;
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+fieldset.ps-group {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+fieldset.ps-group > legend {
+  padding: 0;
+  margin: 0 0 10px;
+  font: 650 0.9375rem/1.3 var(--font-body);
+  color: var(--ink);
+}
+
+/* ---------- Actions and progress ---------- */
+.ps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 28px;
+}
+.ps-actions .ps-hint {
+  flex-basis: 100%;
+}
+.ps-prog {
+  margin-top: 20px;
+}
+.ps-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+.ps-prog-row .ps-prog-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ps-prog-bar {
+  height: 4px;
+  margin-top: 10px;
+  background: var(--rule);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ps-prog-fill {
+  width: 0;
+  height: 100%;
+  background: var(--nitrogen); /* progress value */
+  transition: width 0.2s ease;
+}
+
+/* ---------- Result ---------- */
+.ps-result {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+.ps-result h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font: 650 1.0625rem/1.3 var(--font-body);
+  color: var(--ink);
+}
+.ps-result h3 svg,
+.ps-result h3 i {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--nitrogen);
+}
+.ps-result p {
+  margin: 0 0 12px;
+  color: var(--graphite);
+  font-size: 0.9375rem;
+}
+
+/* Before and after sizes drawn to scale */
+.ps-bars {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.ps-bars li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 84px;
+  gap: 12px;
+  align-items: center;
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+.ps-bar-track {
+  display: block;
+  height: 12px;
+  background: var(--surface-2);
+  border-radius: var(--r-s);
+  overflow: hidden;
+}
+.ps-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--graphite); /* before */
+  border-radius: var(--r-s);
+}
+.ps-bar-fill.after {
+  background: var(--nitrogen);
+}
+.ps-bars .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.ps-saving {
+  margin: 0 0 20px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+.ps-saving strong {
+  color: var(--nitrogen);
+}
+
+.ps-summary {
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px 24px;
+}
+.ps-summary div {
+  min-width: 0;
+}
+.ps-summary dt {
+  color: var(--graphite);
+  font-size: 0.8125rem;
+}
+.ps-summary dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ps-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-top: 20px;
+  color: var(--graphite);
+  font-size: 0.875rem;
+}
+
+/* ---------- File rows (merge, split, images to PDF) ---------- */
+.ps-list {
+  display: block;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-m);
+}
+.ps-list:empty {
+  display: none;
+}
+.ps-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 12px;
+  background: var(--surface);
+  transition: background 0.15s ease;
+}
+.ps-row:first-child {
+  border-radius: var(--r-m) var(--r-m) 0 0;
+}
+.ps-row:last-child {
+  border-radius: 0 0 var(--r-m) var(--r-m);
+}
+.ps-row:only-child {
+  border-radius: var(--r-m);
+}
+.ps-row + .ps-row {
+  border-top: 1px solid var(--rule);
+}
+.ps-row.dragging {
+  opacity: 0.45;
+}
+.ps-row.drop-target {
+  background: var(--nitrogen-wash);
+}
+.ps-row-grip {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--graphite);
+  cursor: grab;
+}
+.ps-row-index {
+  flex: none;
+  width: 22px;
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ps-row-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  background: var(--surface-2);
+  border-radius: var(--r-s);
+}
+.ps-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.ps-row-name {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ps-row-meta {
+  display: block;
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.ps-row-meta.err {
+  color: var(--oxygen-text);
+}
+.ps-row-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.ps-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-m);
+  color: var(--graphite);
+  cursor: pointer;
+}
+.ps-icon-btn svg,
+.ps-icon-btn i {
+  width: 16px;
+  height: 16px;
+}
+.ps-icon-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.ps-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.ps-icon-btn.danger:hover:not(:disabled) {
+  color: var(--oxygen-text);
+}
+.ps-listfoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: var(--graphite);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Page thumbnails ---------- */
+.ps-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin: 0 0 12px;
+  color: var(--graphite);
+  font-size: 0.875rem;
+}
+.ps-toolbar .grow {
+  flex: 1;
+}
+.ps-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 20px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ps-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ps-thumb-page {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+}
+.ps-thumb-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--surface);
+  transform: rotate(var(--rot, 0deg)) scale(var(--rs, 1));
+  transition: transform 0.2s ease;
+}
+.ps-thumb-page.loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--surface-2);
+}
+.ps-thumb-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--graphite);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.ps-thumb-foot .name {
+  color: var(--ink);
+  font-weight: 500;
+}
+.ps-thumb-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--r-s);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.ps-thumb-select {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.ps-thumb-select input {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  background: var(--surface);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--r-s);
+  cursor: pointer;
+}
+.ps-thumb-select input:checked {
+  background: var(--nitrogen);
+  border-color: var(--nitrogen);
+}
+.ps-thumb-select input:checked::after {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--on-nitrogen);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ps-thumb-select input:focus-visible {
+  outline: 2px solid var(--nitrogen);
+  outline-offset: 2px;
+}
+.ps-thumb-select:has(input:checked) .ps-thumb-page {
+  border-color: var(--nitrogen);
+  outline: 2px solid var(--nitrogen);
+  outline-offset: 0;
+}
+.ps-thumb.dragging {
+  opacity: 0.4;
+}
+.ps-thumb.drop-target .ps-thumb-page {
+  border-color: var(--nitrogen);
+  outline: 2px solid var(--nitrogen);
+  outline-offset: 0;
+}
+.ps-thumb[draggable="true"] .ps-thumb-page {
+  cursor: grab;
+}
+.ps-thumb-tools {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+}
+.ps-thumb-tools .ps-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-color: var(--rule);
+  background: var(--surface);
+}
+.ps-thumb.removed .ps-thumb-page {
+  opacity: 0.35;
+}
+.ps-thumb.removed .ps-thumb-foot .name {
+  text-decoration: line-through;
+}
+
+/* ---------- Page preview with overlay (watermark, numbers, crop) ---------- */
+.ps-preview-box {
+  display: grid;
+  gap: 8px;
+  max-width: 340px;
+}
+.ps-preview {
+  position: relative;
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+  overflow: hidden;
+}
+.ps-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--surface);
+}
+.ps-preview canvas.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: transparent;
+}
+.ps-preview-empty {
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+  padding: 24px;
+  color: var(--graphite);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.ps-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 32px;
+  align-items: start;
+}
+
+/* ---------- Text output ---------- */
+.ps-wrap textarea.ps-output {
+  min-height: 280px;
+  font: 400 0.8125rem/1.55 var(--font-mono);
+  resize: vertical;
+}
+
+/* ---------- Messages ---------- */
+.ps-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 16px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-m);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.ps-note svg,
+.ps-note i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--graphite);
+}
+.ps-note.error {
+  background: var(--oxygen-wash);
+  border-color: var(--oxygen);
+}
+.ps-note.error svg,
+.ps-note.error i {
+  color: var(--oxygen-text);
+}
+
+/* ---------- Toasts (float above the page) ---------- */
+.ps-toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 9000;
+  display: grid;
+  gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.ps-toast {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-m);
+  box-shadow: var(--lift);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+.ps-toast.error {
+  border-color: var(--oxygen);
+}
+.ps-toast .msg {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ps-toast button {
+  flex: none;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  color: var(--graphite);
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 880px) {
+  .studio-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .mode-panel {
+    position: static;
+    max-height: none;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  .mode-panel [role="tablist"] {
+    display: flex;
+    gap: 8px;
+    width: max-content;
+  }
+  .mode-group-title {
+    display: none;
+  }
+  .mode-btn {
+    width: auto;
+    flex: none;
+    border-color: var(--rule-strong);
+    background: var(--surface);
+    scroll-snap-align: start;
+    white-space: nowrap;
+  }
+  .ps-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .ps-preview-box {
+    max-width: 280px;
+  }
+}
+@media (max-width: 560px) {
+  .studio-content {
+    padding: 20px 16px;
+  }
+  .ps-drop {
+    padding: 24px 16px;
+  }
+  .ps-bars li {
+    grid-template-columns: 76px minmax(0, 1fr) 72px;
+    gap: 8px;
+  }
+  .ps-thumbs {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 16px 12px;
+  }
+  .ps-actions .btn {
+    flex: 1 1 auto;
+  }
+  .ps-row {
+    gap: 8px;
+  }
+  .ps-row-grip {
+    display: none;
+  }
+  .ps-toasts {
+    right: 16px;
+    left: 16px;
+    width: auto;
+  }
+}
+
+/* ---------- Layout helpers used by the markup ---------- */
+.ps-wrap .flush {
+  margin-top: 0;
+}
+.ps-wrap .ps-actions.tight {
+  margin-bottom: 12px;
+}
+.ps-wrap .ps-actions.snug {
+  margin-top: 16px;
+}
+.ps-wrap .spaced {
+  margin-top: 12px;
+}
+.ps-inline.nowrap {
+  flex-wrap: nowrap;
+}
+.ps-fields.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ps-fields.compact {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.ps-field.wide {
+  grid-column: 1 / -1;
+}
+.ps-field.narrow {
+  max-width: 360px;
+  margin-bottom: 16px;
+}
+.ps-wrap input.short {
+  width: 88px;
+}
+.ps-list.scroll {
+  max-height: 340px;
+  overflow: auto;
+}
