@@ -23,17 +23,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Download YouTube videos and audio in multiple formats and qualities. Get video info, thumbnails, playlists, and batch downloads."
+      content="Look up a YouTube video, save its thumbnail in any size, and build a ready-to-run yt-dlp command for video, audio, link lists and playlists. The page itself downloads nothing."
     />
     <link
       rel="canonical"
       href="https://shuvam-banerji-seal.github.io/pages/tools/youtube-downloader.html"
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="YouTube Downloader - SBS Tools" />
+    <meta property="og:title" content="YouTube download helper - SBS Tools" />
     <meta
       property="og:description"
-      content="Download YouTube videos and audio in multiple formats and qualities."
+      content="Look up a YouTube video, save its thumbnail, and build a yt-dlp command for video, audio, link lists and playlists."
     />
     <meta
       property="og:url"
@@ -44,17 +44,17 @@
       content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="YouTube Downloader - SBS Tools" />
+    <meta name="twitter:title" content="YouTube download helper - SBS Tools" />
     <meta
       name="twitter:description"
-      content="Download YouTube videos and audio in multiple formats and qualities."
+      content="Look up a YouTube video, save its thumbnail, and build a yt-dlp command for video, audio, link lists and playlists."
     />
     <meta
       name="twitter:image"
       content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
     />
     <meta name="robots" content="index, follow" />
-    <title>YouTube Downloader - SBS Tools</title>
+    <title>YouTube download helper - SBS Tools</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <script
       defer
@@ -72,645 +72,742 @@
     <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
     <link rel="stylesheet" href="../../assets/css/tool-page.css" />
     <style>
-      .yt-downloader {
-        max-width: 900px;
-        margin: 0 auto;
-        padding: 2rem 1rem;
+      .yt-wrap {
+        max-width: 920px;
+      }
+      .yt-wrap [hidden] {
+        display: none !important;
+      }
+      .yt-wrap svg {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        flex: none;
       }
 
-      .yt-header {
-        text-align: center;
-        margin-bottom: 2rem;
+      /* ---------- Scope statement ---------- */
+      .yt-scope {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px 48px;
+        padding: 24px 0;
+        margin-bottom: 32px;
+        border-block: 1px solid var(--rule);
       }
-      .yt-header h1 {
-        font-size: 2.125rem;
-        font-weight: 780;
-        margin-bottom: 0.5rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5rem;
+      .yt-scope h2,
+      .yt-minor {
+        font-family: var(--font-body);
+        font-stretch: 100%;
+        font-size: 1.0625rem;
+        font-weight: 650;
+        letter-spacing: 0;
+        line-height: 1.3;
+        margin: 0 0 8px;
       }
-      .yt-header h1 i {
-        color: var(--ink);
-      }
-      .yt-header p {
-        color: var(--graphite);
-        font-size: 1rem;
-      }
-
-      /* Tabs */
-      .yt-tabs {
-        display: flex;
-        gap: 0.25rem;
-        margin-bottom: 1.5rem;
-        border-bottom: 1px solid var(--rule);
-        padding-bottom: 0;
-      }
-      .yt-tab {
-        padding: 0.7rem 1.2rem;
-        background: none;
-        border: none;
-        border-bottom: 2px solid transparent;
-        cursor: pointer;
+      .yt-scope ul {
+        list-style: disc;
+        margin: 0;
+        padding-left: 1.25rem;
         color: var(--graphite);
         font-size: 0.9375rem;
-        font-weight: 500;
-        transition: color 0.15s ease, border-color 0.15s ease;
-        display: flex;
+        line-height: 1.55;
+      }
+      .yt-scope li + li {
+        margin-top: 6px;
+      }
+      .yt-scope .yt-scope-wide {
+        grid-column: 1 / -1;
+        margin: 0;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+        line-height: 1.55;
+        max-width: 72ch;
+      }
+      .yt-scope-wide strong {
+        color: var(--ink);
+      }
+
+      /* ---------- Panels ---------- */
+      .yt-panel {
+        padding: 24px;
+        margin-bottom: 32px;
+      }
+      .yt-panel > h2 {
+        font-size: 1.625rem;
+        margin: 0 0 16px;
+      }
+      .yt-section {
+        margin-bottom: 32px;
+      }
+      .yt-section > h2 {
+        font-size: 1.625rem;
+        margin: 0 0 12px;
+      }
+
+      /* ---------- Buttons ---------- */
+      .yt-wrap .btn {
+        display: inline-flex;
         align-items: center;
-        gap: 0.4rem;
+        justify-content: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 8px 16px;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        font: 600 0.9375rem/1.2 var(--font-body);
+        cursor: pointer;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .yt-wrap .btn:hover:not(:disabled) {
+        border-color: var(--ink);
+      }
+      .yt-wrap .btn-primary {
+        background: var(--nitrogen);
+        border-color: var(--nitrogen);
+        color: var(--on-nitrogen) !important;
+      }
+      .yt-wrap .btn-primary:hover:not(:disabled) {
+        background: var(--nitrogen-hover);
+        border-color: var(--nitrogen-hover);
+      }
+      .yt-wrap .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .yt-btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      /* ---------- Tabs ---------- */
+      .yt-tabs {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 20px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .yt-tab {
+        appearance: none;
+        margin: 0 0 -1px;
+        padding: 10px 16px;
+        min-height: 44px;
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        color: var(--graphite);
+        font: 600 0.9375rem/1.2 var(--font-body);
+        cursor: pointer;
       }
       .yt-tab:hover {
         color: var(--ink);
       }
-      .yt-tab.active {
-        color: var(--nitrogen);
+      .yt-tab[aria-selected="true"] {
+        color: var(--ink);
         border-bottom-color: var(--nitrogen);
       }
 
-      /* Input area */
-      .yt-input-area {
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
+      /* ---------- Fields ---------- */
+      .yt-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+      .yt-field > label,
+      .yt-legend {
+        font: 600 0.9375rem/1.3 var(--font-body);
+        color: var(--ink);
+      }
+      .yt-wrap input[type="text"],
+      .yt-wrap select,
+      .yt-wrap textarea {
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 12px;
+        font-size: 1rem;
+        line-height: 1.4;
+      }
+      .yt-wrap textarea {
+        min-height: 132px;
+        resize: vertical;
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        line-height: 1.6;
+      }
+      .yt-wrap input[readonly] {
+        background: var(--surface-2);
+      }
+      .yt-hint {
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.5;
+        color: var(--graphite);
       }
       .yt-input-row {
         display: flex;
-        gap: 0.75rem;
+        gap: 8px;
       }
       .yt-input-row input {
         flex: 1;
-        padding: 0.8rem 1rem;
-        background: var(--surface);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        color: var(--ink);
-        font-size: 1rem;
-        font-family: inherit;
-        outline: none;
-        transition: border-color 0.15s ease;
+        min-width: 0;
       }
-      .yt-input-row input:focus {
-        border-color: var(--nitrogen);
-        box-shadow: 0 0 0 1px var(--nitrogen);
+      .yt-input-row .btn {
+        min-height: 44px;
       }
-      .yt-input-row input::placeholder {
+      .yt-form {
+        display: grid;
+        gap: 24px;
+      }
+      .yt-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+      }
+      .yt-fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      .yt-fieldset > .yt-legend {
+        padding: 0;
+        margin-bottom: 8px;
+      }
+      .yt-checks {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 0 24px;
+      }
+      .yt-check {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        min-height: 40px;
+        padding: 8px 0;
+        font-size: 0.9375rem;
+        line-height: 1.4;
+        cursor: pointer;
+      }
+      .yt-check input {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 1px 0 0;
+        accent-color: var(--nitrogen);
+        cursor: pointer;
+      }
+      .yt-check input:disabled + span {
         color: var(--graphite);
       }
-      .yt-btn {
-        padding: 0.8rem 1.4rem;
-        min-height: 44px;
-        background: var(--nitrogen);
-        color: var(--on-nitrogen);
-        border: 1px solid var(--nitrogen);
+      .yt-check small {
+        display: block;
+        color: var(--graphite);
+        font-size: 0.8125rem;
+      }
+      .yt-sublangs {
+        margin: 0 0 8px 28px;
+        max-width: 280px;
+      }
+
+      /* ---------- Segmented control ---------- */
+      .yt-seg {
+        position: relative;
+        display: inline-flex;
+        border: 1px solid var(--rule-strong);
         border-radius: var(--r-m);
-        font-size: 0.9375rem;
-        font-weight: 600;
-        cursor: pointer;
-        display: flex;
+        overflow: hidden;
+      }
+      .yt-seg input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .yt-seg label {
+        display: inline-flex;
         align-items: center;
-        gap: 0.4rem;
-        transition: background 0.15s ease, border-color 0.15s ease;
+        min-height: 40px;
+        padding: 8px 20px;
+        background: var(--surface);
+        color: var(--ink);
+        font: 600 0.9375rem/1.2 var(--font-body);
+        cursor: pointer;
+      }
+      .yt-seg input:checked + label {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .yt-seg input:focus-visible + label {
+        outline: 2px solid var(--nitrogen);
+        outline-offset: -5px;
+      }
+
+      /* ---------- Status ---------- */
+      .yt-status {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-top: 16px;
+        padding: 10px 14px;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        font-size: 0.9375rem;
+        line-height: 1.5;
+      }
+      .yt-status > :empty {
+        display: none;
+      }
+      .yt-status[data-type=""] {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+      .yt-status [data-label] {
+        font-weight: 650;
         white-space: nowrap;
       }
-      .yt-btn:hover {
-        background: var(--nitrogen-hover);
-        border-color: var(--nitrogen-hover);
+      .yt-status[data-type="success"] [data-label] {
+        color: var(--success);
       }
-      .yt-btn:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
+      .yt-status[data-type="error"] {
+        border-color: var(--oxygen);
       }
-      .yt-btn.secondary {
-        background: var(--surface);
-        color: var(--ink);
-        border: 1px solid var(--rule-strong);
+      .yt-status[data-type="error"] [data-label] {
+        color: var(--oxygen-text);
       }
-      .yt-btn.secondary:hover {
-        background: var(--surface);
-        border-color: var(--ink);
-      }
-
-      /* Batch textarea */
-      .yt-batch-area {
-        display: none;
-      }
-      .yt-batch-area textarea {
-        width: 100%;
-        min-height: 120px;
-        padding: 0.8rem 1rem;
-        background: var(--surface);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        color: var(--ink);
-        font-size: 0.9375rem;
-        font-family: inherit;
-        resize: vertical;
-        outline: none;
-      }
-      .yt-batch-area textarea:focus {
-        border-color: var(--nitrogen);
-      }
-      .yt-batch-hint {
-        font-size: 0.875rem;
-        color: var(--graphite);
-        margin-top: 0.5rem;
-      }
-
-      /* Format options */
-      .yt-options {
-        display: none;
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-      }
-      .yt-options.visible {
-        display: block;
-      }
-      .yt-options h3 {
-        font-size: 1.0625rem;
-        font-weight: 650;
-        margin-bottom: 1rem;
+      #status-orb {
         display: flex;
-        align-items: center;
-        gap: 0.4rem;
-      }
-      .yt-group-label {
-        font-size: 0.9375rem;
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-        color: var(--graphite);
-      }
-      .yt-format-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-        gap: 0.75rem;
-      }
-      .yt-format-card {
-        padding: 0.85rem;
-        background: var(--surface);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        cursor: pointer;
-        transition: border-color 0.15s ease, background 0.15s ease;
-        text-align: center;
-      }
-      .yt-format-card:hover {
-        border-color: var(--ink);
-      }
-      .yt-format-card.selected {
-        border: 1.5px solid var(--nitrogen);
-        background: var(--nitrogen-wash);
-      }
-      .yt-format-card .format-label {
-        font-weight: 600;
-        font-size: 0.9375rem;
-        margin-bottom: 0.25rem;
-      }
-      .yt-format-card .format-desc {
-        font-size: 0.8125rem;
-        color: var(--graphite);
+        align-self: center;
+        color: var(--ink);
       }
 
-      /* Video info card */
+      /* ---------- Video card ---------- */
       .yt-video-info {
-        display: none;
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        overflow: hidden;
-        margin-bottom: 1.5rem;
-      }
-      .yt-video-info.visible {
         display: flex;
+        gap: 20px;
+        align-items: flex-start;
+        margin-top: 20px;
       }
-      .yt-thumb-container {
-        position: relative;
-        width: 320px;
-        min-width: 320px;
-        aspect-ratio: 16/9;
-        overflow: hidden;
-        background: var(--surface-2);
-      }
-      .yt-thumb-container img {
-        width: 100%;
-        height: 100%;
+      .yt-video-info img {
+        width: 240px;
+        aspect-ratio: 16 / 9;
         object-fit: cover;
-      }
-      .yt-thumb-download {
-        position: absolute;
-        bottom: 8px;
-        right: 8px;
-        padding: 0.35rem 0.6rem;
-        background: var(--surface);
-        color: var(--ink);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-s);
-        font-size: 0.8125rem;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 0.3rem;
-        transition: border-color 0.15s ease;
-      }
-      .yt-thumb-download:hover {
-        border-color: var(--ink);
+        flex: none;
+        background: var(--surface-2);
+        border-radius: var(--r-m);
       }
       .yt-video-details {
-        padding: 1.25rem;
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .yt-video-title {
+        margin: 0;
+        font-size: 1.125rem;
+        line-height: 1.35;
+      }
+      .yt-video-meta {
+        margin: 0;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+      }
+      .yt-video-meta code {
+        font-size: 0.8125rem;
+      }
+      .yt-video-details .yt-btn-row {
+        margin-top: 8px;
+      }
+      .yt-source {
+        color: var(--graphite);
+        font-size: 0.8125rem;
+      }
+
+      /* ---------- Row lists (batch, playlist, recent) ---------- */
+      .yt-rows {
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 0;
+        max-height: 420px;
+        overflow-y: auto;
+        border-top: 1px solid var(--rule);
+      }
+      .yt-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 0.9375rem;
+      }
+      .yt-row-text {
+        min-width: 0;
         flex: 1;
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 2px;
       }
-      .yt-video-title {
-        font-size: 1.1rem;
-        font-weight: 600;
-        line-height: 1.4;
-      }
-      .yt-video-meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        font-size: 0.875rem;
-        color: var(--graphite);
-      }
-      .yt-video-meta span {
-        display: flex;
-        align-items: center;
-        gap: 0.3rem;
-      }
-      .yt-video-desc {
-        font-size: 0.9rem;
-        color: var(--graphite);
-        line-height: 1.5;
-        max-height: 60px;
+      .yt-row-title {
         overflow: hidden;
         text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .yt-row-sub {
+        color: var(--graphite);
+        font-size: 0.8125rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .yt-row-state {
+        flex: none;
+        color: var(--graphite);
+        font-size: 0.8125rem;
+        text-align: right;
+        max-width: 11rem;
+      }
+      .yt-row-state[data-bad] {
+        color: var(--oxygen-text);
+      }
+      .yt-row-label {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex: 1;
+        min-width: 0;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      .yt-row-label input {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        accent-color: var(--nitrogen);
+      }
+      .yt-row-label img {
+        flex: none;
+        width: 80px;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        background: var(--surface-2);
+        border-radius: var(--r-s);
+      }
+      .yt-row-main {
+        appearance: none;
+        flex: 1;
+        min-width: 0;
+        min-height: 44px;
+        padding: 0;
+        background: none;
+        border: 0;
+        border-radius: 0;
+        color: var(--ink);
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+      }
+      .yt-row-main:hover .yt-row-title {
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+      }
+      .yt-list-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin-top: 20px;
+      }
+      .yt-list-head h3 {
+        margin: 0;
+        font-size: 1.0625rem;
+      }
+      .yt-summary {
+        margin: 12px 0 0;
+        color: var(--graphite);
+        font-size: 0.9375rem;
       }
 
-      /* Thumbnail picker modal */
-      .yt-thumb-modal {
-        display: none;
-        position: fixed;
-        inset: 0;
-        z-index: 9999;
-        background: color-mix(in srgb, var(--ink) 60%, transparent);
-        align-items: center;
-        justify-content: center;
-        padding: 2rem;
-      }
-      .yt-thumb-modal.visible {
+      /* ---------- Command output ---------- */
+      .yt-cmd-head {
         display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin-bottom: 8px;
       }
-      .yt-thumb-modal-content {
+      .yt-cmd-head h3 {
+        margin: 0;
+        font-size: 1.0625rem;
+      }
+      .yt-cmd-tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .yt-cmd-tools label {
+        font: 600 0.9375rem/1.3 var(--font-body);
+      }
+      .yt-wrap .yt-cmd-tools select {
+        width: auto;
+        min-width: 9.5rem;
+      }
+      .yt-cmd {
+        margin: 0;
+        padding: 14px 16px;
+        min-height: 3.5rem;
+        background: var(--surface-2);
+        border: 1px solid var(--rule);
+        border-radius: var(--r-m);
+        color: var(--ink);
+        font: 400 0.8125rem/1.7 var(--font-mono);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .yt-cmd[data-empty] {
+        color: var(--graphite);
+      }
+      .yt-explain {
+        margin: 12px 0 0;
+        font-size: 0.9375rem;
+        line-height: 1.55;
+      }
+      .yt-notes {
+        margin: 8px 0 0;
+        padding-left: 1.25rem;
+        color: var(--graphite);
+        font-size: 0.875rem;
+        line-height: 1.55;
+      }
+      .yt-notes li + li {
+        margin-top: 4px;
+      }
+      .yt-rights {
+        margin: 16px 0 0;
+        padding-top: 16px;
+        border-top: 1px solid var(--rule);
+        font-size: 0.9375rem;
+        line-height: 1.55;
+        max-width: 72ch;
+      }
+      .yt-batch-tools {
+        margin-top: 16px;
+      }
+      .yt-batch-tools .yt-hint {
+        margin-bottom: 8px;
+      }
+
+      /* ---------- Help sections ---------- */
+      .yt-details {
+        border-top: 1px solid var(--rule);
+        padding: 4px 0;
+      }
+      .yt-details:last-of-type {
+        border-bottom: 1px solid var(--rule);
+      }
+      .yt-details summary {
+        display: flex;
+        align-items: center;
+        min-height: 48px;
+        cursor: pointer;
+        font: 650 1.0625rem/1.3 var(--font-body);
+      }
+      .yt-details[open] summary {
+        margin-bottom: 4px;
+      }
+      .yt-details .yt-hint,
+      .yt-details p {
+        max-width: 72ch;
+      }
+      .yt-install {
+        list-style: none;
+        margin: 8px 0 12px;
+        padding: 0;
+      }
+      .yt-install li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 16px;
+        padding: 8px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .yt-install .where {
+        flex: 0 0 11rem;
+        font-size: 0.9375rem;
+      }
+      .yt-install code {
+        flex: 1 1 14rem;
+        min-width: 0;
+        font-size: 0.8125rem;
+        overflow-wrap: anywhere;
+      }
+      .yt-details a,
+      .yt-section a,
+      .yt-rights a,
+      .yt-scope a {
+        color: var(--nitrogen);
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+        text-decoration-thickness: 1px;
+      }
+      .yt-details a:hover,
+      .yt-section a:hover,
+      .yt-rights a:hover,
+      .yt-scope a:hover {
+        text-decoration-thickness: 2px;
+      }
+
+      /* ---------- Thumbnail dialog ---------- */
+      .yt-dialog {
+        width: min(620px, calc(100vw - 32px));
+        max-height: calc(100vh - 32px);
+        margin: auto;
+        padding: 0;
+        overflow: auto;
+        color: var(--ink);
         background: var(--surface);
         border: 1px solid var(--rule);
         border-radius: var(--r-l);
         box-shadow: var(--lift);
-        padding: 1.5rem;
-        max-width: 700px;
-        width: 100%;
       }
-      .yt-thumb-modal-content h3 {
-        margin-bottom: 1rem;
+      .yt-dialog::backdrop {
+        background: color-mix(in srgb, var(--ink) 55%, transparent);
+      }
+      .yt-dialog-body {
+        padding: 20px 24px 24px;
+      }
+      .yt-dialog-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 4px;
       }
-      .yt-thumb-modal-content h3 button {
-        background: none;
-        border: none;
-        color: var(--graphite);
-        cursor: pointer;
-        font-size: 1.2rem;
+      .yt-dialog-head h2 {
+        margin: 0;
+        font-size: 1.5rem;
       }
-      .yt-thumb-modal-content h3 button:hover {
-        color: var(--ink);
+      .yt-thumbs {
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 0;
+        border-top: 1px solid var(--rule);
       }
-      .yt-thumb-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-        gap: 1rem;
-      }
-      .yt-thumb-option {
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        overflow: hidden;
-        cursor: pointer;
-        transition: border-color 0.15s ease;
-      }
-      .yt-thumb-option:hover {
-        border-color: var(--nitrogen);
-      }
-      .yt-thumb-option img {
-        width: 100%;
-        aspect-ratio: 16/9;
-        object-fit: cover;
-        display: block;
-      }
-      .yt-thumb-option .thumb-label {
-        padding: 0.5rem;
-        text-align: center;
-        font-size: 0.875rem;
-        font-weight: 500;
-        background: var(--surface);
-      }
-
-      /* Playlist items */
-      .yt-playlist-items {
-        display: none;
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-      }
-      .yt-playlist-items.visible {
-        display: block;
-      }
-      .yt-playlist-header {
+      .yt-thumb-row {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        margin-bottom: 1rem;
+        gap: 14px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--rule);
       }
-      .yt-playlist-header h3 {
-        font-size: 1.0625rem;
-        font-weight: 650;
-      }
-      .yt-playlist-actions {
-        display: flex;
-        gap: 0.5rem;
-      }
-      .yt-playlist-list {
-        max-height: 400px;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      .yt-playlist-item {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.65rem;
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-m);
-        transition: border-color 0.15s ease;
-      }
-      .yt-playlist-item:hover {
-        border-color: var(--ink);
-      }
-      .yt-playlist-item input[type="checkbox"] {
-        accent-color: var(--nitrogen);
-        width: 18px;
-        height: 18px;
-        cursor: pointer;
-      }
-      .yt-playlist-item .item-thumb {
-        width: 80px;
-        min-width: 80px;
-        aspect-ratio: 16/9;
-        border-radius: var(--r-s);
-        overflow: hidden;
+      .yt-thumb-row img {
+        flex: none;
+        width: 96px;
+        height: 54px;
+        object-fit: contain;
         background: var(--surface-2);
+        border-radius: var(--r-s);
       }
-      .yt-playlist-item .item-thumb img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
+      .yt-thumb-row .yt-thumb-img-empty {
+        flex: none;
+        width: 96px;
+        height: 54px;
+        background: var(--surface-2);
+        border-radius: var(--r-s);
       }
-      .yt-playlist-item .item-info {
+      .yt-thumb-meta {
         flex: 1;
         min-width: 0;
-      }
-      .yt-playlist-item .item-title {
-        font-size: 0.9375rem;
-        font-weight: 500;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .yt-playlist-item .item-duration {
-        font-size: 0.8125rem;
-        color: var(--graphite);
-      }
-
-      /* Download action bar */
-      .yt-action-bar {
-        display: none;
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        padding: 1.25rem 1.5rem;
-        margin-bottom: 1.5rem;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .yt-action-bar.visible {
         display: flex;
-      }
-      .yt-action-info {
+        flex-direction: column;
+        gap: 2px;
         font-size: 0.9375rem;
-        color: var(--graphite);
       }
-      .yt-action-info strong {
-        color: var(--ink);
+      .yt-thumb-meta span:last-child {
+        color: var(--graphite);
+        font-size: 0.8125rem;
       }
 
-      /* Status messages. Each state has a colour and a text label. */
-      .yt-status {
-        display: none;
-        padding: 0.9rem 1.1rem;
+      /* ---------- Toast ---------- */
+      .yt-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        z-index: 9999;
+        max-width: calc(100vw - 32px);
+        padding: 10px 16px;
+        background: var(--surface);
+        color: var(--ink);
         border: 1px solid var(--rule);
         border-radius: var(--r-m);
-        background: var(--surface);
-        color: var(--ink);
-        margin-bottom: 1rem;
+        box-shadow: var(--lift);
         font-size: 0.9375rem;
-        align-items: center;
-        gap: 0.5rem;
+        opacity: 0;
+        transform: translate(-50%, 8px);
+        pointer-events: none;
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
       }
-      .yt-status.visible {
-        display: flex;
-      }
-      .yt-status.loading {
-        color: var(--ink);
-      }
-      .yt-status.success {
-        border-color: var(--success);
-        color: var(--success);
-      }
-      .yt-status.error {
-        background: var(--oxygen-wash);
-        border-color: var(--oxygen);
-        color: var(--oxygen);
+      .yt-toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
       }
 
-      /* Fallback services */
-      .yt-fallback {
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        padding: 1.5rem;
-        margin-bottom: 1.5rem;
-      }
-      .yt-fallback h3 {
-        font-size: 1.0625rem;
-        font-weight: 650;
-        margin-bottom: 1rem;
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-      }
-      .yt-fallback-note {
-        font-size: 0.9rem;
-        color: var(--graphite);
-        margin-bottom: 1rem;
-      }
-      .yt-fallback-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-        gap: 0.75rem;
-      }
-      .yt-fallback-card {
-        padding: 1rem;
-        background: var(--surface);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        text-align: center;
-        text-decoration: none;
-        color: var(--ink);
-        transition: border-color 0.15s ease;
-      }
-      .yt-fallback-card:hover {
-        border-color: var(--ink);
-      }
-      .yt-fallback-card .fb-name {
-        font-weight: 600;
-        margin-bottom: 0.25rem;
-      }
-      .yt-fallback-card .fb-desc {
-        font-size: 0.8125rem;
-        color: var(--graphite);
-      }
-
-      /* Loading spinner (shows a real request in progress) */
-      .spin {
-        animation: spin 1s linear infinite;
-      }
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
-      /* Responsive */
       @media (max-width: 700px) {
-        .yt-video-info.visible {
-          flex-direction: column;
+        .yt-scope {
+          grid-template-columns: 1fr;
         }
-        .yt-thumb-container {
-          width: 100%;
-          min-width: unset;
+        .yt-panel {
+          padding: 16px;
         }
         .yt-input-row {
           flex-direction: column;
         }
-        .yt-format-grid {
-          grid-template-columns: repeat(2, 1fr);
-        }
-        .yt-action-bar.visible {
+        .yt-video-info {
           flex-direction: column;
-          gap: 0.75rem;
-          text-align: center;
+        }
+        .yt-video-info img {
+          width: 100%;
+        }
+        .yt-tab {
+          padding: 10px 10px;
+          flex: 1;
+        }
+        .yt-row-state {
+          max-width: 7rem;
+        }
+        .yt-install .where {
+          flex-basis: 100%;
+        }
+        .yt-dialog-body {
+          padding: 16px;
+        }
+        .yt-thumb-row {
+          display: grid;
+          grid-template-columns: 96px minmax(0, 1fr);
+          gap: 8px 14px;
+        }
+        .yt-thumb-row .btn {
+          grid-column: 1 / -1;
         }
       }
-
-      /* Info section */
-      .yt-info-section {
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        padding: 1.5rem;
-        margin-top: 2rem;
-      }
-      .yt-info-section h3 {
-        font-size: 1.0625rem;
-        font-weight: 650;
-        margin-bottom: 0.75rem;
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-      }
-      .yt-info-section ul {
-        list-style: none;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      .yt-info-section li {
-        font-size: 0.9375rem;
-        color: var(--graphite);
-        display: flex;
-        align-items: flex-start;
-        gap: 0.5rem;
-        line-height: 1.5;
-      }
-      .yt-info-section li i {
-        color: var(--nitrogen);
-        flex-shrink: 0;
-        margin-top: 2px;
-      }
-      /* Download Links Modal */
-      .download-links-modal {
-        text-align: left;
-        padding: 0.5rem 0;
-      }
-      .download-links-modal h3 {
-        margin: 0 0 1rem 0;
-        font-size: 1.1rem;
-        color: var(--ink);
-      }
-      .download-links-list {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-      }
-      .download-link-btn {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.75rem 1rem;
-        background: var(--surface);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        color: var(--ink);
-        text-decoration: none;
-        font-weight: 500;
-        transition: border-color 0.15s ease, background 0.15s ease;
-      }
-      .download-link-btn:hover {
-        background: var(--nitrogen-wash);
-        color: var(--ink);
-        border-color: var(--nitrogen);
-      }
-      .download-link-btn i {
-        width: 18px;
-        height: 18px;
-      }
-      .download-note {
-        margin-top: 1rem;
-        font-size: 0.875rem;
-        color: var(--graphite);
+      @media (max-width: 420px) {
+        .yt-tab {
+          padding: 10px 4px;
+          font-size: 0.875rem;
+        }
       }
     </style>
     <link rel="stylesheet" href="../../assets/css/element.css" />
@@ -718,829 +815,1883 @@
   <body>
     <div id="navbar-container"></div>
     <script type="module" src="../../assets/js/navbar.js"></script>
+    <script type="module" src="../../assets/js/thinking-orb.js"></script>
 
     <main class="tool-page">
-      <div class="yt-downloader">
-        <div class="yt-header">
-          <h1><i data-lucide="video"></i> YouTube downloader</h1>
-          <p>Download videos, audio, and thumbnails from YouTube</p>
-        </div>
-
-        <!-- Tabs -->
-        <div class="yt-tabs">
-          <button class="yt-tab active" data-tab="single">
-            <i data-lucide="link"></i> Single video
-          </button>
-          <button class="yt-tab" data-tab="batch">
-            <i data-lucide="layers"></i> Batch download
-          </button>
-          <button class="yt-tab" data-tab="playlist">
-            <i data-lucide="list"></i> Playlist
-          </button>
-        </div>
-
-        <!-- Single Video Input -->
-        <div class="yt-input-area">
-          <div class="yt-input-row" id="single-input-row">
-            <input
-              type="text"
-              id="video-url"
-              placeholder="Paste YouTube URL here (e.g., https://youtube.com/watch?v=...)"
-              autocomplete="off"
-            />
-            <button class="yt-btn" id="fetch-btn">
-              <i data-lucide="search"></i> Fetch Info
-            </button>
-          </div>
-          <div class="yt-batch-area" id="batch-input-area">
-            <textarea
-              id="batch-urls"
-              placeholder="Paste multiple YouTube URLs, one per line..."
-            ></textarea>
-            <p class="yt-batch-hint">
-              Enter one URL per line. Supports regular videos, shorts, and
-              playlist URLs.
-            </p>
-            <div style="margin-top: 0.75rem">
-              <button class="yt-btn" id="batch-fetch-btn">
-                <i data-lucide="search"></i> Fetch All
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Status -->
-        <div class="yt-status" id="status-msg">
-          <i data-lucide="loader-2" class="spin" id="status-icon-loading"></i>
-          <i
-            data-lucide="check-circle"
-            id="status-icon-success"
-            style="display: none"
-          ></i>
-          <i
-            data-lucide="alert-circle"
-            id="status-icon-error"
-            style="display: none"
-          ></i>
-          <span id="status-text"></span>
-        </div>
-
-        <!-- Video Info Card -->
-        <div class="yt-video-info" id="video-info">
-          <div class="yt-thumb-container">
-            <img id="video-thumb" src="" alt="Video thumbnail" />
-            <button class="yt-thumb-download" id="thumb-download-btn">
-              <i data-lucide="image"></i> Download Thumb
-            </button>
-          </div>
-          <div class="yt-video-details">
-            <div class="yt-video-title" id="video-title"></div>
-            <div class="yt-video-meta">
-              <span id="video-channel"
-                ><i data-lucide="user"></i> <span></span
-              ></span>
-              <span id="video-duration"
-                ><i data-lucide="clock"></i> <span></span
-              ></span>
-            </div>
-            <div class="yt-video-desc" id="video-desc"></div>
-          </div>
-        </div>
-
-        <!-- Playlist Items -->
-        <div class="yt-playlist-items" id="playlist-items">
-          <div class="yt-playlist-header">
-            <h3>
-              <i data-lucide="list"></i> Playlist videos (<span
-                id="playlist-count"
-                >0</span
-              >)
-            </h3>
-            <div class="yt-playlist-actions">
-              <button
-                class="yt-btn secondary sm"
-                id="select-all-btn"
-                style="padding: 0.5rem 0.8rem; font-size: 0.82rem"
-              >
-                Select All
-              </button>
-              <button
-                class="yt-btn secondary sm"
-                id="deselect-all-btn"
-                style="padding: 0.5rem 0.8rem; font-size: 0.82rem"
-              >
-                Deselect All
-              </button>
-            </div>
-          </div>
-          <div class="yt-playlist-list" id="playlist-list"></div>
-        </div>
-
-        <!-- Format Options -->
-        <div class="yt-options" id="format-options">
-          <h3><i data-lucide="settings"></i> Download options</h3>
-
-          <div style="margin-bottom: 1rem">
-            <div class="yt-group-label">Video formats</div>
-            <div class="yt-format-grid" id="video-formats">
-              <div class="yt-format-card" data-format="mp4" data-quality="360">
-                <div class="format-label">MP4 360p</div>
-                <div class="format-desc">Small size, basic quality</div>
-              </div>
-              <div class="yt-format-card" data-format="mp4" data-quality="480">
-                <div class="format-label">MP4 480p</div>
-                <div class="format-desc">Standard definition</div>
-              </div>
-              <div
-                class="yt-format-card selected"
-                data-format="mp4"
-                data-quality="720"
-              >
-                <div class="format-label">MP4 720p</div>
-                <div class="format-desc">HD quality (recommended)</div>
-              </div>
-              <div class="yt-format-card" data-format="mp4" data-quality="1080">
-                <div class="format-label">MP4 1080p</div>
-                <div class="format-desc">Full HD quality</div>
-              </div>
-              <div class="yt-format-card" data-format="mp4" data-quality="2160">
-                <div class="format-label">MP4 4K</div>
-                <div class="format-desc">Ultra HD (if available)</div>
-              </div>
-              <div class="yt-format-card" data-format="webm" data-quality="720">
-                <div class="format-label">WEBM 720p</div>
-                <div class="format-desc">Web-optimized format</div>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div class="yt-group-label">Audio only</div>
-            <div class="yt-format-grid" id="audio-formats">
-              <div class="yt-format-card" data-format="mp3" data-quality="128">
-                <div class="format-label">MP3 128kbps</div>
-                <div class="format-desc">Standard quality audio</div>
-              </div>
-              <div class="yt-format-card" data-format="mp3" data-quality="320">
-                <div class="format-label">MP3 320kbps</div>
-                <div class="format-desc">High quality audio</div>
-              </div>
-              <div class="yt-format-card" data-format="wav" data-quality="best">
-                <div class="format-label">WAV</div>
-                <div class="format-desc">Lossless audio</div>
-              </div>
-              <div
-                class="yt-format-card"
-                data-format="flac"
-                data-quality="best"
-              >
-                <div class="format-label">FLAC</div>
-                <div class="format-desc">Lossless compressed</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Action Bar -->
-        <div class="yt-action-bar" id="action-bar">
-          <div class="yt-action-info">
-            Selected: <strong id="selected-format">MP4 720p</strong>
-          </div>
-          <button class="yt-btn" id="download-btn">
-            <i data-lucide="download"></i> Download
-          </button>
-        </div>
-
-        <!-- Fallback Services -->
-        <div class="yt-fallback">
-          <h3>
-            <i data-lucide="external-link"></i> Alternative download services
-          </h3>
-          <p class="yt-fallback-note">
-            If the built-in downloader is unavailable, try these services
-            directly:
+      <div class="tool-container yt-wrap">
+        <div class="tool-header">
+          <h1>YouTube download helper</h1>
+          <p>
+            Look up a video, save its thumbnail, and build a yt-dlp command
+            that does the download on your own computer.
           </p>
-          <div class="yt-fallback-grid">
-            <a
-              href="https://cobalt.tools"
-              target="_blank"
-              rel="noopener"
-              class="yt-fallback-card"
-            >
-              <div class="fb-name">Cobalt</div>
-              <div class="fb-desc">Clean, fast, no ads</div>
-            </a>
-            <a
-              href="https://www.y2mate.com"
-              target="_blank"
-              rel="noopener"
-              class="yt-fallback-card"
-            >
-              <div class="fb-name">Y2Mate</div>
-              <div class="fb-desc">Popular downloader</div>
-            </a>
-            <a
-              href="https://www.savefrom.net"
-              target="_blank"
-              rel="noopener"
-              class="yt-fallback-card"
-            >
-              <div class="fb-name">SaveFrom</div>
-              <div class="fb-desc">Multi-platform support</div>
-            </a>
-            <a
-              href="https://ssyoutube.com"
-              target="_blank"
-              rel="noopener"
-              class="yt-fallback-card"
-            >
-              <div class="fb-name">SSYouTube</div>
-              <div class="fb-desc">Add 'ss' before youtube.com</div>
-            </a>
-          </div>
         </div>
 
-        <!-- Info Section -->
-        <div class="yt-info-section">
-          <h3><i data-lucide="info"></i> How it works</h3>
-          <ul>
-            <li>
-              <i data-lucide="check" style="width: 16px; height: 16px"></i>
-              Paste a YouTube video, shorts, or playlist URL above
-            </li>
-            <li>
-              <i data-lucide="check" style="width: 16px; height: 16px"></i>
-              Video info is fetched using the noembed API (no key required)
-            </li>
-            <li>
-              <i data-lucide="check" style="width: 16px; height: 16px"></i>
-              Downloads are processed via cobalt.tools open-source API
-            </li>
-            <li>
-              <i data-lucide="check" style="width: 16px; height: 16px"></i> If
-              the API is unavailable, fallback links to download services are
-              provided
-            </li>
-            <li>
-              <i data-lucide="check" style="width: 16px; height: 16px"></i>
-              Thumbnails can be downloaded directly in various resolutions
-            </li>
-            <li>
-              <i
-                data-lucide="alert-triangle"
-                style="width: 16px; height: 16px"
-              ></i>
-              This tool respects YouTube's Terms of Service. Only download
-              content you have rights to.
-            </li>
-          </ul>
-        </div>
+        <section class="yt-scope" aria-label="What this page does and does not do">
+          <div>
+            <h2>What this page does</h2>
+            <ul>
+              <li>Looks up a video's title and channel from YouTube's public oEmbed service.</li>
+              <li>Shows and saves the thumbnail in every size YouTube keeps.</li>
+              <li>Builds a yt-dlp command for the format you choose: one video, a list of links, or a whole playlist.</li>
+              <li>Links to <a href="https://cobalt.tools" target="_blank" rel="noopener noreferrer">cobalt.tools</a>, an open-source web app that can also fetch media.</li>
+            </ul>
+          </div>
+          <div>
+            <h2>What it does not do</h2>
+            <ul>
+              <li>It does not download video or audio files itself. YouTube does not let web pages fetch its media, and this site has no server to do it for you.</li>
+              <li>It does not get around age limits, sign-in walls, paid content or copy protection.</li>
+              <li>It cannot check whether you are allowed to save a video. That is your call (see the note under the command).</li>
+            </ul>
+          </div>
+          <p class="yt-scope-wide">
+            <strong>Where your links go.</strong> A lookup sends the video ID to
+            YouTube. If YouTube cannot be reached, noembed.com is tried instead.
+            Playlist contents come from a public Invidious server run by
+            volunteers, and only when you press the button. Your recent
+            lookups stay in this browser.
+          </p>
+        </section>
+
+        <section class="panel yt-panel" aria-labelledby="choose-title">
+          <h2 id="choose-title">Choose what to download</h2>
+
+          <div class="yt-tabs" role="tablist" aria-label="Kind of link">
+            <button
+              type="button"
+              role="tab"
+              class="yt-tab"
+              id="tab-single"
+              data-tab="single"
+              aria-selected="true"
+              aria-controls="panel-single"
+            >
+              Single video
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="yt-tab"
+              id="tab-batch"
+              data-tab="batch"
+              aria-selected="false"
+              aria-controls="panel-batch"
+              tabindex="-1"
+            >
+              Several links
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="yt-tab"
+              id="tab-playlist"
+              data-tab="playlist"
+              aria-selected="false"
+              aria-controls="panel-playlist"
+              tabindex="-1"
+            >
+              Playlist
+            </button>
+          </div>
+
+          <!-- Single video -->
+          <div role="tabpanel" id="panel-single" aria-labelledby="tab-single">
+            <div class="yt-field">
+              <label for="video-url">Video link or ID</label>
+              <div class="yt-input-row" id="single-input-row">
+                <input
+                  type="text"
+                  id="video-url"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  aria-describedby="video-url-hint"
+                />
+                <button class="btn btn-primary" id="fetch-btn" type="button" disabled>
+                  Look up details
+                </button>
+              </div>
+              <p class="yt-hint" id="video-url-hint">
+                Accepts watch, youtu.be, shorts, embed and music.youtube.com
+                links, or a bare 11-character video ID. The command below
+                works without a lookup.
+              </p>
+              <div class="yt-btn-row" id="single-list-note" hidden>
+                <button class="btn" id="to-playlist-btn" type="button">
+                  Use the Playlist tab for this link
+                </button>
+              </div>
+            </div>
+
+            <div class="yt-video-info" id="video-info" hidden>
+              <img
+                id="video-thumb"
+                alt=""
+                width="320"
+                height="180"
+                referrerpolicy="no-referrer"
+              />
+              <div class="yt-video-details">
+                <h3 class="yt-video-title" id="video-title"></h3>
+                <p class="yt-video-meta">
+                  Channel: <span id="video-channel"></span>
+                </p>
+                <p class="yt-video-meta">
+                  Video ID: <code id="video-id"></code>
+                </p>
+                <p class="yt-source" id="video-source"></p>
+                <div class="yt-btn-row">
+                  <button class="btn" id="thumb-download-btn" type="button">
+                    <i data-lucide="image" aria-hidden="true"></i> Save thumbnail
+                  </button>
+                  <a
+                    class="btn"
+                    id="watch-link"
+                    href="https://www.youtube.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open on YouTube
+                    <i data-lucide="external-link" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Several links -->
+          <div role="tabpanel" id="panel-batch" aria-labelledby="tab-batch" hidden>
+            <div class="yt-field">
+              <label for="batch-urls">Links, one per line</label>
+              <textarea
+                id="batch-urls"
+                spellcheck="false"
+                autocomplete="off"
+                aria-describedby="batch-hint"
+                placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/..."
+              ></textarea>
+              <p class="yt-hint" id="batch-hint">
+                Paste anything that contains YouTube links. Repeats are removed
+                and at most 50 links are used. Playlist links are allowed.
+              </p>
+            </div>
+            <div class="yt-btn-row" style="margin-top: 12px">
+              <button class="btn btn-primary" id="batch-fetch-btn" type="button" disabled>
+                Look up titles
+              </button>
+            </div>
+            <p class="yt-summary" id="batch-summary"></p>
+            <ul class="yt-rows" id="batch-rows" hidden></ul>
+          </div>
+
+          <!-- Playlist -->
+          <div role="tabpanel" id="panel-playlist" aria-labelledby="tab-playlist" hidden>
+            <div class="yt-field">
+              <label for="playlist-url">Playlist link or ID</label>
+              <div class="yt-input-row">
+                <input
+                  type="text"
+                  id="playlist-url"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="https://www.youtube.com/playlist?list=..."
+                  aria-describedby="playlist-hint"
+                />
+                <button class="btn btn-primary" id="playlist-fetch-btn" type="button" disabled>
+                  List the videos
+                </button>
+              </div>
+              <p class="yt-hint" id="playlist-hint">
+                The command downloads the whole playlist without any lookup.
+                Listing the videos is optional: it lets you tick the ones you
+                want, and sends the playlist ID to a public Invidious server.
+              </p>
+            </div>
+
+            <div id="playlist-items" hidden>
+              <div class="yt-list-head">
+                <h3 id="playlist-heading">Playlist videos</h3>
+                <div class="yt-btn-row">
+                  <button class="btn" id="select-all-btn" type="button">Select all</button>
+                  <button class="btn" id="deselect-all-btn" type="button">Select none</button>
+                </div>
+              </div>
+              <p class="yt-summary" id="playlist-count-line">
+                <span id="playlist-count">0</span
+                ><span id="playlist-count-note"> selected</span>
+              </p>
+              <ul class="yt-rows" id="playlist-list"></ul>
+            </div>
+          </div>
+
+          <div
+            class="yt-status"
+            id="status-msg"
+            data-type=""
+            role="status"
+            aria-live="polite"
+          >
+            <span id="status-orb"></span>
+            <strong data-label id="status-label"></strong>
+            <span id="status-text"></span>
+          </div>
+        </section>
+
+        <section class="panel yt-panel" aria-labelledby="builder-title">
+          <h2 id="builder-title">Build the command</h2>
+
+          <div class="yt-form" id="format-options">
+            <fieldset class="yt-fieldset">
+              <legend class="yt-legend">Save as</legend>
+              <div class="yt-seg">
+                <input type="radio" name="kind" id="kind-video" value="video" checked />
+                <label for="kind-video">Video</label>
+                <input type="radio" name="kind" id="kind-audio" value="audio" />
+                <label for="kind-audio">Audio only</label>
+              </div>
+            </fieldset>
+
+            <div class="yt-grid">
+              <div class="yt-field" data-kind="video">
+                <label for="opt-height">Resolution, up to</label>
+                <select id="opt-height">
+                  <option value="best">Best available</option>
+                  <option value="2160">2160p (4K)</option>
+                  <option value="1440">1440p</option>
+                  <option value="1080">1080p</option>
+                  <option value="720" selected>720p</option>
+                  <option value="480">480p</option>
+                  <option value="360">360p</option>
+                </select>
+              </div>
+              <div class="yt-field" data-kind="video">
+                <label for="opt-container">File type</label>
+                <select id="opt-container">
+                  <option value="mp4" selected>mp4 (plays almost everywhere)</option>
+                  <option value="webm">webm</option>
+                  <option value="mkv">mkv (accepts any codec)</option>
+                </select>
+              </div>
+              <div class="yt-field" data-kind="audio">
+                <label for="opt-audio">Audio format</label>
+                <select id="opt-audio">
+                  <option value="mp3" selected>mp3</option>
+                  <option value="m4a">m4a (AAC)</option>
+                  <option value="opus">opus</option>
+                  <option value="wav">wav</option>
+                  <option value="flac">flac</option>
+                  <option value="best">Keep the original stream</option>
+                </select>
+              </div>
+              <div class="yt-field" data-kind="audio" id="abr-field">
+                <label for="opt-abr">mp3 quality</label>
+                <select id="opt-abr">
+                  <option value="0" selected>Best (variable bitrate)</option>
+                  <option value="320K">320 kbps</option>
+                  <option value="256K">256 kbps</option>
+                  <option value="192K">192 kbps</option>
+                  <option value="128K">128 kbps</option>
+                </select>
+              </div>
+            </div>
+
+            <fieldset class="yt-fieldset">
+              <legend class="yt-legend">Include</legend>
+              <div class="yt-checks">
+                <label class="yt-check">
+                  <input type="checkbox" id="opt-embed-meta" />
+                  <span>Title, channel and date inside the file</span>
+                </label>
+                <label class="yt-check">
+                  <input type="checkbox" id="opt-embed-thumb" />
+                  <span>
+                    Thumbnail as cover art
+                    <small id="embed-thumb-note">Needs ffmpeg</small>
+                  </span>
+                </label>
+                <label class="yt-check">
+                  <input type="checkbox" id="opt-save-thumb" />
+                  <span>A separate thumbnail file (jpg)</span>
+                </label>
+                <label class="yt-check" data-kind="video">
+                  <input type="checkbox" id="opt-subs" />
+                  <span>Subtitles</span>
+                </label>
+              </div>
+              <div data-kind="video" id="subs-options" hidden>
+                <div class="yt-field yt-sublangs">
+                  <label for="opt-sub-langs">Subtitle languages</label>
+                  <input type="text" id="opt-sub-langs" value="en" spellcheck="false" autocomplete="off" aria-describedby="sub-langs-hint" />
+                  <p class="yt-hint" id="sub-langs-hint">Codes separated by commas, for example en,hi,bn.</p>
+                </div>
+                <div class="yt-checks">
+                  <label class="yt-check">
+                    <input type="checkbox" id="opt-auto-subs" />
+                    <span>Also take automatic captions</span>
+                  </label>
+                  <label class="yt-check">
+                    <input type="checkbox" id="opt-embed-subs" />
+                    <span>Put the subtitles inside the video file</span>
+                  </label>
+                </div>
+              </div>
+            </fieldset>
+
+            <div class="yt-grid">
+              <div class="yt-field">
+                <label for="opt-folder">Save to folder (optional)</label>
+                <input type="text" id="opt-folder" placeholder="~/Videos" spellcheck="false" autocomplete="off" />
+              </div>
+              <div class="yt-field">
+                <label for="opt-template">File name template</label>
+                <input type="text" id="opt-template" list="tpl-presets" spellcheck="false" autocomplete="off" aria-describedby="tpl-hint" />
+                <datalist id="tpl-presets">
+                  <option value="%(title)s.%(ext)s"></option>
+                  <option value="%(uploader)s - %(title)s.%(ext)s"></option>
+                  <option value="%(title)s [%(id)s].%(ext)s"></option>
+                  <option value="%(upload_date>%Y-%m-%d)s %(title)s.%(ext)s"></option>
+                  <option value="%(playlist_title)s/%(playlist_index)02d - %(title)s.%(ext)s"></option>
+                  <option value="%(playlist_index)02d - %(title)s.%(ext)s"></option>
+                </datalist>
+                <p class="yt-hint" id="tpl-hint">Clear the box to see presets. End it with the extension placeholder, or files get no extension.</p>
+              </div>
+              <div class="yt-field" data-tabs="playlist">
+                <label for="pl-items">Only these items (optional)</label>
+                <input type="text" id="pl-items" placeholder="1-5,8" spellcheck="false" autocomplete="off" aria-describedby="pl-items-hint" />
+                <p class="yt-hint" id="pl-items-hint">Numbers and ranges, for example 1-5,8. Empty means all.</p>
+              </div>
+            </div>
+
+            <fieldset class="yt-fieldset" data-tabs="batch playlist">
+              <legend class="yt-legend">For many videos</legend>
+              <div class="yt-checks">
+                <label class="yt-check">
+                  <input type="checkbox" id="opt-sleep" checked />
+                  <span>Wait 2 to 5 seconds between videos<small>Gentler on YouTube and less likely to be rate limited</small></span>
+                </label>
+                <label class="yt-check" data-tabs="playlist">
+                  <input type="checkbox" id="opt-archive" />
+                  <span>Skip videos already downloaded<small>Keeps a list in archive.txt, so you can run it again later</small></span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="yt-field">
+              <label for="opt-cookies">Sign-in (only for your own private or members-only videos)</label>
+              <select id="opt-cookies" aria-describedby="cookies-hint">
+                <option value="" selected>Not signed in</option>
+                <option value="firefox">Use my Firefox session</option>
+                <option value="chrome">Use my Chrome session</option>
+                <option value="edge">Use my Edge session</option>
+                <option value="brave">Use my Brave session</option>
+                <option value="safari">Use my Safari session</option>
+              </select>
+              <p class="yt-hint" id="cookies-hint">
+                yt-dlp reads your browser's cookies on your computer. Nothing
+                leaves it. Leave this off for public videos.
+              </p>
+            </div>
+          </div>
+
+          <div style="margin-top: 28px">
+            <div class="yt-cmd-head">
+              <h3 id="cmd-title">Your command</h3>
+              <div class="yt-cmd-tools">
+                <label for="opt-shell">Terminal</label>
+                <select id="opt-shell">
+                  <option value="posix">bash, zsh, fish</option>
+                  <option value="powershell">PowerShell</option>
+                  <option value="cmd">Command Prompt</option>
+                </select>
+                <button class="btn btn-primary" id="copy-cmd-btn" type="button" disabled>
+                  <i data-lucide="copy" aria-hidden="true"></i>
+                  <span>Copy command</span>
+                </button>
+              </div>
+            </div>
+            <pre class="yt-cmd" id="cmd-output" aria-labelledby="cmd-title" data-empty><code id="cmd-code"></code></pre>
+            <p class="yt-explain" id="cmd-summary"></p>
+            <div class="yt-batch-tools" id="batch-file-tools" hidden>
+              <p class="yt-hint">
+                The command reads the links from a file. Save the list as
+                <code>urls.txt</code> in the folder where you run it.
+              </p>
+              <div class="yt-btn-row">
+                <button class="btn" id="download-list-btn" type="button">
+                  <i data-lucide="download" aria-hidden="true"></i> Download urls.txt
+                </button>
+                <button class="btn" id="copy-list-btn" type="button">
+                  <i data-lucide="copy" aria-hidden="true"></i> Copy the list
+                </button>
+              </div>
+            </div>
+            <ul class="yt-notes" id="cmd-notes"></ul>
+            <p class="yt-rights">
+              <strong>Before you run it.</strong> Only download videos you have
+              the right to keep: your own uploads, public domain or Creative
+              Commons videos, or anything the owner allows. Saving other videos
+              can break YouTube's terms of service and copyright law where you
+              live.
+            </p>
+          </div>
+        </section>
+
+        <section class="yt-section" aria-labelledby="help-title">
+          <h2 id="help-title">Help</h2>
+          <details class="yt-details" id="install-help">
+            <summary>Install yt-dlp and ffmpeg</summary>
+            <p class="yt-hint">
+              <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noopener noreferrer">yt-dlp</a>
+              is a free command-line program. It needs
+              <a href="https://ffmpeg.org/download.html" target="_blank" rel="noopener noreferrer">ffmpeg</a>
+              to join video with audio and to convert to mp3. Pick the line
+              that matches your system.
+            </p>
+            <ul class="yt-install">
+              <li>
+                <span class="where">Any system with Python</span>
+                <code>python3 -m pip install -U yt-dlp</code>
+                <button class="btn" type="button" data-copy="python3 -m pip install -U yt-dlp" aria-label="Copy the pip command">
+                  <i data-lucide="copy" aria-hidden="true"></i> Copy
+                </button>
+              </li>
+              <li>
+                <span class="where">macOS with Homebrew</span>
+                <code>brew install yt-dlp ffmpeg</code>
+                <button class="btn" type="button" data-copy="brew install yt-dlp ffmpeg" aria-label="Copy the Homebrew command">
+                  <i data-lucide="copy" aria-hidden="true"></i> Copy
+                </button>
+              </li>
+              <li>
+                <span class="where">Windows with winget</span>
+                <code>winget install yt-dlp.yt-dlp Gyan.FFmpeg</code>
+                <button class="btn" type="button" data-copy="winget install yt-dlp.yt-dlp Gyan.FFmpeg" aria-label="Copy the winget command">
+                  <i data-lucide="copy" aria-hidden="true"></i> Copy
+                </button>
+              </li>
+            </ul>
+            <p class="yt-hint">
+              Other systems and the standalone program are covered in the
+              <a href="https://github.com/yt-dlp/yt-dlp/wiki/Installation" target="_blank" rel="noopener noreferrer">official installation guide</a>.
+              YouTube changes often. If a download fails, update yt-dlp the
+              same way you installed it, then try again.
+            </p>
+          </details>
+          <details class="yt-details" id="services-help">
+            <summary>Other ways to download</summary>
+            <p>
+              <a
+                id="cobalt-link"
+                href="https://cobalt.tools"
+                target="_blank"
+                rel="noopener noreferrer"
+                >cobalt.tools</a
+              >
+              is an open-source web app with no ads. The link opens it with
+              the current video filled in, and you press its button yourself.
+              Its public server may refuse some YouTube links. When it does,
+              the yt-dlp command above is the dependable route.
+            </p>
+            <p>
+              Sites such as y2mate, savefrom and ssyoutube used to be listed
+              here. They are ad-funded copies that change address often and
+              tend to show misleading ads, so they were removed.
+            </p>
+          </details>
+        </section>
+
+        <section class="yt-section" aria-labelledby="recent-title">
+          <div class="yt-list-head" style="margin-top: 0">
+            <h2 id="recent-title" style="margin: 0">Recent lookups</h2>
+            <button class="btn" id="clear-recent-btn" type="button" hidden>
+              <i data-lucide="trash-2" aria-hidden="true"></i> Clear recent
+            </button>
+          </div>
+          <p class="yt-hint" id="recent-empty" style="margin-top: 8px">
+            Nothing yet. Videos you look up are listed here, stored only in
+            this browser.
+          </p>
+          <ul class="yt-rows" id="recent-list" hidden></ul>
+        </section>
+
+        <noscript>
+          <p class="yt-hint">This page needs JavaScript to build commands.</p>
+        </noscript>
       </div>
     </main>
 
-    <!-- Thumbnail Modal -->
-    <div class="yt-thumb-modal" id="thumb-modal">
-      <div class="yt-thumb-modal-content">
-        <h3>
-          <span><i data-lucide="image"></i> Download thumbnail</span>
-          <button id="thumb-modal-close"><i data-lucide="x"></i></button>
-        </h3>
-        <div class="yt-thumb-grid" id="thumb-grid"></div>
+    <dialog class="yt-dialog" id="thumb-modal" aria-labelledby="thumb-title">
+      <div class="yt-dialog-body">
+        <div class="yt-dialog-head">
+          <h2 id="thumb-title">Save a thumbnail</h2>
+          <button class="btn" id="thumb-modal-close" type="button" aria-label="Close">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p class="yt-hint" id="thumb-hint">
+          YouTube keeps up to five sizes. Sizes it does not have are marked.
+        </p>
+        <ul class="yt-thumbs" id="thumb-grid"></ul>
       </div>
-    </div>
+    </dialog>
+
+    <div class="yt-toast" id="yt-toast" role="status" aria-live="polite"></div>
 
     <script>
       (function () {
-        // ─── State ───
-        let currentVideoId = null;
-        let currentVideoInfo = null;
-        let selectedFormat = { format: "mp4", quality: "720" };
-        let playlistVideos = [];
-        let currentTab = "single";
+        "use strict";
 
-        // ─── DOM refs ───
-        const videoUrlInput = document.getElementById("video-url");
-        const fetchBtn = document.getElementById("fetch-btn");
-        const batchFetchBtn = document.getElementById("batch-fetch-btn");
-        const batchUrls = document.getElementById("batch-urls");
-        const statusMsg = document.getElementById("status-msg");
-        const statusText = document.getElementById("status-text");
-        const videoInfoCard = document.getElementById("video-info");
-        const videoThumb = document.getElementById("video-thumb");
-        const videoTitle = document.getElementById("video-title");
-        const videoChannel = document.getElementById("video-channel");
-        const videoDuration = document.getElementById("video-duration");
-        const videoDesc = document.getElementById("video-desc");
-        const formatOptions = document.getElementById("format-options");
-        const actionBar = document.getElementById("action-bar");
-        const selectedFormatEl = document.getElementById("selected-format");
-        const downloadBtn = document.getElementById("download-btn");
-        const thumbDownloadBtn = document.getElementById("thumb-download-btn");
-        const thumbModal = document.getElementById("thumb-modal");
-        const thumbGrid = document.getElementById("thumb-grid");
-        const thumbModalClose = document.getElementById("thumb-modal-close");
-        const playlistItems = document.getElementById("playlist-items");
-        const playlistList = document.getElementById("playlist-list");
-        const playlistCount = document.getElementById("playlist-count");
-        const selectAllBtn = document.getElementById("select-all-btn");
-        const deselectAllBtn = document.getElementById("deselect-all-btn");
-        const singleInputRow = document.getElementById("single-input-row");
-        const batchInputArea = document.getElementById("batch-input-area");
+        // ------------------------------------------------------------------
+        // Constants and helpers
+        // ------------------------------------------------------------------
+        const $ = (id) => document.getElementById(id);
+        const ID_RE = /^[A-Za-z0-9_-]{11}$/;
+        const LIST_RE = /^[A-Za-z0-9_-]{2,80}$/;
+        const BARE_LIST_RE = /^(?:WL|LL|(?:PL|UU|OL|FL|RD)[A-Za-z0-9_-]{8,})$/;
+        const URL_IN_TEXT =
+          /(?:https?:\/\/)?(?:[a-z0-9-]+\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be)\/[^\s<>"'`]+/gi;
+        const MAX_BATCH = 50;
+        const MAX_RECENT = 8;
+        const KEY_OPTS = "sbs.ytdl.opts";
+        const KEY_RECENT = "sbs.ytdl.recent";
+        const TABS = ["single", "batch", "playlist"];
+        const DEFAULT_TPL = "%(title)s.%(ext)s";
+        const PLAYLIST_TPL =
+          "%(playlist_title)s/%(playlist_index)02d - %(title)s.%(ext)s";
+        // Public Invidious servers run by volunteers. Checked 2026-11-30:
+        // the first two answered, the rest were down. Tried in this order.
+        const INVIDIOUS = [
+          "https://invidious.tiekoetter.com",
+          "https://yt.chocolatemoo53.com",
+          "https://inv.nadeko.net",
+          "https://invidious.nerdvpn.de",
+          "https://invidious.f5.si",
+        ];
+        const THUMBS = [
+          { key: "maxresdefault", label: "Maximum resolution", w: 1280, h: 720 },
+          { key: "sddefault", label: "Standard", w: 640, h: 480 },
+          { key: "hqdefault", label: "High", w: 480, h: 360 },
+          { key: "mqdefault", label: "Medium", w: 320, h: 180 },
+          { key: "default", label: "Small", w: 120, h: 90 },
+        ];
 
-        // ─── Utility Functions ───
-        function extractVideoId(url) {
-          if (!url) return null;
-          url = url.trim();
-          // Standard watch URLs
-          let match = url.match(
-            /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
-          );
-          if (match) return match[1];
-          // youtu.be short links
-          match = url.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);
-          if (match) return match[1];
-          // Direct video ID
-          if (/^[a-zA-Z0-9_-]{11}$/.test(url)) return url;
+        function readStore(key, fallback) {
+          try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+          } catch (e) {
+            return fallback;
+          }
+        }
+        function writeStore(key, value) {
+          try {
+            localStorage.setItem(key, JSON.stringify(value));
+          } catch (e) {
+            /* private mode or full: the page still works */
+          }
+        }
+
+        let toastTimer = 0;
+        function toast(message) {
+          const el = $("yt-toast");
+          el.textContent = message;
+          el.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+        }
+
+        async function copyText(text) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (e) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            let ok = false;
+            try {
+              ok = document.execCommand("copy");
+            } catch (err) {
+              ok = false;
+            }
+            ta.remove();
+            return ok;
+          }
+        }
+
+        function setBtnLabel(btn, text, resetTo, ms) {
+          const label = btn.querySelector("span") || btn;
+          label.textContent = text;
+          setTimeout(() => (label.textContent = resetTo), ms || 1500);
+        }
+
+        function plural(n, one, many) {
+          return n + " " + (n === 1 ? one : many);
+        }
+
+        // ------------------------------------------------------------------
+        // Link parsing
+        // ------------------------------------------------------------------
+        function canonicalVideo(id) {
+          return "https://www.youtube.com/watch?v=" + id;
+        }
+        function canonicalList(id) {
+          return "https://www.youtube.com/playlist?list=" + id;
+        }
+
+        /**
+         * Returns { type: "video", id, list } | { type: "playlist", list } | null.
+         * Handles watch, youtu.be, shorts, embed, live, music. and m. hosts,
+         * missing protocol, extra parameters, and bare IDs.
+         */
+        function parseYouTubeUrl(raw, preferList) {
+          let s = String(raw || "").trim();
+          if (!s) return null;
+          if (preferList && BARE_LIST_RE.test(s)) return { type: "playlist", list: s };
+          if (ID_RE.test(s)) return { type: "video", id: s, list: null };
+          if (BARE_LIST_RE.test(s)) return { type: "playlist", list: s };
+          if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = "https://" + s;
+          let u;
+          try {
+            u = new URL(s);
+          } catch (e) {
+            return null;
+          }
+          if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+          const host = u.hostname.toLowerCase().replace(/^(?:www|m|music|gaming)\./, "");
+          const listParam = u.searchParams.get("list") || "";
+          const list = LIST_RE.test(listParam) ? listParam : null;
+          const seg = u.pathname.split("/").filter(Boolean);
+          let id = null;
+          if (host === "youtu.be") {
+            id = seg[0];
+          } else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+            if (seg[0] === "watch") id = u.searchParams.get("v");
+            else if (["shorts", "embed", "v", "live"].includes(seg[0])) id = seg[1];
+          } else {
+            return null;
+          }
+          if (id && ID_RE.test(id)) return { type: "video", id: id, list: list };
+          if (list) return { type: "playlist", list: list };
           return null;
         }
 
-        function extractPlaylistId(url) {
-          if (!url) return null;
-          const match = url.match(/[?&]list=([a-zA-Z0-9_-]+)/);
-          return match ? match[1] : null;
-        }
-
-        function isPlaylistUrl(url) {
-          return /[?&]list=/.test(url);
-        }
-
-        function formatDuration(seconds) {
-          if (!seconds || isNaN(seconds)) return "--:--";
-          const h = Math.floor(seconds / 3600);
-          const m = Math.floor((seconds % 3600) / 60);
-          const s = Math.floor(seconds % 60);
-          if (h > 0)
-            return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-          return `${m}:${String(s).padStart(2, "0")}`;
-        }
-
-        function formatNumber(num) {
-          if (!num) return "--";
-          if (num >= 1e9) return (num / 1e9).toFixed(1) + "B";
-          if (num >= 1e6) return (num / 1e6).toFixed(1) + "M";
-          if (num >= 1e3) return (num / 1e3).toFixed(1) + "K";
-          return num.toString();
-        }
-
-        function showStatus(type, message) {
-          statusMsg.className = "yt-status visible " + type;
-          // Use innerHTML for HTML content (download links), textContent for plain text
-          if (
-            message.includes("<a ") ||
-            message.includes("<div") ||
-            message.includes("<h3")
-          ) {
-            statusText.innerHTML = message;
-          } else {
-            statusText.textContent = message;
+        /** Pulls every YouTube link out of pasted text, one result per link. */
+        function parseBatch(text) {
+          const rows = [];
+          const seen = new Set();
+          let valid = 0;
+          const push = (input, parsed) => {
+            if (!parsed) {
+              rows.push({ input: input, status: "invalid" });
+              return;
+            }
+            const url =
+              parsed.type === "video" ? canonicalVideo(parsed.id) : canonicalList(parsed.list);
+            const key = parsed.type === "video" ? "v:" + parsed.id : "l:" + parsed.list;
+            if (seen.has(key)) {
+              rows.push({ input: input, status: "duplicate", type: parsed.type, url: url });
+              return;
+            }
+            seen.add(key);
+            if (valid >= MAX_BATCH) {
+              rows.push({ input: input, status: "overflow", type: parsed.type, url: url });
+              return;
+            }
+            valid++;
+            rows.push({
+              input: input,
+              status: "ok",
+              type: parsed.type,
+              id: parsed.id || null,
+              list: parsed.list || null,
+              url: url,
+              info: parsed.type === "video" ? cache.get(parsed.id) || null : null,
+            });
+          };
+          for (const line of String(text || "").split(/\r?\n/)) {
+            const t = line.trim();
+            if (!t || t.startsWith("#")) continue;
+            const found = [];
+            URL_IN_TEXT.lastIndex = 0;
+            let m;
+            while ((m = URL_IN_TEXT.exec(t))) {
+              const before = m.index > 0 ? t[m.index - 1] : "";
+              if (/[A-Za-z0-9.-]/.test(before)) continue; // "notyoutube.com"
+              found.push(m[0].replace(/[)\].,;]+$/, ""));
+            }
+            // No link found: accept a line of bare video IDs, else one bad line.
+            const tokens = t.split(/[\s,;]+/).filter(Boolean);
+            const allIds = tokens.length > 0 && tokens.every((x) => parseYouTubeUrl(x));
+            const candidates = found.length ? found : allIds ? tokens : [t];
+            for (const c of candidates) push(c, parseYouTubeUrl(c));
           }
-          document.getElementById("status-icon-loading").style.display =
-            type === "loading" ? "" : "none";
-          document.getElementById("status-icon-success").style.display =
-            type === "success" ? "" : "none";
-          document.getElementById("status-icon-error").style.display =
-            type === "error" ? "" : "none";
+          return rows;
         }
 
-        function hideStatus() {
-          statusMsg.className = "yt-status";
+        // ------------------------------------------------------------------
+        // Lookups (client-side only)
+        // ------------------------------------------------------------------
+        const cache = new Map();
+
+        class LookupError extends Error {
+          constructor(code, message) {
+            super(message);
+            this.code = code;
+          }
+        }
+        const LOOKUP_TEXT = {
+          "not-found":
+            "YouTube has no public video with this ID. It may be private, removed or mistyped.",
+          restricted:
+            "YouTube does not share details for this video. Embedding may be turned off, or it may be age or sign-in restricted.",
+          offline:
+            "Could not reach YouTube or noembed.com. Check your connection and any ad blocker.",
+        };
+
+        async function fetchTimeout(url, ms) {
+          const ctl = new AbortController();
+          const timer = setTimeout(() => ctl.abort(), ms);
+          try {
+            return await fetch(url, {
+              signal: ctl.signal,
+              referrerPolicy: "no-referrer",
+              credentials: "omit",
+            });
+          } finally {
+            clearTimeout(timer);
+          }
         }
 
-        // ─── API Functions ───
-        async function fetchVideoInfo(videoId) {
-          const response = await fetch(
-            `https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`,
-          );
-          if (!response.ok) throw new Error("Failed to fetch video info");
-          const data = await response.json();
-          if (data.error) throw new Error(data.error);
-          return data;
-        }
-
-        async function fetchPlaylistVideos(playlistId) {
-          // Use a public Invidious instance to get playlist data.
-          // NOTE (2026): many instances now sit behind bot challenges; the
-          // list below is refreshed from https://api.invidious.io (healthy,
-          // type=https). Each attempt has an 8s timeout.
-          const instances = [
-            "https://invidious.f5.si",
-            "https://invidious.nerdvpn.de",
-            "https://inv.nadeko.net",
-            "https://invidious.tiekoetter.com",
-            "https://yt.chocolatemoo53.com",
-          ];
-
-          for (const instance of instances) {
+        async function lookupVideo(id) {
+          if (cache.has(id)) return cache.get(id);
+          const watch = canonicalVideo(id);
+          let info = null;
+          let code = "offline";
+          try {
+            const r = await fetchTimeout(
+              "https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(watch),
+              8000,
+            );
+            if (r.ok) {
+              const d = await r.json();
+              info = { title: d.title || "", author: d.author_name || "", source: "YouTube oEmbed" };
+            } else if (r.status === 404) {
+              code = "not-found";
+            } else if (r.status === 401 || r.status === 403) {
+              code = "restricted";
+            }
+          } catch (e) {
+            code = "offline";
+          }
+          if (!info && code === "offline") {
             try {
-              const controller = new AbortController();
-              const timeout = setTimeout(() => controller.abort(), 8000);
-              const response = await fetch(
-                `${instance}/api/v1/playlists/${playlistId}`,
-                {
-                  signal: controller.signal,
-                },
+              const r = await fetchTimeout(
+                "https://noembed.com/embed?url=" + encodeURIComponent(watch),
+                8000,
               );
-              clearTimeout(timeout);
-              if (response.ok) {
-                const data = await response.json();
-                if (Array.isArray(data.videos) && data.videos.length > 0) {
-                  return data.videos;
+              if (r.ok) {
+                const d = await r.json();
+                if (d && !d.error && d.title) {
+                  info = { title: d.title, author: d.author_name || "", source: "noembed.com" };
+                } else {
+                  code = "not-found";
                 }
               }
             } catch (e) {
-              continue;
+              code = "offline";
             }
           }
-          throw new Error(
-            "Could not fetch playlist data (public API endpoints are rate-limited or behind bot challenges right now). Please fetch videos individually instead.",
-          );
+          if (!info) throw new LookupError(code, LOOKUP_TEXT[code]);
+          cache.set(id, info);
+          return info;
         }
 
-        function getDownloadLinks(videoId, format, quality) {
-          const baseUrl = `https://www.youtube.com/watch?v=${videoId}`;
-          const isAudioOnly = ["mp3", "wav", "flac"].includes(format);
-
-          const links = [];
-
-          if (isAudioOnly) {
-            links.push({
-              name: "Y2Mate (MP3)",
-              url: `https://www.y2mate.com/youtube/${videoId}`,
-              icon: "music",
-            });
-            links.push({
-              name: "SaveFrom (Audio)",
-              url: `https://savefrom.net/#url=${encodeURIComponent(baseUrl)}`,
-              icon: "download",
-            });
-            links.push({
-              name: "Cobalt.tools",
-              url: `https://cobalt.tools/#${encodeURIComponent(baseUrl)}`,
-              icon: "external-link",
-            });
-          } else {
-            links.push({
-              name: `Y2Mate (${quality || "720p"})`,
-              url: `https://www.y2mate.com/youtube/${videoId}`,
-              icon: "video",
-            });
-            links.push({
-              name: "SaveFrom (Video)",
-              url: `https://savefrom.net/#url=${encodeURIComponent(baseUrl)}`,
-              icon: "download",
-            });
-            links.push({
-              name: "SSYouTube",
-              url: `https://ssyoutube.com/watch?v=${videoId}`,
-              icon: "external-link",
-            });
-            links.push({
-              name: "Cobalt.tools",
-              url: `https://cobalt.tools/#${encodeURIComponent(baseUrl)}`,
-              icon: "external-link",
-            });
-          }
-
-          return links;
-        }
-
-        // ─── Tab Switching ───
-        document.querySelectorAll(".yt-tab").forEach((tab) => {
-          tab.addEventListener("click", () => {
-            document
-              .querySelectorAll(".yt-tab")
-              .forEach((t) => t.classList.remove("active"));
-            tab.classList.add("active");
-            currentTab = tab.dataset.tab;
-
-            if (currentTab === "single") {
-              singleInputRow.style.display = "flex";
-              batchInputArea.style.display = "none";
-            } else if (currentTab === "batch") {
-              singleInputRow.style.display = "none";
-              batchInputArea.style.display = "block";
-            } else {
-              singleInputRow.style.display = "flex";
-              batchInputArea.style.display = "none";
-            }
-
-            // Reset state
-            hideStatus();
-            videoInfoCard.classList.remove("visible");
-            formatOptions.classList.remove("visible");
-            actionBar.classList.remove("visible");
-            playlistItems.classList.remove("visible");
-          });
-        });
-
-        // ─── Format Selection ───
-        document.querySelectorAll(".yt-format-card").forEach((card) => {
-          card.addEventListener("click", () => {
-            document
-              .querySelectorAll(".yt-format-card")
-              .forEach((c) => c.classList.remove("selected"));
-            card.classList.add("selected");
-            selectedFormat.format = card.dataset.format;
-            selectedFormat.quality = card.dataset.quality;
-
-            const qualityLabel =
-              card.querySelector(".format-label").textContent;
-            selectedFormatEl.textContent = qualityLabel;
-          });
-        });
-
-        // ─── Fetch Single Video ───
-        fetchBtn.addEventListener("click", async () => {
-          const url = videoUrlInput.value.trim();
-          if (!url) {
-            showStatus("error", "Please enter a YouTube URL");
-            return;
-          }
-
-          const videoId = extractVideoId(url);
-          const playlistId = extractPlaylistId(url);
-
-          if (!videoId && !playlistId) {
-            showStatus(
-              "error",
-              "Invalid YouTube URL. Please check the URL and try again.",
-            );
-            return;
-          }
-
-          // If it's a playlist URL
-          if (currentTab === "playlist" && playlistId) {
-            showStatus("loading", "Fetching playlist data...");
+        async function lookupPlaylist(listId, onTry) {
+          for (let i = 0; i < INVIDIOUS.length; i++) {
+            onTry(i + 1, INVIDIOUS.length);
             try {
-              playlistVideos = await fetchPlaylistVideos(playlistId);
-              if (playlistVideos.length === 0) {
-                showStatus("error", "No videos found in this playlist");
-                return;
-              }
-              showStatus(
-                "success",
-                `Found ${playlistVideos.length} videos in playlist`,
+              const r = await fetchTimeout(
+                INVIDIOUS[i] + "/api/v1/playlists/" + encodeURIComponent(listId),
+                7000,
               );
-              renderPlaylistItems(playlistVideos);
-              formatOptions.classList.add("visible");
-              actionBar.classList.add("visible");
-            } catch (err) {
-              showStatus("error", err.message);
-            }
-            return;
-          }
-
-          if (!videoId) {
-            showStatus("error", "Could not extract video ID from URL");
-            return;
-          }
-
-          showStatus("loading", "Fetching video info...");
-          fetchBtn.disabled = true;
-
-          try {
-            const info = await fetchVideoInfo(videoId);
-            currentVideoId = videoId;
-            currentVideoInfo = info;
-
-            // Update UI
-            videoThumb.src =
-              info.thumbnail_url ||
-              `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
-            videoTitle.textContent = info.title || "Untitled";
-            videoChannel.querySelector("span").textContent =
-              info.author_name || "Unknown Channel";
-            videoDuration.querySelector("span").textContent = "";
-            videoDesc.textContent = "";
-
-            videoInfoCard.classList.add("visible");
-            formatOptions.classList.add("visible");
-            actionBar.classList.add("visible");
-            showStatus("success", "Video info loaded successfully");
-          } catch (err) {
-            showStatus("error", "Failed to fetch video info: " + err.message);
-          } finally {
-            fetchBtn.disabled = false;
-          }
-        });
-
-        // ─── Fetch Batch ───
-        batchFetchBtn.addEventListener("click", async () => {
-          const urls = batchUrls.value
-            .trim()
-            .split("\n")
-            .filter((u) => u.trim());
-          if (urls.length === 0) {
-            showStatus("error", "Please enter at least one YouTube URL");
-            return;
-          }
-
-          showStatus("loading", `Processing ${urls.length} URLs...`);
-          batchFetchBtn.disabled = true;
-
-          let successCount = 0;
-          let failCount = 0;
-
-          for (const url of urls) {
-            const videoId = extractVideoId(url.trim());
-            if (videoId) {
-              try {
-                await fetchVideoInfo(videoId);
-                successCount++;
-              } catch {
-                failCount++;
-              }
-            } else {
-              failCount++;
+              if (!r.ok) continue;
+              const d = await r.json();
+              if (!d || !Array.isArray(d.videos) || !d.videos.length) continue;
+              const videos = d.videos
+                .filter((v) => v && ID_RE.test(String(v.videoId || "")))
+                .map((v) => ({
+                  id: v.videoId,
+                  title: String(v.title || ""),
+                  seconds: Number(v.lengthSeconds) || 0,
+                }));
+              if (!videos.length) continue;
+              return {
+                title: String(d.title || ""),
+                author: String(d.author || ""),
+                count: Number(d.videoCount) || videos.length,
+                videos: videos,
+                via: INVIDIOUS[i].replace("https://", ""),
+              };
+            } catch (e) {
+              /* try the next server */
             }
           }
-
-          showStatus(
-            "success",
-            `Processed: ${successCount} valid, ${failCount} invalid URLs`,
-          );
-          formatOptions.classList.add("visible");
-          actionBar.classList.add("visible");
-          batchFetchBtn.disabled = false;
-        });
-
-        // ─── Download Handler ───
-        downloadBtn.addEventListener("click", async () => {
-          const videoIds = [];
-
-          if (currentTab === "batch") {
-            const batchUrlList = batchUrls.value
-              .trim()
-              .split("\n")
-              .filter((u) => u.trim());
-            for (const url of batchUrlList) {
-              const vid = extractVideoId(url.trim());
-              if (vid) videoIds.push(vid);
-            }
-          } else if (currentTab === "playlist") {
-            const checked = playlistList.querySelectorAll(
-              'input[type="checkbox"]:checked',
-            );
-            checked.forEach((cb) => {
-              videoIds.push(cb.dataset.videoId);
-            });
-          } else {
-            if (currentVideoId) {
-              videoIds.push(currentVideoId);
-            }
-          }
-
-          if (videoIds.length === 0) {
-            showStatus("error", "No videos selected for download");
-            return;
-          }
-
-          // Show download links for the first video
-          const vid = videoIds[0];
-          const links = getDownloadLinks(
-            vid,
-            selectedFormat.format,
-            selectedFormat.quality,
-          );
-
-          // Create download links modal
-          let linksHtml =
-            '<div class="download-links-modal"><h3>Choose a download service:</h3><div class="download-links-list">';
-          links.forEach((link) => {
-            linksHtml += `<a href="${link.url}" target="_blank" rel="noopener" class="download-link-btn"><i data-lucide="${link.icon}"></i> ${link.name}</a>`;
-          });
-          linksHtml +=
-            '</div><p class="download-note">Each service will open in a new tab. Follow the instructions on their site to complete the download.</p></div>';
-
-          // Show in status area
-          showStatus("info", linksHtml);
-          if (typeof lucide !== "undefined") lucide.createIcons();
-
-          // If multiple videos, show info
-          if (videoIds.length > 1) {
-            showStatus(
-              "info",
-              `Showing download links for the first video. ${videoIds.length - 1} more videos selected - repeat for each.`,
-            );
-          }
-        });
-
-        // ─── Playlist Rendering ───
-        function renderPlaylistItems(videos) {
-          playlistCount.textContent = videos.length;
-          playlistList.innerHTML = "";
-
-          videos.forEach((video, index) => {
-            const item = document.createElement("div");
-            item.className = "yt-playlist-item";
-            const vidId = video.videoId || video.id || "";
-            const thumbUrl = video.videoThumbnails
-              ? video.videoThumbnails[0]?.url
-              : `https://img.youtube.com/vi/${vidId}/mqdefault.jpg`;
-            const title = video.title || `Video ${index + 1}`;
-            const duration = video.lengthSeconds
-              ? formatDuration(video.lengthSeconds)
-              : "";
-
-            item.innerHTML = `
-              <input type="checkbox" data-video-id="${vidId}" checked />
-              <div class="item-thumb"><img src="${thumbUrl}" alt="" loading="lazy" /></div>
-              <div class="item-info">
-                <div class="item-title">${title}</div>
-                <div class="item-duration">${duration}</div>
-              </div>
-            `;
-            playlistList.appendChild(item);
-          });
-
-          playlistItems.classList.add("visible");
+          throw new Error("lookup-failed");
         }
 
-        selectAllBtn.addEventListener("click", () => {
-          playlistList
-            .querySelectorAll('input[type="checkbox"]')
-            .forEach((cb) => (cb.checked = true));
-        });
+        // ------------------------------------------------------------------
+        // State
+        // ------------------------------------------------------------------
+        const state = {
+          tab: "single",
+          single: { parsed: null, info: null, status: null, template: DEFAULT_TPL, listParsed: null },
+          batch: { rows: [], status: null, token: 0, running: false, template: DEFAULT_TPL },
+          playlist: { parsed: null, data: null, selected: null, status: null, template: PLAYLIST_TPL, busy: false },
+        };
 
-        deselectAllBtn.addEventListener("click", () => {
-          playlistList
-            .querySelectorAll('input[type="checkbox"]')
-            .forEach((cb) => (cb.checked = false));
-        });
+        // ------------------------------------------------------------------
+        // Status line (one per tab; announced politely)
+        // ------------------------------------------------------------------
+        const STATUS_LABEL = {
+          loading: "Working.",
+          success: "Done.",
+          error: "Problem.",
+          info: "Note.",
+        };
+        function setStatus(tab, type, text) {
+          state[tab].status = text ? { type: type, text: text } : null;
+          if (tab === state.tab) renderStatus();
+        }
+        function renderStatus() {
+          const s = state[state.tab].status;
+          const box = $("status-msg");
+          const orb = $("status-orb");
+          if (!s || s.type !== "loading") orb.replaceChildren();
+          if (!s) {
+            box.dataset.type = "";
+            $("status-label").textContent = "";
+            $("status-text").textContent = "";
+            return;
+          }
+          box.dataset.type = s.type;
+          $("status-label").textContent = STATUS_LABEL[s.type] || "";
+          $("status-text").textContent = s.text;
+          if (s.type === "loading" && !orb.firstChild) {
+            const o = document.createElement("thinking-orb");
+            o.setAttribute("size", "16");
+            o.setAttribute("label", "Working");
+            orb.appendChild(o);
+          }
+        }
 
-        // ─── Thumbnail Download ───
-        thumbDownloadBtn.addEventListener("click", () => {
-          if (!currentVideoId) return;
-
-          const resolutions = [
-            { label: "Default (120x90)", key: "default" },
-            { label: "Medium (320x180)", key: "mqdefault" },
-            { label: "High (480x360)", key: "hqdefault" },
-            { label: "SD (640x480)", key: "sddefault" },
-            { label: "Max Resolution", key: "maxresdefault" },
-          ];
-
-          thumbGrid.innerHTML = "";
-          resolutions.forEach((res) => {
-            const url = `https://img.youtube.com/vi/${currentVideoId}/${res.key}.jpg`;
-            const option = document.createElement("div");
-            option.className = "yt-thumb-option";
-            option.innerHTML = `
-              <img src="${url}" alt="${res.label}" loading="lazy" />
-              <div class="thumb-label">${res.label}</div>
-            `;
-            option.addEventListener("click", () => {
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `${currentVideoId}_${res.key}.jpg`;
-              a.target = "_blank";
-              a.click();
-            });
-            thumbGrid.appendChild(option);
+        // ------------------------------------------------------------------
+        // Recent lookups
+        // ------------------------------------------------------------------
+        function getRecent() {
+          const list = readStore(KEY_RECENT, []);
+          return Array.isArray(list)
+            ? list.filter((r) => r && ID_RE.test(String(r.id || ""))).slice(0, MAX_RECENT)
+            : [];
+        }
+        function addRecent(id, info) {
+          const list = getRecent().filter((r) => r.id !== id);
+          list.unshift({
+            id: id,
+            title: String(info.title || "").slice(0, 200),
+            author: String(info.author || "").slice(0, 120),
           });
+          writeStore(KEY_RECENT, list.slice(0, MAX_RECENT));
+          renderRecent();
+        }
+        function renderRecent() {
+          const list = getRecent();
+          const ul = $("recent-list");
+          ul.replaceChildren();
+          $("recent-empty").hidden = list.length > 0;
+          ul.hidden = list.length === 0;
+          $("clear-recent-btn").hidden = list.length === 0;
+          for (const r of list) {
+            const li = document.createElement("li");
+            li.className = "yt-row";
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "yt-row-main";
+            btn.setAttribute("aria-label", "Use " + (r.title || r.id));
+            const title = document.createElement("span");
+            title.className = "yt-row-title";
+            title.style.display = "block";
+            title.textContent = r.title || r.id;
+            const sub = document.createElement("span");
+            sub.className = "yt-row-sub";
+            sub.style.display = "block";
+            sub.textContent = r.author || r.id;
+            btn.append(title, sub);
+            btn.addEventListener("click", () => useRecent(r));
+            li.appendChild(btn);
+            ul.appendChild(li);
+          }
+        }
+        function useRecent(r) {
+          selectTab("single");
+          $("video-url").value = canonicalVideo(r.id);
+          onSingleInput();
+          state.single.info = { id: r.id, title: r.title, author: r.author, source: "your recent lookups" };
+          renderVideoCard();
+          setStatus("single", "info", "Loaded from your recent lookups. Press the lookup button to refresh it.");
+          $("video-url").focus();
+        }
 
-          thumbModal.classList.add("visible");
+        // ------------------------------------------------------------------
+        // Tabs (roving tabindex, arrow keys)
+        // ------------------------------------------------------------------
+        function selectTab(name, focus) {
+          if (!TABS.includes(name)) return;
+          state[state.tab].template = $("opt-template").value;
+          state.tab = name;
+          for (const t of TABS) {
+            const on = t === name;
+            const btn = $("tab-" + t);
+            btn.setAttribute("aria-selected", on ? "true" : "false");
+            btn.tabIndex = on ? 0 : -1;
+            $("panel-" + t).hidden = !on;
+          }
+          $("opt-template").value = state[name].template;
+          applyVisibility();
+          renderStatus();
+          renderCommand();
+          if (focus) $("tab-" + name).focus();
+        }
+        document.querySelector(".yt-tabs").addEventListener("click", (e) => {
+          const btn = e.target.closest(".yt-tab");
+          if (btn) selectTab(btn.dataset.tab);
+        });
+        document.querySelector(".yt-tabs").addEventListener("keydown", (e) => {
+          const i = TABS.indexOf(state.tab);
+          let n = -1;
+          if (e.key === "ArrowRight") n = (i + 1) % TABS.length;
+          else if (e.key === "ArrowLeft") n = (i + TABS.length - 1) % TABS.length;
+          else if (e.key === "Home") n = 0;
+          else if (e.key === "End") n = TABS.length - 1;
+          if (n < 0) return;
+          e.preventDefault();
+          selectTab(TABS[n], true);
         });
 
-        thumbModalClose.addEventListener("click", () => {
-          thumbModal.classList.remove("visible");
+        // ------------------------------------------------------------------
+        // Single video
+        // ------------------------------------------------------------------
+        let singleToken = 0;
+
+        function onSingleInput() {
+          const raw = $("video-url").value.trim();
+          const hint = $("video-url-hint");
+          const parsed = raw ? parseYouTubeUrl(raw) : null;
+          const s = state.single;
+          const prevId = s.parsed ? s.parsed.id : null;
+          s.parsed = parsed && parsed.type === "video" ? parsed : null;
+          s.listParsed = parsed && parsed.list ? parsed.list : null;
+          $("single-list-note").hidden = true;
+          if (!raw) {
+            hint.textContent =
+              "Accepts watch, youtu.be, shorts, embed and music.youtube.com links, or a bare 11-character video ID. The command below works without a lookup.";
+          } else if (!parsed) {
+            hint.textContent =
+              "That does not look like a YouTube video link. Check that it has a video ID of 11 characters.";
+          } else if (parsed.type === "playlist") {
+            hint.textContent = "That link points to a playlist, not one video.";
+            $("single-list-note").hidden = false;
+          } else if (parsed.list) {
+            hint.textContent =
+              "This video link also names a playlist. The command saves only this video (it adds --no-playlist).";
+            $("single-list-note").hidden = false;
+          } else {
+            hint.textContent = "Video ID " + parsed.id + ".";
+          }
+          if (!s.parsed || s.parsed.id !== prevId) {
+            s.info = null;
+            singleToken++;
+            setStatus("single", "info", "");
+          }
+          $("fetch-btn").disabled = !s.parsed;
+          renderVideoCard();
+          renderCommand();
+        }
+
+        function renderVideoCard() {
+          const s = state.single;
+          const card = $("video-info");
+          if (!s.parsed || !s.info || s.info.id !== s.parsed.id) {
+            card.hidden = true;
+            $("cobalt-link").href = s.parsed
+              ? cobaltUrl(canonicalVideo(s.parsed.id))
+              : "https://cobalt.tools";
+            return;
+          }
+          const id = s.parsed.id;
+          $("video-thumb").src = "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
+          $("video-thumb").alt = "Thumbnail of " + s.info.title;
+          $("video-title").textContent = s.info.title || "Untitled";
+          $("video-channel").textContent = s.info.author || "Unknown";
+          $("video-id").textContent = id;
+          $("video-source").textContent = "Details from " + s.info.source + ".";
+          $("watch-link").href = canonicalVideo(id);
+          $("cobalt-link").href = cobaltUrl(canonicalVideo(id));
+          card.hidden = false;
+        }
+
+        function cobaltUrl(videoUrl) {
+          return "https://cobalt.tools/?u=" + encodeURIComponent(videoUrl);
+        }
+
+        async function lookupSingle() {
+          const p = state.single.parsed;
+          if (!p) return;
+          const my = ++singleToken;
+          $("fetch-btn").disabled = true;
+          setStatus("single", "loading", "Asking YouTube for this video's details.");
+          try {
+            const info = await lookupVideo(p.id);
+            if (my !== singleToken) return;
+            state.single.info = { id: p.id, title: info.title, author: info.author, source: info.source };
+            renderVideoCard();
+            setStatus("single", "success", "Found it. The command below is ready.");
+            addRecent(p.id, info);
+          } catch (err) {
+            if (my !== singleToken) return;
+            state.single.info = null;
+            renderVideoCard();
+            setStatus(
+              "single",
+              "error",
+              (err.userMessage || err.message) +
+                " The command below can still be built and may still work.",
+            );
+          } finally {
+            if (my === singleToken) $("fetch-btn").disabled = !state.single.parsed;
+          }
+        }
+
+        $("video-url").addEventListener("input", (e) => {
+          onSingleInput();
+          // A pasted video link is looked up once. Typing never triggers it.
+          if (e.inputType === "insertFromPaste" && state.single.parsed && !state.single.listParsed) {
+            lookupSingle();
+          }
+        });
+        $("video-url").addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && state.single.parsed) lookupSingle();
+        });
+        $("fetch-btn").addEventListener("click", lookupSingle);
+        $("to-playlist-btn").addEventListener("click", () => {
+          const list = state.single.listParsed;
+          if (!list) return;
+          selectTab("playlist");
+          $("playlist-url").value = canonicalList(list);
+          onPlaylistInput();
+          $("playlist-url").focus();
         });
 
-        thumbModal.addEventListener("click", (e) => {
-          if (e.target === thumbModal) thumbModal.classList.remove("visible");
-        });
+        // ------------------------------------------------------------------
+        // Several links
+        // ------------------------------------------------------------------
+        let batchTimer = 0;
+        function onBatchInput() {
+          clearTimeout(batchTimer);
+          batchTimer = setTimeout(() => {
+            state.batch.token++;
+            state.batch.rows = parseBatch($("batch-urls").value);
+            renderBatch();
+            renderCommand();
+          }, 150);
+        }
 
-        // ─── Enter Key Support ───
-        videoUrlInput.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") fetchBtn.click();
-        });
+        const BATCH_STATE_TEXT = {
+          invalid: "Not a YouTube link",
+          duplicate: "Repeated, skipped",
+          overflow: "Over the 50 link limit",
+        };
+        const FAIL_TEXT = {
+          "not-found": "No public video found",
+          restricted: "Details not shared",
+          offline: "Lookup failed",
+        };
 
-        // ─── Paste Auto-Fetch ───
-        videoUrlInput.addEventListener("paste", () => {
-          setTimeout(() => {
-            const url = videoUrlInput.value.trim();
-            if (extractVideoId(url)) {
-              fetchBtn.click();
+        function renderBatch() {
+          const rows = state.batch.rows;
+          const ul = $("batch-rows");
+          ul.replaceChildren();
+          ul.hidden = rows.length === 0;
+          const ok = rows.filter((r) => r.status === "ok");
+          const videos = ok.filter((r) => r.type === "video").length;
+          const lists = ok.length - videos;
+          const skipped = rows.length - ok.length;
+          const sum = $("batch-summary");
+          if (!rows.length) {
+            sum.textContent = "";
+          } else {
+            const parts = [];
+            if (videos) parts.push(plural(videos, "video", "videos"));
+            if (lists) parts.push(plural(lists, "playlist", "playlists"));
+            if (skipped) parts.push(plural(skipped, "line skipped", "lines skipped"));
+            sum.textContent = parts.join(", ") + ".";
+          }
+          $("batch-fetch-btn").disabled =
+            state.batch.running || !ok.some((r) => r.type === "video" && !r.info);
+          for (const r of rows) {
+            const li = document.createElement("li");
+            li.className = "yt-row";
+            const text = document.createElement("div");
+            text.className = "yt-row-text";
+            const title = document.createElement("span");
+            title.className = "yt-row-title";
+            const sub = document.createElement("span");
+            sub.className = "yt-row-sub";
+            const st = document.createElement("span");
+            st.className = "yt-row-state";
+            if (r.status !== "ok") {
+              title.textContent = r.input.length > 90 ? r.input.slice(0, 90) + "..." : r.input;
+              sub.textContent = r.url || "";
+              st.textContent = BATCH_STATE_TEXT[r.status];
+              if (r.status === "invalid") st.setAttribute("data-bad", "");
+            } else if (r.type === "playlist") {
+              title.textContent = "Playlist " + r.list;
+              sub.textContent = r.url;
+              st.textContent = "Every video in it is downloaded";
+            } else {
+              title.textContent = r.info ? r.info.title : "Video " + r.id;
+              sub.textContent = r.info ? r.info.author : r.url;
+              if (r.lookup === "loading") st.textContent = "Looking up";
+              else if (r.lookup === "failed") {
+                st.textContent = FAIL_TEXT[r.error] || "Lookup failed";
+                st.setAttribute("data-bad", "");
+              } else st.textContent = r.info ? "Found" : "Ready";
             }
-          }, 100);
+            text.append(title, sub);
+            li.append(text, st);
+            ul.appendChild(li);
+          }
+        }
+
+        async function lookupBatch() {
+          if (state.batch.running) return;
+          const token = ++state.batch.token;
+          const todo = state.batch.rows.filter((r) => r.status === "ok" && r.type === "video" && !r.info);
+          if (!todo.length) return;
+          state.batch.running = true;
+          let done = 0;
+          let failed = 0;
+          const progress = () =>
+            setStatus("batch", "loading", "Looked up " + done + " of " + todo.length + " videos.");
+          progress();
+          renderBatch();
+          const queue = todo.slice();
+          const worker = async () => {
+            while (queue.length) {
+              if (token !== state.batch.token) return;
+              const r = queue.shift();
+              r.lookup = "loading";
+              renderBatch();
+              try {
+                r.info = await lookupVideo(r.id);
+                r.lookup = "done";
+              } catch (err) {
+                r.lookup = "failed";
+                r.error = err.code;
+                failed++;
+              }
+              done++;
+              if (token === state.batch.token) {
+                progress();
+                renderBatch();
+              }
+            }
+          };
+          await Promise.all([worker(), worker(), worker()]);
+          state.batch.running = false;
+          if (token === state.batch.token) {
+            setStatus(
+              "batch",
+              failed ? "info" : "success",
+              failed
+                ? "Found " + (done - failed) + " of " + done + ". The rest are private, removed or restricted, but stay in the list."
+                : "Found every video. The list and command are ready.",
+            );
+          }
+          renderBatch();
+        }
+
+        function batchUrls() {
+          return state.batch.rows.filter((r) => r.status === "ok").map((r) => r.url);
+        }
+
+        $("batch-urls").addEventListener("input", onBatchInput);
+        $("batch-fetch-btn").addEventListener("click", lookupBatch);
+        $("download-list-btn").addEventListener("click", () => {
+          const urls = batchUrls();
+          if (!urls.length) return;
+          const blob = new Blob([urls.join("\n") + "\n"], { type: "text/plain" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "urls.txt";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+          toast("urls.txt saved");
+        });
+        $("copy-list-btn").addEventListener("click", async () => {
+          const urls = batchUrls();
+          if (!urls.length) return;
+          toast((await copyText(urls.join("\n") + "\n")) ? "List copied" : "Could not copy. Select the text and copy it.");
         });
 
-        // ─── Initialize Icons ───
-        document.addEventListener("DOMContentLoaded", () => {
+        // ------------------------------------------------------------------
+        // Playlist
+        // ------------------------------------------------------------------
+        function onPlaylistInput() {
+          const raw = $("playlist-url").value.trim();
+          const hint = $("playlist-hint");
+          const parsed = raw ? parseYouTubeUrl(raw, true) : null;
+          const pl = state.playlist;
+          const prev = pl.parsed ? pl.parsed.list : null;
+          pl.parsed = parsed && parsed.list ? { list: parsed.list } : null;
+          if (!pl.parsed || pl.parsed.list !== prev) {
+            pl.data = null;
+            pl.selected = null;
+          }
+          if (!raw) {
+            hint.textContent =
+              "The command downloads the whole playlist without any lookup. Listing the videos is optional: it lets you tick the ones you want, and sends the playlist ID to a public Invidious server.";
+          } else if (!pl.parsed) {
+            hint.textContent = "That does not look like a playlist link. It needs a list= part, or a playlist ID.";
+          } else if (pl.parsed.list === "WL" || pl.parsed.list === "LL") {
+            hint.textContent =
+              "Watch later and Liked videos belong to your account. yt-dlp can only read them with your browser sign-in (see the sign-in option below). The list cannot be shown here.";
+          } else if (/^RD/.test(pl.parsed.list)) {
+            hint.textContent =
+              "This looks like a YouTube Mix. Mixes are generated per viewer and can be very long, so consider limiting the items below.";
+          } else {
+            hint.textContent = "Playlist ID " + pl.parsed.list + ".";
+          }
+          $("playlist-fetch-btn").disabled = !pl.parsed || pl.busy || ["WL", "LL"].includes(pl.parsed.list);
+          renderPlaylist();
+          renderCommand();
+        }
+
+        function toRanges(nums) {
+          const out = [];
+          let start = null;
+          let prev = null;
+          for (const n of nums) {
+            if (start === null) start = prev = n;
+            else if (n === prev + 1) prev = n;
+            else {
+              out.push(start === prev ? String(start) : start + "-" + prev);
+              start = prev = n;
+            }
+          }
+          if (start !== null) out.push(start === prev ? String(start) : start + "-" + prev);
+          return out.join(",");
+        }
+
+        function selectedItemsSpec() {
+          const pl = state.playlist;
+          if (!pl.data || !pl.selected) return null;
+          if (pl.selected.size === pl.data.videos.length) return "";
+          const nums = [...pl.selected].sort((a, b) => a - b).map((i) => i + 1);
+          return toRanges(nums);
+        }
+
+        function formatDuration(seconds) {
+          if (!seconds) return "";
+          const h = Math.floor(seconds / 3600);
+          const m = Math.floor((seconds % 3600) / 60);
+          const s = Math.floor(seconds % 60);
+          const pad = (n) => String(n).padStart(2, "0");
+          return h ? h + ":" + pad(m) + ":" + pad(s) : m + ":" + pad(s);
+        }
+
+        function renderPlaylist() {
+          const pl = state.playlist;
+          const wrap = $("playlist-items");
+          const items = $("pl-items");
+          if (!pl.data) {
+            wrap.hidden = true;
+            items.readOnly = false;
+            return;
+          }
+          const d = pl.data;
+          wrap.hidden = false;
+          const truncated = d.count > d.videos.length;
+          $("playlist-heading").textContent = d.title || "Playlist videos";
+          const ul = $("playlist-list");
+          ul.replaceChildren();
+          d.videos.forEach((v, i) => {
+            const li = document.createElement("li");
+            li.className = "yt-row";
+            const label = document.createElement("label");
+            label.className = "yt-row-label";
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = pl.selected.has(i);
+            cb.dataset.index = String(i);
+            const img = document.createElement("img");
+            img.src = "https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg";
+            img.alt = "";
+            img.loading = "lazy";
+            img.width = 80;
+            img.height = 45;
+            img.referrerPolicy = "no-referrer";
+            const text = document.createElement("span");
+            text.className = "yt-row-text";
+            const t = document.createElement("span");
+            t.className = "yt-row-title";
+            t.textContent = v.title || "Video " + v.id + " (no title: private or removed?)";
+            const sub = document.createElement("span");
+            sub.className = "yt-row-sub";
+            sub.textContent = (i + 1) + (v.seconds ? " · " + formatDuration(v.seconds) : "");
+            text.append(t, sub);
+            label.append(cb, img, text);
+            li.appendChild(label);
+            ul.appendChild(li);
+          });
+          refreshPlaylistSelection(truncated);
+        }
+
+        function refreshPlaylistSelection(truncatedKnown) {
+          const pl = state.playlist;
+          if (!pl.data) return;
+          const total = pl.data.videos.length;
+          const truncated = truncatedKnown !== undefined ? truncatedKnown : pl.data.count > total;
+          $("playlist-count").textContent = pl.selected.size + " of " + total;
+          $("playlist-count-note").textContent =
+            " videos selected." +
+            (truncated
+              ? " The playlist has " + pl.data.count + " videos. Only the first " + total + " are listed, so a partial selection limits the command to those."
+              : "");
+          const spec = selectedItemsSpec();
+          const items = $("pl-items");
+          items.readOnly = true;
+          items.value = spec || "";
+          items.placeholder = "All videos";
+          renderCommand();
+        }
+
+        async function lookupPlaylistClick() {
+          const pl = state.playlist;
+          if (!pl.parsed || pl.busy) return;
+          pl.busy = true;
+          $("playlist-fetch-btn").disabled = true;
+          const listId = pl.parsed.list;
+          setStatus("playlist", "loading", "Asking a public Invidious server for the playlist.");
+          try {
+            const data = await lookupPlaylist(listId, (n, total) =>
+              setStatus("playlist", "loading", "Asking public Invidious server " + n + " of " + total + ".")
+            );
+            if (!state.playlist.parsed || state.playlist.parsed.list !== listId) return;
+            pl.data = data;
+            pl.selected = new Set(data.videos.map((_, i) => i));
+            renderPlaylist();
+            setStatus(
+              "playlist",
+              "success",
+              "Listed " + plural(data.videos.length, "video", "videos") + " from " + data.via + ". Untick any you do not want."
+            );
+          } catch (err) {
+            setStatus(
+              "playlist",
+              "error",
+              "The public lookup servers did not answer, which happens often. The command below still downloads the whole playlist."
+            );
+          } finally {
+            pl.busy = false;
+            $("playlist-fetch-btn").disabled =
+              !pl.parsed || ["WL", "LL"].includes(pl.parsed.list);
+          }
+        }
+
+        $("playlist-url").addEventListener("input", onPlaylistInput);
+        $("playlist-url").addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !$("playlist-fetch-btn").disabled) lookupPlaylistClick();
+        });
+        $("playlist-fetch-btn").addEventListener("click", lookupPlaylistClick);
+        $("playlist-list").addEventListener("change", (e) => {
+          const cb = e.target;
+          if (!(cb instanceof HTMLInputElement) || cb.type !== "checkbox") return;
+          const i = Number(cb.dataset.index);
+          if (cb.checked) state.playlist.selected.add(i);
+          else state.playlist.selected.delete(i);
+          refreshPlaylistSelection();
+        });
+        $("select-all-btn").addEventListener("click", () => {
+          const pl = state.playlist;
+          if (!pl.data) return;
+          pl.selected = new Set(pl.data.videos.map((_, i) => i));
+          $("playlist-list").querySelectorAll("input").forEach((cb) => (cb.checked = true));
+          refreshPlaylistSelection();
+        });
+        $("deselect-all-btn").addEventListener("click", () => {
+          const pl = state.playlist;
+          if (!pl.data) return;
+          pl.selected = new Set();
+          $("playlist-list").querySelectorAll("input").forEach((cb) => (cb.checked = false));
+          refreshPlaylistSelection();
+        });
+
+        // ------------------------------------------------------------------
+        // Command builder
+        // ------------------------------------------------------------------
+        function detectShell() {
+          return /Windows/i.test(navigator.userAgent) ? "powershell" : "posix";
+        }
+
+        const OPT_DEFAULTS = {
+          kind: "video",
+          height: "720",
+          container: "mp4",
+          audio: "mp3",
+          abr: "0",
+          embedMeta: true,
+          embedThumb: false,
+          saveThumb: false,
+          subs: false,
+          subLangs: "en",
+          autoSubs: false,
+          embedSubs: false,
+          sleep: true,
+          archive: false,
+          cookies: "",
+          folder: "",
+          shell: detectShell(),
+        };
+
+        function readOpts() {
+          return {
+            kind: document.querySelector('input[name="kind"]:checked').value,
+            height: $("opt-height").value,
+            container: $("opt-container").value,
+            audio: $("opt-audio").value,
+            abr: $("opt-abr").value,
+            embedMeta: $("opt-embed-meta").checked,
+            embedThumb: $("opt-embed-thumb").checked,
+            saveThumb: $("opt-save-thumb").checked,
+            subs: $("opt-subs").checked,
+            subLangs: $("opt-sub-langs").value.trim(),
+            autoSubs: $("opt-auto-subs").checked,
+            embedSubs: $("opt-embed-subs").checked,
+            sleep: $("opt-sleep").checked,
+            archive: $("opt-archive").checked,
+            cookies: $("opt-cookies").value,
+            folder: $("opt-folder").value.trim(),
+            shell: $("opt-shell").value,
+          };
+        }
+
+        function writeOpts(o) {
+          document.querySelector('input[name="kind"][value="' + (o.kind === "audio" ? "audio" : "video") + '"]').checked = true;
+          const setSel = (id, v) => {
+            const el = $(id);
+            if ([...el.options].some((opt) => opt.value === v)) el.value = v;
+          };
+          setSel("opt-height", o.height);
+          setSel("opt-container", o.container);
+          setSel("opt-audio", o.audio);
+          setSel("opt-abr", o.abr);
+          setSel("opt-cookies", o.cookies);
+          setSel("opt-shell", o.shell);
+          $("opt-embed-meta").checked = !!o.embedMeta;
+          $("opt-embed-thumb").checked = !!o.embedThumb;
+          $("opt-save-thumb").checked = !!o.saveThumb;
+          $("opt-subs").checked = !!o.subs;
+          $("opt-sub-langs").value = o.subLangs || "en";
+          $("opt-auto-subs").checked = !!o.autoSubs;
+          $("opt-embed-subs").checked = !!o.embedSubs;
+          $("opt-sleep").checked = !!o.sleep;
+          $("opt-archive").checked = !!o.archive;
+          $("opt-folder").value = o.folder || "";
+        }
+
+        function thumbEmbedSupported(o) {
+          if (o.kind === "video") return o.container !== "webm";
+          return o.audio !== "wav";
+        }
+
+        function applyVisibility() {
+          const o = readOpts();
+          document.querySelectorAll("[data-kind], [data-tabs]").forEach((el) => {
+            const kind = el.dataset.kind;
+            const tabs = el.dataset.tabs;
+            let show = true;
+            if (kind && kind !== o.kind) show = false;
+            if (tabs && !tabs.split(" ").includes(state.tab)) show = false;
+            if (el.id === "subs-options") show = show && o.subs;
+            if (el.id === "abr-field") show = show && o.audio === "mp3";
+            el.hidden = !show;
+          });
+          const ok = thumbEmbedSupported(o);
+          $("opt-embed-thumb").disabled = !ok;
+          $("embed-thumb-note").textContent = ok
+            ? "Needs ffmpeg"
+            : o.kind === "video"
+              ? "Not available for webm"
+              : "Not available for wav";
+        }
+
+        // Quoting for three shell families. Anything outside a small safe set
+        // is quoted, because commas and parentheses mean something to shells.
+        function quoteArg(a, shell, force) {
+          if (!force && /^[A-Za-z0-9_\-.\/=@+:]+$/.test(a)) return a;
+          if (shell === "cmd") return '"' + a.replace(/"/g, '\\"') + '"';
+          if (shell === "powershell") return "'" + a.replace(/'/g, "''") + "'";
+          return "'" + a.replace(/'/g, "'\\''") + "'";
+        }
+
+        function validSubLangs(s) {
+          return /^[A-Za-z0-9_.*~,-]+$/.test(s);
+        }
+        function subLangsOf(o) {
+          return o.subLangs && validSubLangs(o.subLangs) ? o.subLangs : "en";
+        }
+        function validItemsSpec(s) {
+          return /^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$/.test(s);
+        }
+
+        function optionTokens(o, tab, template, itemsSpec) {
+          const t = [];
+          if (o.kind === "audio") {
+            t.push("-f", "ba/b", "-x");
+            if (o.audio !== "best") t.push("--audio-format", o.audio);
+            if (["mp3", "m4a", "opus"].includes(o.audio)) {
+              t.push("--audio-quality", o.audio === "mp3" ? o.abr : "0");
+            }
+          } else {
+            const res = o.height === "best" ? "res" : "res:" + o.height;
+            if (o.container === "mp4") t.push("-S", res + ",vcodec:h264,acodec:aac", "--merge-output-format", "mp4");
+            else if (o.container === "webm") t.push("-S", res + ",vcodec:vp9,acodec:opus", "--merge-output-format", "webm");
+            else t.push("-S", res, "--merge-output-format", "mkv");
+          }
+          if (o.embedMeta) t.push("--embed-metadata");
+          if (o.embedThumb && thumbEmbedSupported(o)) t.push("--embed-thumbnail");
+          if (o.saveThumb) t.push("--write-thumbnail", "--convert-thumbnails", "jpg");
+          if (o.kind === "video" && o.subs) {
+            t.push("--write-subs");
+            if (o.autoSubs) t.push("--write-auto-subs");
+            t.push("--sub-langs", subLangsOf(o));
+            if (o.embedSubs) t.push("--embed-subs");
+          }
+          if (tab !== "single" && o.sleep) t.push("--sleep-interval", "2", "--max-sleep-interval", "5");
+          if (tab === "playlist" && o.archive) t.push("--download-archive", "archive.txt");
+          if (tab === "playlist" && itemsSpec) t.push("--playlist-items", itemsSpec);
+          if (tab === "single" && state.single.listParsed) t.push("--no-playlist");
+          if (o.cookies) t.push("--cookies-from-browser", o.cookies);
+          if (o.folder) t.push("-P", o.folder);
+          // yt-dlp's own default is "%(title)s [%(id)s].%(ext)s", so an empty
+          // box means "use that" and anything else is passed through.
+          const tpl = template.replace(/[\r\n]+/g, " ").trim();
+          if (tpl) t.push("-o", tpl);
+          return t;
+        }
+
+        function describe(o, tab) {
+          const what = tab === "batch" ? "every link in urls.txt" : tab === "playlist" ? "the playlist" : "the video";
+          let s;
+          if (o.kind === "audio") {
+            s = "Saves the audio of " + what + " as " + (o.audio === "best" ? "the original audio stream" : o.audio);
+            if (o.audio === "mp3") s += o.abr === "0" ? " at the best quality" : " at " + o.abr.replace("K", " kbps");
+          } else {
+            s =
+              "Saves " + what + " as " + o.container + ", " +
+              (o.height === "best" ? "in the best quality available" : "up to " + o.height + "p");
+          }
+          const extra = [];
+          if (o.embedMeta) extra.push("title and channel inside the file");
+          if (o.embedThumb && thumbEmbedSupported(o)) extra.push("the thumbnail as cover art");
+          if (o.saveThumb) extra.push("a separate jpg thumbnail");
+          if (o.kind === "video" && o.subs) extra.push("subtitles (" + subLangsOf(o) + ")");
+          if (extra.length) s += ", with " + extra.join(", ").replace(/, ([^,]*)$/, " and $1");
+          s += ".";
+          if (tab !== "single" && o.sleep) s += " It waits a few seconds between videos.";
+          return s;
+        }
+
+        function notesFor(o, tab) {
+          const n = [];
+          const items = $("pl-items").value.trim();
+          if (o.kind === "video") {
+            n.push("Joining video and audio needs ffmpeg. See the install help below.");
+            if (o.container === "mp4" && (o.height === "best" || o.height === "2160" || o.height === "1440"))
+              n.push("Above 1080p, YouTube serves VP9 or AV1 video. An mp4 made from it may not open in every player. Choose mkv if yours refuses it.");
+          } else {
+            if (o.audio === "mp3") n.push("Converting to mp3 needs ffmpeg. See the install help below.");
+            if (o.audio === "wav" || o.audio === "flac")
+              n.push("YouTube audio is already compressed. wav and flac keep that quality in a bigger file; they do not restore detail.");
+          }
+          if (tab === "playlist" && items && !validItemsSpec(items))
+            n.push("The item list \"" + items + "\" was left out because it is not a valid range. Use numbers, commas and ranges such as 1-5,8.");
+          if (o.kind === "video" && o.subs && o.subLangs && !validSubLangs(o.subLangs))
+            n.push("The subtitle languages box has characters yt-dlp will not accept, so en was used.");
+          if (tab === "playlist" && state.playlist.parsed && /^RD/.test(state.playlist.parsed.list))
+            n.push("Mixes can run to hundreds of videos. Limit the items unless you want them all.");
+          if (tab === "playlist" && state.playlist.selected && state.playlist.selected.size === 0)
+            n.push("No videos are ticked. Select at least one to get a command.");
+          return n;
+        }
+
+        let lastCommand = "";
+        function renderCommand() {
+          const o = readOpts();
+          const tab = state.tab;
+          const shell = o.shell;
+          const out = $("cmd-output");
+          const code = $("cmd-code");
+
+          let urlTokens = [];
+          let placeholder = null;
+          if (tab === "single") {
+            if (state.single.parsed) urlTokens = [quoteArg(canonicalVideo(state.single.parsed.id), shell, true)];
+            else placeholder = "Add a video link above";
+          } else if (tab === "batch") {
+            if (batchUrls().length) urlTokens = ["-a", "urls.txt"];
+            else placeholder = "Add some links above";
+          } else {
+            const pl = state.playlist;
+            if (!pl.parsed) placeholder = "Add a playlist link above";
+            else if (pl.selected && pl.selected.size === 0) placeholder = "Select at least one video";
+            else urlTokens = [quoteArg(canonicalList(pl.parsed.list), shell, true)];
+          }
+
+          let items = "";
+          if (tab === "playlist") {
+            const spec = selectedItemsSpec();
+            if (spec !== null) items = spec;
+            else {
+              const manual = $("pl-items").value.trim();
+              items = manual && validItemsSpec(manual) ? manual : "";
+            }
+          }
+          const template = $("opt-template").value;
+          const tokens = optionTokens(o, tab, template, items).map((a) => quoteArg(a, shell));
+          const text = ["yt-dlp"].concat(tokens, urlTokens.length ? urlTokens : [placeholder ? "<" + placeholder.toLowerCase() + ">" : ""]).join(" ");
+
+          code.textContent = text;
+          lastCommand = urlTokens.length ? text : "";
+          if (urlTokens.length) out.removeAttribute("data-empty");
+          else out.setAttribute("data-empty", "");
+          $("copy-cmd-btn").disabled = !urlTokens.length;
+          $("cmd-summary").textContent = urlTokens.length ? describe(o, tab) : placeholder + " to get a command you can copy.";
+          $("batch-file-tools").hidden = !(tab === "batch" && batchUrls().length);
+
+          const ul = $("cmd-notes");
+          ul.replaceChildren();
+          for (const note of notesFor(o, tab)) {
+            const li = document.createElement("li");
+            li.textContent = note;
+            ul.appendChild(li);
+          }
+          // Keep the "open in cobalt" help link in step with the current video.
+          if (tab === "single" && state.single.parsed) {
+            $("cobalt-link").href = cobaltUrl(canonicalVideo(state.single.parsed.id));
+          }
+        }
+
+        function onOptionsChange() {
+          applyVisibility();
+          const o = readOpts();
+          writeStore(KEY_OPTS, o);
+          renderCommand();
+        }
+        $("format-options").addEventListener("input", onOptionsChange);
+        $("format-options").addEventListener("change", onOptionsChange);
+        $("opt-shell").addEventListener("change", onOptionsChange);
+
+        $("copy-cmd-btn").addEventListener("click", async () => {
+          if (!lastCommand) return;
+          const ok = await copyText(lastCommand);
+          toast(ok ? "Command copied" : "Could not copy. Select the command and copy it by hand.");
+          if (ok) setBtnLabel($("copy-cmd-btn"), "Copied", "Copy command");
+        });
+
+        document.querySelectorAll("[data-copy]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const ok = await copyText(btn.dataset.copy);
+            toast(ok ? "Copied" : "Could not copy. Select the text and copy it by hand.");
+            if (ok) setBtnLabel(btn, "Copied", "Copy");
+          });
+        });
+
+        $("clear-recent-btn").addEventListener("click", () => {
+          writeStore(KEY_RECENT, []);
+          renderRecent();
+          toast("Recent lookups cleared");
+        });
+
+        // ------------------------------------------------------------------
+        // Thumbnail dialog
+        // ------------------------------------------------------------------
+        const dialog = $("thumb-modal");
+        let thumbUrls = [];
+
+        function loadImageSize(url) {
+          return new Promise((resolve) => {
+            const img = new Image();
+            img.referrerPolicy = "no-referrer";
+            img.onload = () => resolve({ ok: true, w: img.naturalWidth, h: img.naturalHeight });
+            img.onerror = () => resolve({ ok: false });
+            img.src = url;
+          });
+        }
+
+        async function probeThumb(id, key) {
+          const url = "https://i.ytimg.com/vi/" + id + "/" + key + ".jpg";
+          try {
+            const r = await fetch(url, { referrerPolicy: "no-referrer", credentials: "omit" });
+            if (!r.ok) return { state: "missing", url: url };
+            const blob = await r.blob();
+            let w = 0;
+            let h = 0;
+            try {
+              const bmp = await createImageBitmap(blob);
+              w = bmp.width;
+              h = bmp.height;
+              bmp.close();
+            } catch (e) {
+              /* size unknown, still usable */
+            }
+            return { state: "ok", url: url, blob: blob, w: w, h: h };
+          } catch (e) {
+            // The browser blocked the request or the network failed. Fall back
+            // to loading it as a plain image, which cannot be saved directly.
+            const size = await loadImageSize(url);
+            if (!size.ok) return { state: "missing", url: url };
+            if (key !== "default" && size.w <= 120) return { state: "missing", url: url };
+            return { state: "preview", url: url, w: size.w, h: size.h };
+          }
+        }
+
+        function openThumbDialog() {
+          const p = state.single.parsed;
+          if (!p) return;
+          const id = p.id;
+          thumbUrls.forEach((u) => URL.revokeObjectURL(u));
+          thumbUrls = [];
+          const ul = $("thumb-grid");
+          ul.replaceChildren();
+          const rows = THUMBS.map((t) => {
+            const li = document.createElement("li");
+            li.className = "yt-thumb-row";
+            const ph = document.createElement("span");
+            ph.className = "yt-thumb-img-empty";
+            const meta = document.createElement("div");
+            meta.className = "yt-thumb-meta";
+            const name = document.createElement("span");
+            name.textContent = t.label;
+            const info = document.createElement("span");
+            info.textContent = "Checking";
+            meta.append(name, info);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn";
+            btn.textContent = "Save jpg";
+            btn.disabled = true;
+            li.append(ph, meta, btn);
+            ul.appendChild(li);
+            return { t: t, li: li, ph: ph, info: info, btn: btn };
+          });
+          dialog.showModal();
+          rows.forEach(async (row) => {
+            const res = await probeThumb(id, row.t.key);
+            if (res.state === "missing") {
+              row.info.textContent = "YouTube has no " + row.t.w + " x " + row.t.h + " image for this video";
+              row.btn.textContent = "Not available";
+              return;
+            }
+            const img = document.createElement("img");
+            img.alt = "";
+            img.width = 96;
+            img.height = 54;
+            let previewUrl = res.url;
+            if (res.blob) {
+              previewUrl = URL.createObjectURL(res.blob);
+              thumbUrls.push(previewUrl);
+            }
+            img.src = previewUrl;
+            row.ph.replaceWith(img);
+            const dim = res.w ? res.w + " x " + res.h + " pixels" : row.t.w + " x " + row.t.h + " pixels";
+            if (res.state === "ok") {
+              row.info.textContent = dim;
+              row.btn.disabled = false;
+              row.btn.addEventListener("click", () => {
+                const a = document.createElement("a");
+                a.href = previewUrl;
+                a.download = id + "-" + row.t.key + ".jpg";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                toast("Thumbnail saved");
+              });
+            } else {
+              row.info.textContent = dim + ". Your browser blocked a direct save, so it opens in a new tab.";
+              row.btn.textContent = "Open image";
+              row.btn.disabled = false;
+              row.btn.addEventListener("click", () => window.open(res.url, "_blank", "noopener"));
+            }
+          });
+        }
+
+        $("thumb-download-btn").addEventListener("click", openThumbDialog);
+        $("thumb-modal-close").addEventListener("click", () => dialog.close());
+        dialog.addEventListener("click", (e) => {
+          if (e.target === dialog) dialog.close();
+        });
+        dialog.addEventListener("close", () => {
+          thumbUrls.forEach((u) => URL.revokeObjectURL(u));
+          thumbUrls = [];
+        });
+
+        // ------------------------------------------------------------------
+        // Start up
+        // ------------------------------------------------------------------
+        function init() {
+          writeOpts(Object.assign({}, OPT_DEFAULTS, readStore(KEY_OPTS, {})));
+          $("opt-template").value = DEFAULT_TPL;
+          applyVisibility();
+          renderRecent();
+          renderCommand();
+          // ?url=... fills the box (no request is made until you press the button).
+          try {
+            const q = new URLSearchParams(location.search).get("url");
+            if (q) {
+              const p = parseYouTubeUrl(q);
+              if (p && p.type === "video") {
+                $("video-url").value = canonicalVideo(p.id);
+                onSingleInput();
+              } else if (p && p.type === "playlist") {
+                selectTab("playlist");
+                $("playlist-url").value = canonicalList(p.list);
+                onPlaylistInput();
+              }
+            }
+          } catch (e) {
+            /* ignore a malformed query string */
+          }
+          if (typeof lucide !== "undefined") lucide.createIcons();
+        }
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", init);
+        } else {
+          init();
+        }
+        window.addEventListener("load", () => {
           if (typeof lucide !== "undefined") lucide.createIcons();
         });
-        // Also try immediately in case DOMContentLoaded already fired
-        if (typeof lucide !== "undefined") lucide.createIcons();
       })();
     </script>
 

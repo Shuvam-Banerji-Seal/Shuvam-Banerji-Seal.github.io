@@ -26,7 +26,7 @@
     />
     <meta
       name="description"
-      content="Chemistry Tools & Utilities - LLM Chat, PDF Tools, Games, and Research utilities by Shuvam Banerji Seal"
+      content="Browser tools by Shuvam Banerji Seal: chemistry (periodic table, pH, molecule viewer, unit converter), PDF and image utilities, audio, language-model chat and more. Filter by topic, star favourites."
     />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link
@@ -37,7 +37,7 @@
     <meta property="og:title" content="Tools - Shuvam Banerji Seal" />
     <meta
       property="og:description"
-      content="Collection of chemistry, AI, and productivity tools by Shuvam Banerji Seal."
+      content="Browser tools for chemistry, documents, media and code, with a filter, tags and favourites."
     />
     <meta
       property="og:url"
@@ -55,7 +55,7 @@
     <meta name="twitter:title" content="Tools - Shuvam Banerji Seal" />
     <meta
       name="twitter:description"
-      content="Collection of chemistry, AI, and productivity tools."
+      content="Browser tools for chemistry, documents, media and code."
     />
     <meta name="robots" content="index, follow" />
     <title>Tools - Shuvam Banerji Seal</title>
@@ -74,570 +74,219 @@
       defer
       src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"
     ></script>
-    <style>
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      html {
-        scroll-behavior: smooth;
-        overflow-x: hidden;
-      }
-      body {
-        font-family: var(--font-body);
-        background: var(--paper);
-        color: var(--ink);
-        line-height: 1.6;
-        overflow-x: hidden;
-      }
-      main {
-        position: relative;
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 7rem clamp(16px, 4vw, 48px) 4rem;
-      }
-      .tools-intro {
-        margin-bottom: 3rem;
-      }
-      .tools-page-title {
-        font-family: var(--font-display);
-        font-stretch: 68%;
-        font-weight: 800;
-        font-size: 2.625rem;
-        line-height: 1;
-        letter-spacing: -0.01em;
-        color: var(--ink);
-        margin-bottom: 0.75rem;
-      }
-      .tools-page-sub {
-        color: var(--graphite);
-        font-size: 1.0625rem;
-        max-width: 68ch;
-      }
-      .tools-section {
-        margin-bottom: 3.5rem;
-      }
-      .section-title {
-        font-size: 1.3125rem;
-        font-weight: 700;
-        color: var(--ink);
-        margin-bottom: 1.25rem;
-      }
-      .tools-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-        gap: 1rem;
-      }
-      .tool-card {
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        transition: border-color 150ms;
-      }
-      .tool-card:hover {
-        border-color: var(--ink);
-      }
-      .tool-body {
-        padding: 1.25rem 1.375rem;
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-      }
-      .tool-featured {
-        font-size: 0.8125rem;
-        color: var(--graphite);
-        margin-bottom: 0.25rem;
-      }
-      .tool-name {
-        font-weight: 700;
-        font-size: 1.0625rem;
-        line-height: 1.3;
-        color: var(--ink);
-        margin-bottom: 0.5rem;
-      }
-      .tool-desc {
-        font-size: 0.9375rem;
-        color: var(--graphite);
-        line-height: 1.6;
-        flex: 1;
-        margin-bottom: 1rem;
-      }
-      .tool-footer {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        padding-top: 0.875rem;
-        border-top: 1px solid var(--rule);
-      }
-      .tool-tags {
-        display: flex;
-        gap: 0.375rem;
-        flex-wrap: wrap;
-      }
-      .tool-tag {
-        padding: 0.125rem 0.5rem;
-        border-radius: var(--r-s);
-        border: 1px solid var(--rule);
-        color: var(--graphite);
-        font-size: 0.8125rem;
-      }
-      .tool-launch {
-        display: inline-flex;
-        align-items: center;
-        padding: 0.4rem 0.875rem;
-        border-radius: var(--r-m);
-        background: transparent;
-        border: 1px solid var(--rule);
-        color: var(--ink);
-        font: 600 0.875rem/1.2 var(--font-body);
-        cursor: pointer;
-        white-space: nowrap;
-        min-height: 40px;
-        transition: border-color 150ms, color 150ms;
-      }
-      .tool-launch:hover {
-        border-color: var(--nitrogen);
-        color: var(--nitrogen);
-      }
-      footer {
-        position: relative;
-        border-top: 1px solid var(--rule);
-        padding: 2.5rem clamp(16px, 4vw, 48px);
-        text-align: center;
-        font-size: 0.875rem;
-        color: var(--graphite);
-      }
-      .footer-social {
-        display: flex;
-        justify-content: center;
-        gap: 1rem;
-        margin-bottom: 1rem;
-      }
-      .social-link {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 40px;
-        height: 40px;
-        border-radius: var(--r-m);
-        border: 1px solid var(--rule);
-        color: var(--graphite);
-        transition: border-color 150ms, color 150ms;
-        text-decoration: none;
-      }
-      .social-link:hover {
-        border-color: var(--ink);
-        color: var(--ink);
-      }
-
-      @media (max-width: 768px) {
-        main {
-          padding: 6rem 16px 3rem;
-        }
-        .tools-grid {
-          grid-template-columns: 1fr;
-        }
-        .tools-section {
-          margin-bottom: 2.5rem;
-        }
-        .tool-launch {
-          min-height: 44px;
-        }
-        .social-link {
-          width: 44px;
-          height: 44px;
-        }
-      }
-      @media (max-width: 425px) {
-        .tools-page-title {
-          font-size: 2rem;
-        }
-        .tool-footer {
-          flex-direction: column;
-          gap: 0.75rem;
-          align-items: flex-start;
-        }
-        .tool-launch {
-          align-self: flex-end;
-        }
-        footer {
-          padding: 2rem 16px;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="../assets/css/tools-hub.css" />
+    <noscript><style>.hub-bar { display: none; }</style></noscript>
     <link rel="stylesheet" href="../assets/css/element.css" />
   </head>
   <body>
     <div id="navbar-container"></div>
-    <main>
-      <div class="tools-intro">
-        <h1 class="tools-page-title">Tools</h1>
-        <p class="tools-page-sub">
-          Browser-based utilities for research, chemistry, productivity, and
-          fun. No install needed.
+    <main class="hub" id="main">
+      <header>
+        <h1 class="hub-title">Tools</h1>
+        <p class="hub-sub">
+          Small programs for chemistry, documents, media and code. Most run
+          entirely in your browser. The tag on each row says which ones call an
+          outside service.
+        </p>
+      </header>
+
+      <div class="hub-bar" role="search">
+        <div class="hub-search">
+          <div class="hub-field">
+            <label for="tool-filter">Filter tools</label>
+            <input
+              type="search"
+              id="tool-filter"
+              placeholder="Try pdf, ph, mp3 or 3D"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="hub-status"
+            />
+          </div>
+          <label class="hub-favonly">
+            <input type="checkbox" id="fav-only" />
+            Favourites only
+          </label>
+        </div>
+        <div class="hub-row">
+          <span class="hub-label" id="lbl-cat">Category</span>
+          <div class="hub-opts" id="cat-filter" role="group" aria-labelledby="lbl-cat"></div>
+        </div>
+        <div class="hub-row">
+          <span class="hub-label" id="lbl-tag">Tags</span>
+          <div class="hub-opts" id="tag-filter" role="group" aria-labelledby="lbl-tag"></div>
+        </div>
+        <p class="hub-status" id="hub-status" role="status" aria-live="polite"></p>
+        <p class="hub-keys">
+          <kbd>F</kbd> filter, <kbd>&darr;</kbd> <kbd>&uarr;</kbd> move between tools, <kbd>Enter</kbd> open,
+          <kbd>S</kbd> star. Stars and recent tools are saved in this browser only.
         </p>
       </div>
-      <div class="tools-section">
-        <h2 class="section-title">AI &amp; Research</h2>
-        <div class="tools-grid">
-          <div class="tool-card featured" data-tool="llm-studio">
-            <div class="tool-body">
-              <span class="tool-featured">Featured</span>
-              <h3 class="tool-name">LLM Studio</h3>
-              <div class="tool-desc">
-                Chat with GLM-5 (pre-configured, free!), GPT-4o, Claude, Gemini, Groq and OpenRouter, all in one place with full conversation history.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">AI</span>
-                  <span class="tool-tag">GLM-5</span>
-                  <span class="tool-tag">chat</span>
-                  <span class="tool-tag">API</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('llm-studio')">Open tool</button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="paper-finder">
-            <div class="tool-body">
-              <h3 class="tool-name">Research Paper Finder</h3>
-              <div class="tool-desc">
-                Search and discover research papers via Semantic Scholar and arXiv APIs. Filter by field, year, and citation count.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">research</span>
-                  <span class="tool-tag">arXiv</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('paper-finder')">Open tool</button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card featured" data-tool="mermaid-editor">
-            <div class="tool-body">
-              <span class="tool-featured">Featured</span>
-              <h3 class="tool-name">Mermaid Diagram Editor</h3>
-              <div class="tool-desc">
-                Full-featured diagram editor with live preview, VS Code-style editing, syntax highlighting, and multi-format SVG/PNG export.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">diagrams</span>
-                  <span class="tool-tag">SVG</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('mermaid-editor')">Open tool</button>
-              </div>
-            </div>
-          </div>
-        </div>
+
+      <div id="hub-pinned"></div>
+
+      <div id="hub-groups">
+        <section class="hub-group" data-group="science" aria-labelledby="g-science">
+          <h2 class="hub-group-title" id="g-science">Chemistry and science <span class="hub-group-count" aria-hidden="true">7</span></h2>
+          <ul class="tool-list">
+            <li class="tool" data-tool="periodic-table" data-cat="science" data-tags="chemistry,elements,local" data-keywords="atomic number mass orbital isotope spectrum">
+              <h3 class="tool-name"><a class="tool-link" href="tools/periodic-table.html" onclick="openTool('periodic-table')">Periodic table</a></h3>
+              <p class="tool-desc">Elements with properties, electron configurations, isotopes and spectra.</p>
+              <ul class="tool-tags" aria-label="Tags for Periodic table"><li class="tag">chemistry</li><li class="tag">elements</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Periodic table to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="mol-weight" data-cat="science" data-tags="chemistry,formula,local" data-keywords="molar mass mw g/mol">
+              <h3 class="tool-name"><a class="tool-link" href="tools/mol-weight.html" onclick="openTool('mol-weight')">Molecular weight</a></h3>
+              <p class="tool-desc">Molar mass from a formula, with a per-element breakdown.</p>
+              <ul class="tool-tags" aria-label="Tags for Molecular weight"><li class="tag">chemistry</li><li class="tag">formula</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Molecular weight to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="equation-balancer" data-cat="science" data-tags="chemistry,maths,local" data-keywords="reaction stoichiometry matrix redox">
+              <h3 class="tool-name"><a class="tool-link" href="tools/equation-balancer.html" onclick="openTool('equation-balancer')">Equation balancer</a></h3>
+              <p class="tool-desc">Balances chemical equations and shows the matrix steps and stoichiometry.</p>
+              <ul class="tool-tags" aria-label="Tags for Equation balancer"><li class="tag">chemistry</li><li class="tag">maths</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Equation balancer to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="ph-calculator" data-cat="science" data-tags="chemistry,maths,local" data-keywords="acid base buffer pka henderson hasselbalch">
+              <h3 class="tool-name"><a class="tool-link" href="tools/ph-calculator.html" onclick="openTool('ph-calculator')">pH calculator</a></h3>
+              <p class="tool-desc">pH, pOH and concentrations for strong and weak acids and bases, plus buffers.</p>
+              <ul class="tool-tags" aria-label="Tags for pH calculator"><li class="tag">chemistry</li><li class="tag">maths</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add pH calculator to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="molecule-viz" data-cat="science" data-tags="chemistry,3D,online" data-keywords="pdb sdf xyz pubchem rcsb protein structure webgl">
+              <h3 class="tool-name"><a class="tool-link" href="tools/molecule-viz.html" onclick="openTool('molecule-viz')">Molecule viewer</a></h3>
+              <p class="tool-desc">Rotate molecules in 3D. Load from PubChem or the RCSB PDB, or open your own PDB, SDF and XYZ files.</p>
+              <ul class="tool-tags" aria-label="Tags for Molecule viewer"><li class="tag">chemistry</li><li class="tag">3D</li><li class="tag">online service</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Molecule viewer to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="unit-converter" data-cat="science" data-tags="units,chemistry,local" data-keywords="convert pressure energy temperature concentration">
+              <h3 class="tool-name"><a class="tool-link" href="tools/unit-converter.html" onclick="openTool('unit-converter')">Unit converter</a></h3>
+              <p class="tool-desc">Seventeen kinds of unit, including molar concentration, kJ/mol to eV to nm, and temperature differences. Type 5 km to mi.</p>
+              <ul class="tool-tags" aria-label="Tags for Unit converter"><li class="tag">units</li><li class="tag">chemistry</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Unit converter to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="games" data-cat="science" data-tags="games,chemistry,local" data-keywords="quiz learn">
+              <h3 class="tool-name"><a class="tool-link" href="tools/games.html" onclick="openTool('games')">Chemistry games</a></h3>
+              <p class="tool-desc">Element quizzes, formula and balancing games, and reaction-type puzzles.</p>
+              <ul class="tool-tags" aria-label="Tags for Chemistry games"><li class="tag">games</li><li class="tag">chemistry</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Chemistry games to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+          </ul>
+        </section>
+        <section class="hub-group" data-group="docs" aria-labelledby="g-docs">
+          <h2 class="hub-group-title" id="g-docs">Documents and research <span class="hub-group-count" aria-hidden="true">4</span></h2>
+          <ul class="tool-list">
+            <li class="tool" data-tool="pdf-studio" data-cat="docs" data-tags="PDF,documents,local" data-keywords="compress merge split rotate watermark ocr jpg">
+              <h3 class="tool-name"><a class="tool-link" href="tools/pdf-studio.html" onclick="openTool('pdf-studio')">PDF Studio</a></h3>
+              <p class="tool-desc">Compress, merge, split, rotate and convert PDFs to images. Files stay in your browser.</p>
+              <ul class="tool-tags" aria-label="Tags for PDF Studio"><li class="tag">PDF</li><li class="tag">documents</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add PDF Studio to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="paper-finder" data-cat="docs" data-tags="research,papers,online" data-keywords="arxiv semantic scholar citations literature">
+              <h3 class="tool-name"><a class="tool-link" href="tools/paper-finder.html" onclick="openTool('paper-finder')">Paper finder</a></h3>
+              <p class="tool-desc">Search Semantic Scholar and arXiv from one box, with abstracts, citation counts and open-access links.</p>
+              <ul class="tool-tags" aria-label="Tags for Paper finder"><li class="tag">research</li><li class="tag">papers</li><li class="tag">online service</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Paper finder to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="reader" data-cat="docs" data-tags="documents,maths,local" data-keywords="markdown epub latex ebook book">
+              <h3 class="tool-name"><a class="tool-link" href="reader.html" onclick="openTool('reader')">E-reader</a></h3>
+              <p class="tool-desc">Read e-books and Markdown notes with rendered maths.</p>
+              <ul class="tool-tags" aria-label="Tags for E-reader"><li class="tag">documents</li><li class="tag">maths</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add E-reader to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="mermaid-editor" data-cat="docs" data-tags="diagrams,code,local" data-keywords="flowchart sequence uml svg png">
+              <h3 class="tool-name"><a class="tool-link" href="mermaid-tool.html" onclick="openTool('mermaid-editor')">Mermaid diagram editor</a></h3>
+              <p class="tool-desc">Write diagrams as text with a live preview, then export SVG or PNG.</p>
+              <ul class="tool-tags" aria-label="Tags for Mermaid diagram editor"><li class="tag">diagrams</li><li class="tag">code</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Mermaid diagram editor to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+          </ul>
+        </section>
+        <section class="hub-group" data-group="media" aria-labelledby="g-media">
+          <h2 class="hub-group-title" id="g-media">Audio, image and video <span class="hub-group-count" aria-hidden="true">4</span></h2>
+          <ul class="tool-list">
+            <li class="tool" data-tool="audio-studio" data-cat="media" data-tags="audio,music,local" data-keywords="record daw effects tuner waveform">
+              <h3 class="tool-name"><a class="tool-link" href="tools/audio-studio.html" onclick="openTool('audio-studio')">Audio Studio</a></h3>
+              <p class="tool-desc">Record, edit and filter audio on several tracks, with a guitar tuner.</p>
+              <ul class="tool-tags" aria-label="Tags for Audio Studio"><li class="tag">audio</li><li class="tag">music</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Audio Studio to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="image-studio" data-cat="media" data-tags="images,local" data-keywords="jpg jpeg png webp compress resize convert">
+              <h3 class="tool-name"><a class="tool-link" href="tools/image-studio.html" onclick="openTool('image-studio')">Image Studio</a></h3>
+              <p class="tool-desc">Compress, resize and convert JPG, PNG and WebP images, singly or in batches.</p>
+              <ul class="tool-tags" aria-label="Tags for Image Studio"><li class="tag">images</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Image Studio to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="webcam-tester" data-cat="media" data-tags="video,camera,local" data-keywords="mediapipe hand tracking fps">
+              <h3 class="tool-name"><a class="tool-link" href="tools/webcam-tester.html" onclick="openTool('webcam-tester')">Webcam tester and air guitar</a></h3>
+              <p class="tool-desc">Check camera resolution and frame rate, take snapshots, or strum an air guitar with hand tracking.</p>
+              <ul class="tool-tags" aria-label="Tags for Webcam tester and air guitar"><li class="tag">video</li><li class="tag">camera</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Webcam tester and air guitar to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="youtube-downloader" data-cat="media" data-tags="video,audio,online" data-keywords="yt-dlp mp3 mp4 thumbnail command">
+              <h3 class="tool-name"><a class="tool-link" href="tools/youtube-downloader.html" onclick="openTool('youtube-downloader')">YouTube download helper</a></h3>
+              <p class="tool-desc">Look up a video, save its thumbnail and build a yt-dlp command. It does not fetch video files itself.</p>
+              <ul class="tool-tags" aria-label="Tags for YouTube download helper"><li class="tag">video</li><li class="tag">audio</li><li class="tag">online service</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add YouTube download helper to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+          </ul>
+        </section>
+        <section class="hub-group" data-group="code" aria-labelledby="g-code">
+          <h2 class="hub-group-title" id="g-code">Language models and code <span class="hub-group-count" aria-hidden="true">4</span></h2>
+          <ul class="tool-list">
+            <li class="tool" data-tool="llm-studio" data-cat="code" data-tags="AI,chat,online" data-keywords="glm gpt claude gemini groq openrouter llm model">
+              <h3 class="tool-name"><a class="tool-link" href="tools/llm-studio.html" onclick="openTool('llm-studio')">LLM Studio</a></h3>
+              <p class="tool-desc">Chat with GLM-5 (set up already), GPT-4o, Claude, Gemini, Groq and OpenRouter models. Your messages go to the provider you pick.</p>
+              <ul class="tool-tags" aria-label="Tags for LLM Studio"><li class="tag">AI</li><li class="tag">chat</li><li class="tag">online service</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add LLM Studio to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="llm-chat" data-cat="code" data-tags="AI,chat,online" data-keywords="openai anthropic gemini groq api key llm">
+              <h3 class="tool-name"><a class="tool-link" href="tools/llm-chat.html" onclick="openTool('llm-chat')">LLM chat</a></h3>
+              <p class="tool-desc">Chat with OpenAI, Anthropic, Gemini and Groq models using your own API key, sent straight from your browser.</p>
+              <ul class="tool-tags" aria-label="Tags for LLM chat"><li class="tag">AI</li><li class="tag">chat</li><li class="tag">online service</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add LLM chat to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="playground" data-cat="code" data-tags="code,web,local" data-keywords="html css javascript sandbox iframe">
+              <h3 class="tool-name"><a class="tool-link" href="tools/playground.html" onclick="openTool('playground')">HTML playground</a></h3>
+              <p class="tool-desc">Write HTML, CSS and JavaScript and see it run in a sandboxed frame, with console capture and shareable links.</p>
+              <ul class="tool-tags" aria-label="Tags for HTML playground"><li class="tag">code</li><li class="tag">web</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add HTML playground to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="public-apis" data-cat="code" data-tags="code,APIs,directory" data-keywords="rest json open data weather space books">
+              <h3 class="tool-name"><a class="tool-link" href="apis.html" onclick="openTool('public-apis')">Public APIs</a></h3>
+              <p class="tool-desc">A directory of more than 800 free public APIs that need no key, in 48 categories.</p>
+              <ul class="tool-tags" aria-label="Tags for Public APIs"><li class="tag">code</li><li class="tag">APIs</li><li class="tag">directory</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Public APIs to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+          </ul>
+        </section>
+        <section class="hub-group" data-group="util" aria-labelledby="g-util">
+          <h2 class="hub-group-title" id="g-util">Utilities <span class="hub-group-count" aria-hidden="true">2</span></h2>
+          <ul class="tool-list">
+            <li class="tool" data-tool="file-share" data-cat="util" data-tags="files,WebRTC,online" data-keywords="p2p peer transfer share send webrtc">
+              <h3 class="tool-name"><a class="tool-link" href="tools/file-share.html" onclick="openTool('file-share')">Beam file sharing</a></h3>
+              <p class="tool-desc">Send files between two devices over WebRTC. You swap a connection code by hand and nothing is uploaded to a server.</p>
+              <ul class="tool-tags" aria-label="Tags for Beam file sharing"><li class="tag">files</li><li class="tag">WebRTC</li><li class="tag">online service</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Beam file sharing to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+            <li class="tool" data-tool="fullscreen-timer" data-cat="util" data-tags="presenter,timer,local" data-keywords="talk countdown overtime stopwatch keyboard">
+              <h3 class="tool-name"><a class="tool-link" href="tools/fullscreen-timer.html" onclick="openTool('fullscreen-timer')">Fullscreen timer</a></h3>
+              <p class="tool-desc">Presenter timer that counts overtime as negative time, with a time-up buzzer and talk then Q&amp;A sequences.</p>
+              <ul class="tool-tags" aria-label="Tags for Fullscreen timer"><li class="tag">presenter</li><li class="tag">timer</li><li class="tag">on your device</li></ul>
+              <button type="button" class="fav" aria-pressed="false" aria-label="Add Fullscreen timer to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
+            </li>
+          </ul>
+        </section>
       </div>
-      <div class="tools-section">
-        <h2 class="section-title">PDF &amp; Media</h2>
-        <div class="tools-grid">
-          <div class="tool-card featured" data-tool="pdf-studio">
-            <div class="tool-body">
-              <span class="tool-featured">Featured</span>
-              <h3 class="tool-name">PDF Studio</h3>
-              <div class="tool-desc">
-                Compress, convert to images, merge multiple PDFs, and split by
-                page range, all in one unified interface that runs entirely in
-                your browser.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">PDF</span
-                  ><span class="tool-tag">compress</span
-                  ><span class="tool-tag">merge</span
-                  ><span class="tool-tag">split</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('pdf-studio')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="audio-studio">
-            <div class="tool-body">
-              <h3 class="tool-name">Audio Studio</h3>
-              <div class="tool-desc">
-                Browser-based audio recording, editing, and processing with
-                effects, filters, and a guitar tuner.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">audio</span
-                  ><span class="tool-tag">recording</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('audio-studio')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="image-studio">
-            <div class="tool-body">
-              <h3 class="tool-name">Image Studio</h3>
-              <div class="tool-desc">
-                Compress and convert images (JPG, PNG, WebP). Quality control,
-                resize, batch processing. All local.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">images</span
-                  ><span class="tool-tag">compression</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('image-studio')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="webcam-tester">
-            <div class="tool-body">
-              <h3 class="tool-name">Webcam Tester + Air Guitar</h3>
-              <div class="tool-desc">
-                Camera diagnostics with live resolution/FPS stats and snapshots, plus an air guitar you strum through the webcam
-                (MediaPipe hand tracking).
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">camera</span
-                  ><span class="tool-tag">mediapipe</span
-                  ><span class="tool-tag">fun</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('webcam-tester')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="youtube-downloader">
-            <div class="tool-body">
-              <h3 class="tool-name">YouTube Downloader</h3>
-              <div class="tool-desc">
-                Download YouTube videos and audio in multiple formats (MP4, MP3,
-                WEBM, WAV, FLAC) and qualities up to 4K. Supports playlists and
-                batch downloads.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">video</span
-                  ><span class="tool-tag">audio</span
-                  ><span class="tool-tag">download</span>
-                </div>
-                <button
-                  class="tool-launch"
-                  onclick="openTool('youtube-downloader')"
-                >
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="tools-section">
-        <h2 class="section-title">Chemistry</h2>
-        <div class="tools-grid">
-          <div class="tool-card" data-tool="molecule-viz">
-            <div class="tool-body">
-              <h3 class="tool-name">Molecule Visualizer</h3>
-              <div class="tool-desc">
-                Interactive 3D visualization of chemical molecules from PDB and
-                SDF files using WebGL.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">3D</span
-                  ><span class="tool-tag">PDB</span
-                  ><span class="tool-tag">WebGL</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('molecule-viz')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="periodic-table">
-            <div class="tool-body">
-              <h3 class="tool-name">Interactive Periodic Table</h3>
-              <div class="tool-desc">
-                Explore elements with detailed properties, electron
-                configurations, isotopes, and spectral data.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">elements</span
-                  ><span class="tool-tag">chemistry</span>
-                </div>
-                <button
-                  class="tool-launch"
-                  onclick="openTool('periodic-table')"
-                >
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="equation-balancer">
-            <div class="tool-body">
-              <h3 class="tool-name">Equation Balancer</h3>
-              <div class="tool-desc">
-                Balance chemical equations automatically with step-by-step
-                matrix algebra explanations and stoichiometry.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">equations</span
-                  ><span class="tool-tag">balancing</span>
-                </div>
-                <button
-                  class="tool-launch"
-                  onclick="openTool('equation-balancer')"
-                >
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="ph-calculator">
-            <div class="tool-body">
-              <h3 class="tool-name">pH Calculator</h3>
-              <div class="tool-desc">
-                Calculate pH, pOH, and concentrations for strong/weak acids and
-                bases, including buffer solutions.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">pH</span
-                  ><span class="tool-tag">acids</span
-                  ><span class="tool-tag">bases</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('ph-calculator')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="mol-weight">
-            <div class="tool-body">
-              <h3 class="tool-name">Molecular Weight Calc</h3>
-              <div class="tool-desc">
-                Calculate molecular weight from chemical formulas with
-                per-element breakdown and molar mass reference.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">molar mass</span
-                  ><span class="tool-tag">formula</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('mol-weight')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="tools-section">
-        <h2 class="section-title">Games &amp; Misc</h2>
-        <div class="tools-grid">
-          <div class="tool-card" data-tool="games">
-            <div class="tool-body">
-              <h3 class="tool-name">Chemistry Games</h3>
-              <div class="tool-desc">
-                Fun chemistry-themed browser games, element quizzes, and
-                reaction simulators to learn while playing.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">games</span
-                  ><span class="tool-tag">quiz</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('games')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="public-apis">
-            <div class="tool-body">
-              <h3 class="tool-name">Public APIs</h3>
-              <div class="tool-desc">
-                Browse 800+ free public APIs that need no key: weather, space,
-                books, science and more, across 48 categories.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">APIs</span
-                  ><span class="tool-tag">directory</span
-                  ><span class="tool-tag">no-auth</span>
-                </div>
-                <button class="tool-launch" onclick="openTool('public-apis')">
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="fullscreen-timer">
-            <div class="tool-body">
-              <h3 class="tool-name">Fullscreen Timer</h3>
-              <div class="tool-desc">
-                Presenter timer with negative overtime counting, a time-up
-                buzzer, and Talk &rarr; Q&amp;A segment sequences that run one
-                after another.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">presenter</span
-                  ><span class="tool-tag">overtime</span
-                  ><span class="tool-tag">keyboard</span>
-                </div>
-                <button
-                  class="tool-launch"
-                  onclick="openTool('fullscreen-timer')"
-                >
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="tool-card" data-tool="unit-converter">
-            <div class="tool-body">
-              <h3 class="tool-name">Unit Converter</h3>
-              <div class="tool-desc">
-                Convert between scientific units: length, mass, temperature,
-                energy, pressure, and more with high precision.
-              </div>
-              <div class="tool-footer">
-                <div class="tool-tags">
-                  <span class="tool-tag">units</span
-                  ><span class="tool-tag">SI</span
-                  ><span class="tool-tag">imperial</span>
-                </div>
-                <button
-                  class="tool-launch"
-                  onclick="openTool('unit-converter')"
-                >
-                  Open tool
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+
+      <p class="hub-empty" id="hub-empty" hidden></p>
     </main>
-    <div id="tool-modals"></div>
-    <footer>
+    <footer class="hub-footer">
       <div class="footer-social">
         <a
           href="https://github.com/Shuvam-Banerji-Seal"
           target="_blank"
+          rel="noopener"
           class="social-link"
           aria-label="GitHub"
         >
@@ -646,6 +295,7 @@
         <a
           href="https://linkedin.com/in/mastersbs"
           target="_blank"
+          rel="noopener"
           class="social-link"
           aria-label="LinkedIn"
         >
@@ -654,6 +304,7 @@
         <a
           href="https://orcid.org/0009-0000-0714-569X"
           target="_blank"
+          rel="noopener"
           class="social-link"
           aria-label="ORCID"
         >
@@ -678,9 +329,8 @@
     <script type="module" src="../assets/js/navbar.js"></script>
     <script type="module" src="../assets/js/main.js"></script>
     <script>
-      // Tool cards navigate to dedicated pages. The old tools-main.js
-      // (60 KB, mostly an unused legacy modal system) is replaced by this
-      // shim exposing the only function the inline onclick handlers need.
+      // Tool ids and the page each one opens. Rows are plain links, so they
+      // work without this; openTool also remembers the tool as "recent".
       window.openTool = function (toolId) {
         const toolPages = {
           "llm-chat": "tools/llm-chat.html",
@@ -701,12 +351,456 @@
           "image-studio": "tools/image-studio.html",
           "webcam-tester": "tools/webcam-tester.html",
           "youtube-downloader": "tools/youtube-downloader.html",
-          "public-apis": "../apis.html",
+          "public-apis": "apis.html",
           "fullscreen-timer": "tools/fullscreen-timer.html",
+          "file-share": "tools/file-share.html",
+          playground: "tools/playground.html",
+          reader: "reader.html",
         };
         const page = toolPages[toolId];
-        if (page) window.location.href = page;
+        if (!page) return;
+        if (window.hubRemember) window.hubRemember(toolId);
+        // Called from a link's click: the browser follows the href itself, so
+        // ctrl-click and middle-click still open a new tab.
+        const ev = window.event;
+        const fromLink = ev && ev.target && ev.target.closest && ev.target.closest("a[href]");
+        if (!fromLink) window.location.href = page;
       };
+    </script>
+    <script>
+      (function () {
+        "use strict";
+        var KEY_FAV = "sbs.tools.fav";
+        var KEY_RECENT = "sbs.tools.recent";
+        var TAG_LABEL = { local: "on your device", online: "online service" };
+        var CATS = [];
+
+        function $(id) {
+          return document.getElementById(id);
+        }
+        function load(key) {
+          try {
+            var v = JSON.parse(localStorage.getItem(key));
+            return Array.isArray(v) ? v : [];
+          } catch (e) {
+            return [];
+          }
+        }
+        function save(key, v) {
+          try {
+            localStorage.setItem(key, JSON.stringify(v));
+          } catch (e) {}
+        }
+        function norm(s) {
+          return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+        }
+        function esc(s) {
+          return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        }
+
+        var rows = Array.prototype.slice.call(document.querySelectorAll("#hub-groups .tool"));
+        var groups = Array.prototype.slice.call(document.querySelectorAll("#hub-groups .hub-group"));
+        var byId = {};
+        var info = new Map();
+        rows.forEach(function (r, i) {
+          byId[r.dataset.tool] = r;
+          r.dataset.i = String(i);
+          var name = r.querySelector(".tool-link").textContent;
+          var desc = r.querySelector(".tool-desc").textContent;
+          var tags = (r.dataset.tags || "").split(",").filter(Boolean);
+          info.set(r, {
+            name: norm(name),
+            tags: tags.map(function (t) { return norm(TAG_LABEL[t] || t) + " " + norm(t); }),
+            keys: norm(r.dataset.keywords || ""),
+            desc: norm(desc),
+            tagKeys: tags,
+          });
+        });
+        groups.forEach(function (g) {
+          CATS.push({ id: g.dataset.group, name: g.querySelector(".hub-group-title").firstChild.textContent.trim(), group: g });
+        });
+
+        var fav = load(KEY_FAV).filter(function (id) { return byId[id]; });
+        var recent = load(KEY_RECENT).filter(function (id) { return byId[id]; }).slice(0, 5);
+        var state = { q: "", cat: "", tags: [], favOnly: false };
+
+        /* ---------- Filter controls ---------- */
+        function button(label, count, pressed, cls) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "hub-opt" + (cls ? " " + cls : "");
+          b.setAttribute("aria-pressed", String(pressed));
+          b.appendChild(document.createTextNode(label));
+          if (count != null) {
+            var n = document.createElement("span");
+            n.className = "n";
+            n.textContent = String(count);
+            b.appendChild(document.createTextNode(" "));
+            b.appendChild(n);
+          }
+          return b;
+        }
+
+        function buildControls() {
+          var catBox = $("cat-filter");
+          catBox.textContent = "";
+          var all = button("All", rows.length, !state.cat);
+          all.dataset.cat = "";
+          catBox.appendChild(all);
+          CATS.forEach(function (c) {
+            var b = button(c.name, c.group.querySelectorAll(".tool").length, state.cat === c.id);
+            b.dataset.cat = c.id;
+            catBox.appendChild(b);
+          });
+
+          var counts = {};
+          rows.forEach(function (r) {
+            info.get(r).tagKeys.forEach(function (t) {
+              counts[t] = (counts[t] || 0) + 1;
+            });
+          });
+          var keys = Object.keys(counts).filter(function (t) { return counts[t] >= 2 || TAG_LABEL[t]; });
+          keys.sort(function (a, b) {
+            var pa = TAG_LABEL[a] ? 0 : 1;
+            var pb = TAG_LABEL[b] ? 0 : 1;
+            return pa - pb || counts[b] - counts[a] || a.localeCompare(b);
+          });
+          var tagBox = $("tag-filter");
+          tagBox.textContent = "";
+          keys.forEach(function (t) {
+            var b = button(TAG_LABEL[t] || t, counts[t], state.tags.indexOf(t) >= 0, "hub-chip");
+            b.dataset.tag = t;
+            tagBox.appendChild(b);
+          });
+        }
+
+        function syncPressed() {
+          Array.prototype.forEach.call($("cat-filter").children, function (b) {
+            b.setAttribute("aria-pressed", String((b.dataset.cat || "") === state.cat));
+          });
+          Array.prototype.forEach.call($("tag-filter").children, function (b) {
+            b.setAttribute("aria-pressed", String(state.tags.indexOf(b.dataset.tag) >= 0));
+          });
+          $("fav-only").checked = state.favOnly;
+        }
+
+        function filtersActive() {
+          return !!(state.q.trim() || state.cat || state.tags.length || state.favOnly);
+        }
+
+        /* ---------- Apply filters ---------- */
+        function score(r, tokens) {
+          var d = info.get(r);
+          var total = 0;
+          for (var i = 0; i < tokens.length; i++) {
+            var re = new RegExp("(^|[^a-z0-9])" + esc(tokens[i]));
+            var s = 0;
+            if (re.test(d.name)) s += d.name.indexOf(tokens[i]) === 0 ? 6 : 4;
+            if (d.tags.some(function (t) { return re.test(t); })) s += 3;
+            if (re.test(d.keys)) s += 2;
+            if (re.test(d.desc)) s += 1;
+            if (!s) return -1;
+            total += s;
+          }
+          return total;
+        }
+
+        function apply() {
+          var tokens = norm(state.q).split(/\s+/).filter(Boolean);
+          var shown = 0;
+          rows.forEach(function (r) {
+            var ok = true;
+            if (state.cat && r.dataset.cat !== state.cat) ok = false;
+            if (ok && state.favOnly && fav.indexOf(r.dataset.tool) < 0) ok = false;
+            if (ok && state.tags.length) {
+              var have = info.get(r).tagKeys;
+              ok = state.tags.every(function (t) { return have.indexOf(t) >= 0; });
+            }
+            var sc = 0;
+            if (ok && tokens.length) {
+              sc = score(r, tokens);
+              ok = sc >= 0;
+            }
+            r.dataset.score = String(sc);
+            r.hidden = !ok;
+            if (ok) shown++;
+          });
+          groups.forEach(function (g) {
+            var list = g.querySelector(".tool-list");
+            var items = Array.prototype.slice.call(list.children);
+            items.sort(function (a, b) {
+              if (tokens.length) {
+                var d = Number(b.dataset.score) - Number(a.dataset.score);
+                if (d) return d;
+              }
+              return Number(a.dataset.i) - Number(b.dataset.i);
+            });
+            items.forEach(function (it) { list.appendChild(it); });
+            g.hidden = !items.some(function (it) { return !it.hidden; });
+            g.querySelector(".hub-group-count").textContent = String(items.filter(function (it) { return !it.hidden; }).length);
+          });
+
+          var active = filtersActive();
+          $("hub-pinned").hidden = active;
+          var st = $("hub-status");
+          st.textContent = "";
+          st.appendChild(document.createTextNode(active ? shown + " of " + rows.length + " tools match." : rows.length + " tools."));
+          if (active) {
+            var clr = document.createElement("button");
+            clr.type = "button";
+            clr.dataset.clear = "1";
+            clr.textContent = "Clear filters";
+            st.appendChild(clr);
+          }
+          var empty = $("hub-empty");
+          if (shown === 0) {
+            empty.hidden = false;
+            empty.textContent = "";
+            if (state.favOnly && !state.q.trim() && !state.cat && !state.tags.length && fav.length === 0) {
+              empty.appendChild(document.createTextNode("No favourites yet. Press the star on a tool to keep it here."));
+            } else {
+              var q = state.q.trim();
+              var s = document.createElement("strong");
+              s.textContent = q ? "No tool matches “" + q + "”" : "No tool matches these filters";
+              empty.appendChild(s);
+              empty.appendChild(document.createTextNode(". Try fewer words, a different tag, or "));
+              var cb = document.createElement("button");
+              cb.type = "button";
+              cb.dataset.clear = "1";
+              cb.textContent = "clear the filters";
+              empty.appendChild(cb);
+              empty.appendChild(document.createTextNode("."));
+            }
+          } else {
+            empty.hidden = true;
+          }
+          syncPressed();
+          writeHash();
+        }
+
+        /* ---------- Hash ---------- */
+        var hashTimer;
+        function writeHash() {
+          clearTimeout(hashTimer);
+          hashTimer = setTimeout(function () {
+            var p = new URLSearchParams();
+            if (state.q.trim()) p.set("q", state.q.trim());
+            if (state.cat) p.set("cat", state.cat);
+            if (state.tags.length) p.set("tag", state.tags.join(","));
+            if (state.favOnly) p.set("fav", "1");
+            var h = p.toString();
+            try {
+              history.replaceState(null, "", location.pathname + location.search + (h ? "#" + h : ""));
+            } catch (e) {}
+          }, 250);
+        }
+        function readHash() {
+          var p = new URLSearchParams(location.hash.slice(1));
+          state.q = (p.get("q") || "").slice(0, 80);
+          var c = p.get("cat") || "";
+          state.cat = CATS.some(function (x) { return x.id === c; }) ? c : "";
+          state.tags = (p.get("tag") || "").split(",").filter(Boolean);
+          state.favOnly = p.get("fav") === "1";
+          $("tool-filter").value = state.q;
+        }
+
+        /* ---------- Favourites and recent ---------- */
+        function labelFor(row) {
+          return row.querySelector(".tool-link").textContent;
+        }
+        function paintStars() {
+          document.querySelectorAll(".tool").forEach(function (r) {
+            var on = fav.indexOf(r.dataset.tool) >= 0;
+            var b = r.querySelector(".fav");
+            b.setAttribute("aria-pressed", String(on));
+            var name = labelFor(r);
+            var text = on ? "Remove " + name + " from favourites" : "Add " + name + " to favourites";
+            b.setAttribute("aria-label", text);
+            b.title = on ? "Remove from favourites" : "Add to favourites";
+          });
+        }
+
+        function pinnedSection(title, ids) {
+          var sec = document.createElement("section");
+          sec.className = "hub-group hub-pinned";
+          var h = document.createElement("h2");
+          h.className = "hub-group-title";
+          h.textContent = title + " ";
+          var c = document.createElement("span");
+          c.className = "hub-group-count";
+          c.setAttribute("aria-hidden", "true");
+          c.textContent = String(ids.length);
+          h.appendChild(c);
+          var ul = document.createElement("ul");
+          ul.className = "tool-list";
+          ids.forEach(function (id) {
+            var clone = byId[id].cloneNode(true);
+            clone.hidden = false;
+            clone.removeAttribute("data-score");
+            ul.appendChild(clone);
+          });
+          sec.appendChild(h);
+          sec.appendChild(ul);
+          return sec;
+        }
+
+        function renderPinned() {
+          var box = $("hub-pinned");
+          box.textContent = "";
+          if (fav.length) box.appendChild(pinnedSection("Favourites", fav));
+          if (recent.length) box.appendChild(pinnedSection("Recently opened", recent));
+          paintStars();
+        }
+
+        function toggleFav(id, keepFocusOn) {
+          var at = fav.indexOf(id);
+          if (at >= 0) fav.splice(at, 1);
+          else fav.unshift(id);
+          save(KEY_FAV, fav);
+          var inPinned = keepFocusOn && keepFocusOn.closest("#hub-pinned");
+          renderPinned();
+          if (state.favOnly) apply();
+          if (inPinned || (keepFocusOn && !document.body.contains(keepFocusOn))) {
+            var target = byId[id].querySelector(keepFocusOn && keepFocusOn.classList.contains("fav") ? ".fav" : ".tool-link");
+            if (target && !target.closest("[hidden]")) target.focus();
+          }
+        }
+
+        window.hubRemember = function (id) {
+          if (!byId[id]) return;
+          recent = [id].concat(recent.filter(function (x) { return x !== id; })).slice(0, 5);
+          save(KEY_RECENT, recent);
+        };
+
+        /* ---------- Events ---------- */
+        var filterInput = $("tool-filter");
+        filterInput.addEventListener("input", function () {
+          state.q = filterInput.value;
+          apply();
+        });
+
+        $("cat-filter").addEventListener("click", function (e) {
+          var b = e.target.closest("button");
+          if (!b) return;
+          state.cat = b.dataset.cat === state.cat ? "" : b.dataset.cat || "";
+          apply();
+        });
+        $("tag-filter").addEventListener("click", function (e) {
+          var b = e.target.closest("button");
+          if (!b) return;
+          var t = b.dataset.tag;
+          var at = state.tags.indexOf(t);
+          if (at >= 0) state.tags.splice(at, 1);
+          else state.tags.push(t);
+          apply();
+        });
+        $("fav-only").addEventListener("change", function (e) {
+          state.favOnly = e.target.checked;
+          apply();
+        });
+        document.addEventListener("click", function (e) {
+          var clr = e.target.closest("[data-clear]");
+          if (clr) {
+            state = { q: "", cat: "", tags: [], favOnly: false };
+            filterInput.value = "";
+            apply();
+            filterInput.focus();
+            return;
+          }
+          var f = e.target.closest(".fav");
+          if (f) {
+            toggleFav(f.closest(".tool").dataset.tool, f);
+            return;
+          }
+        });
+        document.addEventListener("auxclick", function (e) {
+          var l = e.target.closest && e.target.closest(".tool-link");
+          if (l) window.hubRemember(l.closest(".tool").dataset.tool);
+        });
+
+        function visibleLinks() {
+          return Array.prototype.slice
+            .call(document.querySelectorAll(".tool-link"))
+            .filter(function (l) { return l.getClientRects().length > 0; });
+        }
+
+        document.addEventListener("keydown", function (e) {
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          var t = e.target;
+          if (t === filterInput) {
+            if (e.key === "ArrowDown") {
+              var first = visibleLinks()[0];
+              if (first) {
+                e.preventDefault();
+                first.focus();
+              }
+            } else if (e.key === "Enter") {
+              var top = visibleLinks()[0];
+              if (top) {
+                e.preventDefault();
+                window.hubRemember(top.closest(".tool").dataset.tool);
+                window.location.href = top.getAttribute("href");
+              }
+            } else if (e.key === "Escape" && filterInput.value) {
+              e.preventDefault();
+              filterInput.value = "";
+              state.q = "";
+              apply();
+            }
+            return;
+          }
+          var typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+          if (typing) return;
+          if (e.key === "f" || e.key === "F") {
+            e.preventDefault();
+            filterInput.focus();
+            filterInput.select();
+            return;
+          }
+          var row = t && t.closest ? t.closest(".tool") : null;
+          if (!row) return;
+          if (e.key === "s" || e.key === "S") {
+            e.preventDefault();
+            toggleFav(row.dataset.tool, t);
+            return;
+          }
+          var keys = { ArrowDown: 1, ArrowUp: -1, Home: "home", End: "end" };
+          if (!(e.key in keys)) return;
+          var links = visibleLinks();
+          if (!links.length) return;
+          var cur = links.indexOf(row.querySelector(".tool-link"));
+          var next;
+          if (keys[e.key] === "home") next = 0;
+          else if (keys[e.key] === "end") next = links.length - 1;
+          else next = Math.max(0, Math.min(links.length - 1, (cur < 0 ? 0 : cur) + keys[e.key]));
+          e.preventDefault();
+          links[next].focus();
+        });
+
+        window.addEventListener("pageshow", function (e) {
+          if (e.persisted) {
+            recent = load(KEY_RECENT).filter(function (id) { return byId[id]; }).slice(0, 5);
+            renderPinned();
+          }
+        });
+        window.addEventListener("storage", function (e) {
+          if (e.key === KEY_FAV || e.key === KEY_RECENT) {
+            fav = load(KEY_FAV).filter(function (id) { return byId[id]; });
+            recent = load(KEY_RECENT).filter(function (id) { return byId[id]; }).slice(0, 5);
+            renderPinned();
+            apply();
+          }
+        });
+        window.addEventListener("hashchange", function () {
+          readHash();
+          apply();
+        });
+
+        readHash();
+        buildControls();
+        renderPinned();
+        apply();
+      })();
     </script>
   </body>
 </html>

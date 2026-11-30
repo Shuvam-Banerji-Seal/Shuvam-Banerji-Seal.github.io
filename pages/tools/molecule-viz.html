@@ -23,23 +23,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="View molecules in 3D in the browser: search by name or open PDB and SDF files, switch display styles, and rotate common molecules."
+      content="View molecules and proteins in 3D in the browser: search PubChem by name or SMILES, fetch a PDB entry by ID, or open PDB, SDF, MOL2, XYZ and CIF files. Measure distances and angles, change styles, export images."
     />
     <link rel="canonical" href="https://shuvam-banerji-seal.github.io/pages/tools/molecule-viz.html" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Molecule viewer in 3D" />
-    <meta property="og:description" content="View molecules in 3D in the browser: search by name or open PDB and SDF files, switch display styles, and rotate common molecules." />
+    <meta property="og:description" content="View molecules and proteins in 3D in the browser: search PubChem or RCSB, open your own PDB, SDF, MOL2, XYZ and CIF files, measure, and export images." />
     <meta property="og:url" content="https://shuvam-banerji-seal.github.io/pages/tools/molecule-viz.html" />
     <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Molecule Visualizer - SBS Tools" />
-    <meta name="twitter:description" content="View molecules in 3D in the browser: search by name or open PDB and SDF files, switch display styles, and rotate common molecules." />
+    <meta name="twitter:description" content="View molecules and proteins in 3D in the browser: search PubChem or RCSB, open your own files, measure, and export images." />
     <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
     <meta name="robots" content="index, follow" />
     <title>Molecule viewer in 3D | Shuvam Banerji Seal</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"></script>
-    <script defer src="https://3Dmol.org/build/3Dmol-min.js"></script>
+    <!-- 3Dmol.js 3.0.0, pinned and integrity-checked. If this CDN fails, the page tries unpkg with the same hash. -->
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js"
+      integrity="sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R"
+      crossorigin="anonymous"
+    ></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -51,6 +57,491 @@
     <link rel="stylesheet" href="../../assets/css/mobile.css" />
     <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
     <link rel="stylesheet" href="../../assets/css/tool-page.css" />
+    <style>
+      .tool-container.wide {
+        max-width: 1400px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      /* ---------- Load bar ---------- */
+      .mv-load {
+        margin-bottom: 1rem;
+      }
+      .mv-load > label {
+        display: block;
+        margin-bottom: 0.4rem;
+        font-weight: 600;
+      }
+      .mv-load-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .mv-load-row input[type="text"] {
+        flex: 1 1 280px;
+        min-width: 0;
+        min-height: 44px;
+        padding: 0.5rem 0.9rem;
+        font-size: 1rem;
+      }
+      .mv-load-row .btn {
+        min-height: 44px;
+      }
+      .mv-hint {
+        margin-top: 0.5rem;
+        max-width: 80ch;
+        font-size: 0.875rem;
+        color: var(--graphite);
+      }
+      .mv-hint code {
+        font-size: 0.8125rem;
+        color: var(--ink);
+      }
+
+      /* ---------- Examples and recent ---------- */
+      .mv-examples {
+        margin-bottom: 1.5rem;
+        border-top: 1px solid var(--rule);
+      }
+      .mv-examples > summary,
+      .mv-sec > summary,
+      .mv-about > summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        min-height: 48px;
+        padding: 0;
+        list-style: none;
+        cursor: pointer;
+        font: 600 0.9375rem/1.2 var(--font-body);
+        color: var(--ink);
+      }
+      .mv-examples > summary::-webkit-details-marker,
+      .mv-sec > summary::-webkit-details-marker,
+      .mv-about > summary::-webkit-details-marker {
+        display: none;
+      }
+      .mv-examples > summary::after,
+      .mv-sec > summary::after,
+      .mv-about > summary::after {
+        content: "";
+        flex: none;
+        width: 0.5rem;
+        height: 0.5rem;
+        margin-right: 0.25rem;
+        border-right: 2px solid var(--graphite);
+        border-bottom: 2px solid var(--graphite);
+        transform: rotate(45deg);
+        transition: transform 0.15s ease;
+      }
+      .mv-examples[open] > summary::after,
+      .mv-sec[open] > summary::after,
+      .mv-about[open] > summary::after {
+        transform: rotate(-135deg);
+      }
+      .mv-chip-group {
+        margin-bottom: 0.9rem;
+      }
+      .mv-chip-label {
+        display: block;
+        margin-bottom: 0.4rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--graphite);
+      }
+      .mv-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+      .mv-chip {
+        min-height: 40px;
+        padding: 0.35rem 0.7rem;
+        border: 1px solid var(--rule);
+        border-radius: var(--r-s);
+        background: var(--surface);
+        color: var(--ink);
+        font: 500 0.875rem/1.2 var(--font-body);
+        cursor: pointer;
+        transition:
+          border-color 0.15s ease,
+          background 0.15s ease;
+      }
+      .mv-chip:hover {
+        border-color: var(--nitrogen);
+        background: var(--nitrogen-wash);
+      }
+      .mv-chip-clear {
+        border-style: dashed;
+        color: var(--graphite);
+      }
+
+      /* ---------- Layout ---------- */
+      .mv-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.5rem;
+      }
+      .mv-main {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        min-width: 0;
+      }
+      .mv-view {
+        padding-inline: 0; /* the mobile stylesheet pads every <section> */
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .mv-canvas-box {
+        position: relative;
+        height: clamp(300px, calc(100vw - 24px), 480px);
+        background: var(--surface);
+      }
+      #viewer-3d {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        outline-offset: -3px;
+      }
+      .mv-viewer-msg {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        text-align: center;
+        color: var(--graphite);
+        pointer-events: none;
+      }
+      .mv-viewer-msg > div {
+        max-width: 44ch;
+        pointer-events: auto;
+      }
+      .mv-viewer-msg strong {
+        display: block;
+        margin-bottom: 0.35rem;
+        color: var(--ink);
+        font-size: 1.0625rem;
+      }
+      .mv-drop-msg {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        border: 2px dashed var(--nitrogen);
+        background: var(--nitrogen-wash);
+        color: var(--ink);
+        font-weight: 600;
+        pointer-events: none;
+      }
+      .mv-view.is-drop .mv-drop-msg {
+        display: flex;
+      }
+      .mv-statusbar {
+        display: grid;
+        gap: 0.1rem;
+        padding: 0.5rem 1rem 0.25rem;
+        border-top: 1px solid var(--rule);
+        font-size: 0.875rem;
+      }
+      .mv-status {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0;
+        min-height: 1.5rem;
+        color: var(--ink);
+      }
+      .mv-status[data-kind="error"] {
+        color: var(--oxygen-text);
+        font-weight: 600;
+      }
+      .mv-status .btn {
+        min-height: 36px;
+        padding: 0.2rem 0.7rem;
+      }
+      .mv-readout {
+        margin: 0;
+        min-height: 1.35rem;
+        color: var(--graphite);
+        overflow-wrap: anywhere;
+      }
+      .mv-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.6rem 1rem 0.8rem;
+      }
+      .mv-toolbar .btn[aria-pressed="true"] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--paper);
+      }
+      .mv-frames {
+        display: flex;
+        flex: 1 1 260px;
+        align-items: center;
+        gap: 0.6rem;
+        min-width: 0;
+        font-size: 0.875rem;
+      }
+      .mv-frames input[type="range"] {
+        flex: 1;
+        min-width: 80px;
+      }
+      .mv-view:fullscreen {
+        background: var(--surface);
+      }
+      .mv-view:fullscreen .mv-canvas-box {
+        flex: 1;
+        height: auto;
+      }
+
+      /* ---------- Info ---------- */
+      .molecule-info {
+        padding: 1rem 1.25rem 1.1rem;
+      }
+      .molecule-info h2 {
+        margin: 0 0 0.6rem;
+        font-size: 1.5rem;
+        line-height: 1.1;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+      .info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.6rem 1.5rem;
+        margin: 0;
+      }
+      .info-grid dt {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--graphite);
+      }
+      .info-grid dd {
+        margin: 0;
+        font-size: 1rem;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+      .mv-source {
+        margin-top: 0.8rem;
+        max-width: 78ch;
+        font-size: 0.875rem;
+        color: var(--graphite);
+      }
+      .mv-source strong {
+        color: var(--ink);
+      }
+
+      /* ---------- Controls ---------- */
+      .mv-controls {
+        min-width: 0;
+      }
+      .mv-sec {
+        border-top: 1px solid var(--rule);
+      }
+      .mv-sec:first-child {
+        border-top: 0;
+      }
+      .mv-sec > summary {
+        padding: 0 1rem;
+      }
+      .mv-sec-body {
+        display: grid;
+        gap: 0.9rem;
+        padding: 0.25rem 1rem 1.1rem;
+      }
+      .mv-field > label,
+      .mv-field > .mv-label {
+        display: block;
+        margin-bottom: 0.25rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+      .mv-field select,
+      .mv-field input[type="text"] {
+        width: 100%;
+        min-height: 40px;
+        padding: 0.4rem 0.6rem;
+        font-size: 0.9375rem;
+      }
+      .mv-field-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .mv-field-row output {
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        color: var(--graphite);
+      }
+      .mv-field input[type="range"],
+      .mv-frames input[type="range"] {
+        width: 100%;
+        min-height: 40px;
+        margin: 0;
+        accent-color: var(--nitrogen);
+      }
+      .mv-field input[type="range"]:disabled,
+      .mv-field select:disabled {
+        opacity: 0.5;
+      }
+      .mv-note {
+        font-size: 0.8125rem;
+        color: var(--graphite);
+      }
+      .mv-check {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        min-height: 40px;
+        font-size: 0.9375rem;
+        cursor: pointer;
+      }
+      .mv-check input {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        accent-color: var(--nitrogen);
+      }
+      .mv-check input:disabled + span {
+        color: var(--graphite);
+      }
+      .mv-btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .mv-btn-row .btn {
+        flex: 1 1 140px;
+      }
+      .mv-pick-row {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .mv-pick-row input {
+        flex: 1;
+        min-width: 0;
+      }
+      .mv-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 0.875rem;
+      }
+      .mv-list li {
+        padding: 0.35rem 0;
+        border-bottom: 1px solid var(--rule);
+        overflow-wrap: anywhere;
+      }
+      .mv-list li:last-child {
+        border-bottom: 0;
+      }
+      .mv-list .num {
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+      }
+      .mv-list-empty {
+        color: var(--graphite);
+      }
+
+      /* ---------- About ---------- */
+      .mv-about {
+        margin-top: 2rem;
+        border-top: 1px solid var(--rule);
+      }
+      .mv-about-body {
+        display: grid;
+        gap: 0.9rem;
+        max-width: 72ch;
+        padding: 0.25rem 0.25rem 1rem;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+      }
+      .mv-about-body strong {
+        color: var(--ink);
+      }
+
+      /* ---------- Toast ---------- */
+      .mv-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 1.25rem;
+        z-index: 90;
+        max-width: min(92vw, 420px);
+        padding: 0.65rem 1.1rem;
+        border: 1px solid var(--rule);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: var(--lift);
+        font-size: 0.9375rem;
+        opacity: 0;
+        transform: translate(-50%, 8px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+        pointer-events: none;
+      }
+      .mv-toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      @media (min-width: 1000px) {
+        .mv-layout {
+          grid-template-columns: minmax(0, 1fr) 340px;
+          align-items: start;
+        }
+        .mv-canvas-box {
+          height: clamp(360px, calc(100vh - 250px), 720px);
+        }
+        .mv-view {
+          position: sticky;
+          top: 76px;
+          z-index: 1;
+        }
+      }
+      @media (max-width: 480px) {
+        .tool-container.wide {
+          padding: 1rem 0.75rem;
+        }
+        .mv-load-row .btn {
+          flex: 1 1 140px;
+        }
+        .mv-toolbar .btn {
+          flex: 1 1 40%;
+        }
+      }
+    </style>
     <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
   <body>
@@ -60,511 +551,1953 @@
     <main class="tool-page">
       <div class="tool-container wide">
         <div class="tool-header">
-          <h1><i data-lucide="atom"></i> Molecule Visualizer</h1>
-          <p>Visualize 3D molecular structures interactively</p>
+          <h1>Molecule viewer</h1>
+          <p>
+            Look at a molecule or protein in 3D. Search PubChem by name, CID or SMILES, fetch a
+            PDB entry by its four-character ID, or open a file from your computer.
+          </p>
         </div>
 
-        <div class="molecule-layout">
-          <div class="tool-card sidebar-card">
-            <h3><i data-lucide="search"></i> Search Molecule</h3>
-            <div class="form-group">
-              <label>Molecule Name, CID, or SMILES</label>
-              <input
-                type="text"
-                id="molecule-input"
-                placeholder="e.g., caffeine, CCO, aspirin, 2244"
-              />
-            </div>
-            <button
-              class="tool-btn tool-btn-primary"
-              onclick="searchMolecule()"
-            >
-              <i data-lucide="search"></i> Search
-            </button>
+        <noscript><p class="mv-hint">This viewer needs JavaScript.</p></noscript>
 
-            <div class="divider"></div>
+        <form class="mv-load" id="mv-load-form" role="search" autocomplete="off">
+          <label for="molecule-input">Name, PubChem CID, SMILES or PDB ID</label>
+          <div class="mv-load-row">
+            <input
+              type="text"
+              id="molecule-input"
+              placeholder="caffeine, 2244, CCO or 1CRN"
+              enterkeyhint="search"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              aria-describedby="mv-input-hint"
+            />
+            <button class="btn btn-primary" type="submit" id="search-btn">Search</button>
+            <button class="btn" type="button" id="open-file-btn">Open file</button>
+            <input
+              type="file"
+              id="file-input"
+              hidden
+              accept=".pdb,.ent,.pqr,.sdf,.mol,.mol2,.xyz,.cif,.mcif,.mmcif,.gro,.cube"
+            />
+          </div>
+          <p class="mv-hint" id="mv-input-hint">
+            Examples: <code>caffeine</code>, <code>2244</code>, <code>CC(=O)Oc1ccccc1C(=O)O</code>,
+            <code>1CRN</code>. Prefix with <code>pdb:</code>, <code>cid:</code> or
+            <code>smiles:</code> to force a type. You can also drop a PDB, SDF, MOL2, XYZ or CIF
+            file onto the viewer. Opened files stay in your browser.
+          </p>
+        </form>
 
-            <h3><i data-lucide="list"></i> Common Molecules</h3>
-            <div class="molecule-quick-list">
-              <button onclick="loadMolecule('caffeine')">Caffeine</button>
-              <button onclick="loadMolecule('aspirin')">Aspirin</button>
-              <button onclick="loadMolecule('glucose')">Glucose</button>
-              <button onclick="loadMolecule('water')">Water</button>
-              <button onclick="loadMolecule('ethanol')">Ethanol</button>
-              <button onclick="loadMolecule('benzene')">Benzene</button>
-              <button onclick="loadMolecule('methane')">Methane</button>
-              <button onclick="loadMolecule('acetone')">Acetone</button>
-              <button onclick="loadMolecule('dopamine')">Dopamine</button>
-              <button onclick="loadMolecule('cholesterol')">Cholesterol</button>
-              <button onclick="loadMolecule('C=O')">Formaldehyde</button>
-              <button onclick="loadMolecule('NH3')">Ammonia</button>
-              <button onclick="loadMolecule('hydrogen peroxide')">H2O2</button>
-              <button onclick="loadMolecule('acetic acid')">Acetic Acid</button>
-              <button onclick="loadMolecule(' toluene')">Toluene</button>
-              <button onclick="loadMolecule('naphthalene')">Naphthalene</button>
-            </div>
+        <details class="mv-examples" id="mv-examples">
+          <summary>Examples and recent</summary>
+          <div id="mv-recent-group" class="mv-chip-group" hidden>
+            <span class="mv-chip-label">Recent</span>
+            <div class="mv-chips" id="mv-recent"></div>
+          </div>
+          <div class="mv-chip-group">
+            <span class="mv-chip-label">Small molecules (PubChem)</span>
+            <div class="mv-chips" id="mv-chips-small"></div>
+          </div>
+          <div class="mv-chip-group">
+            <span class="mv-chip-label">Proteins and nucleic acids (RCSB PDB), and a bundled file</span>
+            <div class="mv-chips" id="mv-chips-bio"></div>
+          </div>
+        </details>
 
-            <div class="divider"></div>
-
-            <h3><i data-lucide="settings"></i> Display Options</h3>
-            <div class="form-group">
-              <label>Style</label>
-              <select id="style-select" onchange="updateStyle()">
-                <option value="stick">Stick</option>
-                <option value="sphere">Sphere</option>
-                <option value="line">Line</option>
-                <option value="cartoon">Cartoon</option>
-                <option value="cross">Cross</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Color Scheme</label>
-              <select id="color-select" onchange="updateStyle()">
-                <option value="element">Element Colors</option>
-                <option value="spectrum">Spectrum</option>
-                <option value="chain">Chain</option>
-                <option value="ss">Secondary Structure</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Background</label>
-              <select id="bg-select" onchange="updateBackground()">
-                <option value="page" selected>Match page</option>
-                <option value="#1B1E23">Dark</option>
-                <option value="#0f0f0f">Black</option>
-                <option value="#ffffff">White</option>
-                <option value="#1e3a5f">Navy</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label>Rotation Speed</label>
-              <input
-                type="range"
-                id="spin-speed"
-                min="0"
-                max="10"
-                value="2"
-                onchange="updateSpinSpeed()"
-              />
-              <div class="range-labels">
-                <span>Off</span>
-                <span>Slow</span>
-                <span>Fast</span>
+        <div class="mv-layout">
+          <div class="mv-main">
+            <section class="panel mv-view" id="viewer-wrap" aria-label="3D viewer">
+              <div class="mv-canvas-box">
+                <div
+                  id="viewer-3d"
+                  tabindex="0"
+                  role="group"
+                  aria-label="3D molecule viewer"
+                  aria-describedby="mv-kbd-hint"
+                  aria-busy="false"
+                ></div>
+                <div class="mv-viewer-msg" id="viewer-empty">
+                  <div>
+                    <strong>Starting the viewer</strong>
+                    <span>Loading the 3D library.</span>
+                  </div>
+                </div>
+                <div class="mv-drop-msg" aria-hidden="true">Drop a structure file to open it</div>
               </div>
-            </div>
+              <div class="mv-statusbar">
+                <p class="mv-status" id="mv-status" role="status" aria-live="polite" aria-atomic="true">
+                  <thinking-orb id="mv-orb" size="18" label="Loading" hidden></thinking-orb>
+                  <span id="mv-status-text"></span>
+                  <button type="button" class="btn" id="mv-retry" hidden>Try again</button>
+                </p>
+                <p class="mv-readout" id="mv-readout">Point at an atom for details, click to pick it.</p>
+                <p class="sr-only" id="mv-kbd-hint">
+                  With the viewer focused: arrow keys rotate, plus and minus zoom, 0 resets the view,
+                  S toggles spin, Escape clears picked atoms.
+                </p>
+              </div>
+              <div class="mv-toolbar" role="toolbar" aria-label="View actions">
+                <button type="button" class="btn" id="spin-btn" aria-pressed="false">Spin</button>
+                <button type="button" class="btn" id="reset-btn">Reset view</button>
+                <button type="button" class="btn" id="full-btn">Full screen</button>
+                <button type="button" class="btn" id="png-btn">Save PNG</button>
+                <div class="mv-frames" id="frame-wrap" hidden>
+                  <button type="button" class="btn" id="frame-play" aria-pressed="false">Play</button>
+                  <label for="frame-range" class="sr-only">Frame</label>
+                  <input type="range" id="frame-range" min="1" max="1" value="1" />
+                  <output id="frame-label" for="frame-range">1 / 1</output>
+                </div>
+              </div>
+            </section>
 
-            <div class="btn-group">
-              <button
-                class="tool-btn tool-btn-secondary"
-                onclick="toggleSpin()"
-              >
-                <i data-lucide="rotate-cw"></i> Auto-Spin
-              </button>
-              <button class="tool-btn tool-btn-secondary" onclick="resetView()">
-                <i data-lucide="home"></i> Reset
-              </button>
-              <button
-                class="tool-btn tool-btn-secondary"
-                onclick="takeScreenshot()"
-              >
-                <i data-lucide="camera"></i> Screenshot
-              </button>
-            </div>
+            <section class="panel molecule-info" id="molecule-info" hidden aria-labelledby="info-name">
+              <h2 id="info-name">-</h2>
+              <dl class="info-grid">
+                <div>
+                  <dt>Formula</dt>
+                  <dd id="info-formula">-</dd>
+                </div>
+                <div>
+                  <dt>Molecular weight</dt>
+                  <dd id="info-mw">-</dd>
+                </div>
+                <div>
+                  <dt id="info-id-label">ID</dt>
+                  <dd id="info-cid">-</dd>
+                </div>
+                <div>
+                  <dt>Atoms</dt>
+                  <dd id="info-atoms">-</dd>
+                </div>
+              </dl>
+              <p class="mv-source" id="info-source"></p>
+            </section>
           </div>
 
-          <div class="tool-card viewer-card">
-            <div id="viewer-3d"></div>
-            <div id="molecule-info" class="molecule-info" style="display: none">
-              <h4 id="info-name">-</h4>
-              <div class="info-grid">
-                <span
-                  ><strong>Formula:</strong>
-                  <span id="info-formula">-</span></span
-                >
-                <span><strong>MW:</strong> <span id="info-mw">-</span></span>
-                <span><strong>CID:</strong> <span id="info-cid">-</span></span>
+          <aside class="panel mv-controls" aria-label="Display controls">
+            <details class="mv-sec" data-open="always">
+              <summary>Style and colour</summary>
+              <div class="mv-sec-body">
+                <div class="mv-field">
+                  <label for="style-select">Style</label>
+                  <select id="style-select">
+                    <option value="auto">Automatic</option>
+                    <option value="ballstick">Ball and stick</option>
+                    <option value="stick">Stick</option>
+                    <option value="sphere">Space-filling</option>
+                    <option value="line">Line</option>
+                    <option value="cross">Cross</option>
+                    <option value="cartoon">Cartoon (proteins, nucleic acids)</option>
+                  </select>
+                  <p class="mv-note" id="style-note" hidden></p>
+                </div>
+                <div class="mv-field">
+                  <label for="color-select">Colour</label>
+                  <select id="color-select">
+                    <option value="auto">Automatic</option>
+                    <option value="element">Element</option>
+                    <option value="spectrum">Rainbow along the chain</option>
+                    <option value="chain">Chain</option>
+                    <option value="residue">Residue type</option>
+                    <option value="ss">Secondary structure</option>
+                    <option value="bfactor">B-factor</option>
+                    <option value="single">One colour</option>
+                  </select>
+                  <p class="mv-note" id="color-note" hidden></p>
+                </div>
+                <div class="mv-field">
+                  <div class="mv-field-row">
+                    <label for="atom-size">Atom size</label>
+                    <output id="atom-size-out" for="atom-size"></output>
+                  </div>
+                  <input type="range" id="atom-size" min="0.1" max="1.5" step="0.05" value="0.3" />
+                </div>
+                <div class="mv-field">
+                  <div class="mv-field-row">
+                    <label for="bond-size">Bond thickness</label>
+                    <output id="bond-size-out" for="bond-size"></output>
+                  </div>
+                  <input type="range" id="bond-size" min="0.04" max="0.4" step="0.01" value="0.15" />
+                </div>
+                <label class="mv-check">
+                  <input type="checkbox" id="surface-toggle" />
+                  <span>Molecular surface</span>
+                </label>
+                <div class="mv-field" id="surface-opts" hidden>
+                  <label for="surface-type">Surface type</label>
+                  <select id="surface-type">
+                    <option value="MS">Solvent-excluded</option>
+                    <option value="SAS">Solvent-accessible</option>
+                    <option value="VDW">Van der Waals</option>
+                  </select>
+                  <div class="mv-field-row" style="margin-top: 0.6rem">
+                    <label for="surface-opacity">Opacity</label>
+                    <output id="surface-opacity-out" for="surface-opacity"></output>
+                  </div>
+                  <input type="range" id="surface-opacity" min="0.1" max="1" step="0.05" value="0.7" />
+                </div>
               </div>
-            </div>
-          </div>
+            </details>
+
+            <details class="mv-sec" data-open="wide">
+              <summary>Show and label</summary>
+              <div class="mv-sec-body">
+                <label class="mv-check">
+                  <input type="checkbox" id="show-h" checked />
+                  <span>Hydrogens</span>
+                </label>
+                <label class="mv-check">
+                  <input type="checkbox" id="show-water" />
+                  <span>Water molecules</span>
+                </label>
+                <label class="mv-check">
+                  <input type="checkbox" id="show-cell" />
+                  <span>Unit cell</span>
+                </label>
+                <div class="mv-field">
+                  <label for="label-mode">Labels</label>
+                  <select id="label-mode">
+                    <option value="none">None</option>
+                    <option value="element">Element symbol</option>
+                    <option value="number">Atom number</option>
+                    <option value="name">Atom name</option>
+                    <option value="residue">Residue (proteins)</option>
+                  </select>
+                  <p class="mv-note" id="label-note" hidden></p>
+                </div>
+              </div>
+            </details>
+
+            <details class="mv-sec" data-open="wide">
+              <summary>Measure</summary>
+              <div class="mv-sec-body">
+                <p class="mv-note">
+                  Click atoms in the viewer to pick up to four. Two give a distance, three an angle,
+                  four a dihedral. Click a picked atom again to drop it.
+                </p>
+                <ol class="mv-list" id="pick-list" aria-label="Picked atoms">
+                  <li class="mv-list-empty">No atoms picked.</li>
+                </ol>
+                <ul class="mv-list" id="measure-list" aria-label="Measurements" aria-live="polite"></ul>
+                <div class="mv-field">
+                  <label for="pick-number">Pick by atom number</label>
+                  <div class="mv-pick-row">
+                    <input type="text" id="pick-number" inputmode="numeric" placeholder="e.g. 7" />
+                    <button type="button" class="btn" id="pick-add">Add</button>
+                  </div>
+                </div>
+                <button type="button" class="btn" id="pick-clear">Clear picked atoms</button>
+              </div>
+            </details>
+
+            <details class="mv-sec">
+              <summary>View and export</summary>
+              <div class="mv-sec-body">
+                <div class="mv-field">
+                  <label for="bg-select">Background</label>
+                  <select id="bg-select">
+                    <option value="page">Match page</option>
+                    <option value="paper">Page ground</option>
+                    <option value="shade">Shaded</option>
+                    <option value="ink">High contrast</option>
+                    <option value="transparent">Transparent</option>
+                  </select>
+                </div>
+                <div class="mv-field">
+                  <div class="mv-field-row">
+                    <label for="spin-speed">Spin speed</label>
+                    <output id="spin-speed-out" for="spin-speed"></output>
+                  </div>
+                  <input type="range" id="spin-speed" min="0" max="10" value="2" />
+                </div>
+                <div class="mv-field">
+                  <label for="export-scale">Image size</label>
+                  <select id="export-scale">
+                    <option value="0">As shown</option>
+                    <option value="3">Large (3 times)</option>
+                    <option value="4">Print (4 times)</option>
+                  </select>
+                </div>
+                <label class="mv-check">
+                  <input type="checkbox" id="export-transparent" />
+                  <span>Transparent background in the PNG</span>
+                </label>
+                <div class="mv-btn-row">
+                  <button type="button" class="btn" id="png-btn-2">Download PNG</button>
+                  <button type="button" class="btn" id="structure-btn" disabled>Download structure</button>
+                  <button type="button" class="btn" id="share-btn" disabled>Copy link</button>
+                </div>
+              </div>
+            </details>
+          </aside>
         </div>
+
+        <details class="mv-about" id="mv-about">
+          <summary>About the data and limits</summary>
+          <div class="mv-about-body">
+            <p>
+              <strong>Where structures come from.</strong> Small molecules come from PubChem. Its
+              3D shapes are computed conformers, not measured structures, and some compounds only
+              have a flat 2D record, which the viewer says so when it happens. Entries fetched by
+              PDB ID come from the RCSB Protein Data Bank and are experimental models (X-ray, NMR
+              or cryo-EM) with the resolution shown when RCSB reports it.
+            </p>
+            <p>
+              <strong>What stays on your device.</strong> Files you open are read in the browser and
+              are not uploaded. A search sends only the text you typed to PubChem or RCSB. Drawing
+              is done by 3Dmol.js running locally.
+            </p>
+            <p>
+              <strong>Limits.</strong> A SMILES string only works if PubChem already has that
+              compound, because the viewer does not build 3D coordinates itself. Very large
+              structures (hundreds of thousands of atoms) can be slow, and surfaces are limited to
+              60,000 atoms. Hydrogens appear only when the file contains them, and RCSB entries
+              usually do not. Formula and weight for opened files are counted from the atoms in the
+              file, so a file without hydrogens gives a formula without hydrogens.
+            </p>
+          </div>
+        </details>
       </div>
     </main>
 
-    <style>
-      .tool-container.wide {
-        max-width: 1400px;
-      }
-      .molecule-layout {
-        display: grid;
-        grid-template-columns: 320px 1fr;
-        gap: 1.5rem;
-      }
-      .sidebar-card {
-        height: fit-content;
-      }
-      .viewer-card {
-        padding: 0;
-        overflow: hidden;
-      }
-      #viewer-3d {
-        width: 100%;
-        height: 600px;
-        position: relative;
-        background: var(--surface);
-        border-radius: var(--r-l);
-      }
-      .molecule-info {
-        padding: 1rem 1.5rem;
-        background: var(--surface);
-        border-top: 1px solid var(--rule);
-      }
-      .molecule-info h4 {
-        margin: 0 0 0.5rem 0;
-        font-size: 1.1rem;
-        color: var(--ink);
-      }
-      .info-grid {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1.5rem;
-        font-size: 0.9rem;
-        color: var(--graphite);
-      }
-      .molecule-quick-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-      }
-      .molecule-quick-list button {
-        padding: 0.4rem 0.8rem;
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-s);
-        color: var(--ink);
-        font-size: 0.85rem;
-        cursor: pointer;
-        transition: border-color 150ms, background-color 150ms;
-      }
-      .molecule-quick-list button:hover {
-        background: var(--nitrogen-wash);
-        border-color: var(--nitrogen);
-        color: var(--ink);
-      }
-      .range-labels {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.7rem;
-        color: var(--graphite);
-        margin-top: 0.25rem;
-      }
-      input[type="range"] {
-        width: 100%;
-        margin-top: 0.5rem;
-      }
-      .divider {
-        height: 1px;
-        background: var(--rule);
-        margin: 1.5rem 0;
-      }
-      @media (max-width: 1024px) {
-        .molecule-layout {
-          grid-template-columns: 1fr;
-        }
-        #viewer-3d {
-          height: 400px;
-        }
-      }
-          .viewer-message {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 100%;
-        padding: 2rem;
-        text-align: center;
-        color: var(--graphite);
-      }
-      .viewer-message p + p {
-        margin-top: 0.5rem;
-      }
-    </style>
+    <p class="mv-toast" id="mv-toast" role="status" aria-live="polite" aria-atomic="true"></p>
 
     <script>
-      let viewer;
-      let currentModel;
-      let isSpinning = false;
-      let spinSpeed = 2;
+      (function () {
+        "use strict";
 
-      document.addEventListener("DOMContentLoaded", () => {
-        if (typeof lucide !== "undefined") lucide.createIcons();
-
-        if (typeof $3Dmol === "undefined") {
-          document.getElementById("viewer-3d").innerHTML =
-            '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--graphite);padding:2rem;text-align:center;">' +
-            "<div><p style='font-size:1.1rem;margin-bottom:0.5rem;'>3D viewer library failed to load.</p>" +
-            "<p>Refresh the page or check your internet connection.</p></div></div>";
-          return;
-        }
-
-        if (!hasWebGL()) {
-          document.getElementById("viewer-3d").innerHTML =
-            '<div class="viewer-message"><div><p>The 3D viewer needs WebGL, which this browser has turned off.</p>' +
-            "<p>Turn on hardware acceleration in your browser settings, then reload the page.</p></div></div>";
-          return;
-        }
-
-        initViewer();
-        loadMolecule("caffeine");
-
-        // "Match page" follows the light/dark theme.
-        const followTheme = () => {
-          if (document.getElementById("bg-select").value === "page") updateBackground();
+        // ---------------------------------------------------------------
+        // Constants and small helpers
+        // ---------------------------------------------------------------
+        const $ = (id) => document.getElementById(id);
+        const PK = "sbs.molviz.";
+        const store = {
+          get(k, d) {
+            try {
+              const v = localStorage.getItem(PK + k);
+              return v == null ? d : JSON.parse(v);
+            } catch (e) {
+              return d;
+            }
+          },
+          set(k, v) {
+            try {
+              localStorage.setItem(PK + k, JSON.stringify(v));
+            } catch (e) {}
+          },
         };
-        document.addEventListener("themechange", followTheme);
-        new MutationObserver(followTheme).observe(document.documentElement, {
-          attributes: true,
-          attributeFilter: ["data-theme"],
-        });
 
-        document
-          .getElementById("molecule-input")
-          .addEventListener("keypress", (e) => {
-            if (e.key === "Enter") searchMolecule();
+        const LIB_URLS = [
+          "https://cdn.jsdelivr.net/npm/3dmol@3.0.0/build/3Dmol-min.js",
+          "https://unpkg.com/3dmol@3.0.0/build/3Dmol-min.js",
+        ];
+        const LIB_HASH = "sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R";
+        const PUG = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/";
+        const MAX_FILE_MB = 100;
+        const MAX_LABELS = 400;
+        const MAX_SURFACE_ATOMS = 60000;
+        const MAX_HOVER_ATOMS = 20000;
+        const WATER = ["HOH", "WAT", "H2O", "DOD", "TIP", "TIP3", "SOL", "SPC"];
+
+        const SMALL = [
+          ["Caffeine", "caffeine"],
+          ["Aspirin", "aspirin"],
+          ["Glucose", "glucose"],
+          ["Water", "water"],
+          ["Ethanol", "ethanol"],
+          ["Benzene", "benzene"],
+          ["Methane", "methane"],
+          ["Acetone", "acetone"],
+          ["Dopamine", "dopamine"],
+          ["Cholesterol", "cholesterol"],
+          ["Formaldehyde", "formaldehyde"],
+          ["Ammonia", "ammonia"],
+          ["Hydrogen peroxide", "hydrogen peroxide"],
+          ["Acetic acid", "acetic acid"],
+          ["Toluene", "toluene"],
+          ["Naphthalene", "naphthalene"],
+        ];
+        const BIO = [
+          ["Crambin (1CRN)", "pdb:1crn"],
+          ["Ubiquitin (1UBQ)", "pdb:1ubq"],
+          ["Lysozyme (1LYZ)", "pdb:1lyz"],
+          ["Insulin (4INS)", "pdb:4ins"],
+          ["Haemoglobin (4HHB)", "pdb:4hhb"],
+          ["B-DNA dodecamer (1BNA)", "pdb:1bna"],
+          ["ATP, bundled PDB file", "example:atp"],
+        ];
+        const EXAMPLES = { atp: { url: "../../assets/pdb/ATP.pdb", file: "ATP.pdb", name: "ATP" } };
+
+        const ELEMENT_NAMES = {
+          H: "hydrogen", D: "deuterium", He: "helium", Li: "lithium", Be: "beryllium", B: "boron",
+          C: "carbon", N: "nitrogen", O: "oxygen", F: "fluorine", Ne: "neon", Na: "sodium",
+          Mg: "magnesium", Al: "aluminium", Si: "silicon", P: "phosphorus", S: "sulfur",
+          Cl: "chlorine", Ar: "argon", K: "potassium", Ca: "calcium", Mn: "manganese",
+          Fe: "iron", Co: "cobalt", Ni: "nickel", Cu: "copper", Zn: "zinc", Se: "selenium",
+          Br: "bromine", I: "iodine", Pt: "platinum", Au: "gold", Hg: "mercury", Ag: "silver",
+        };
+        // Standard atomic weights (IUPAC, abridged), g/mol.
+        const AW = {
+          H: 1.008, D: 2.014, He: 4.0026, Li: 6.94, Be: 9.0122, B: 10.81, C: 12.011, N: 14.007,
+          O: 15.999, F: 18.998, Ne: 20.18, Na: 22.99, Mg: 24.305, Al: 26.982, Si: 28.085,
+          P: 30.974, S: 32.06, Cl: 35.45, Ar: 39.948, K: 39.098, Ca: 40.078, Sc: 44.956,
+          Ti: 47.867, V: 50.942, Cr: 51.996, Mn: 54.938, Fe: 55.845, Co: 58.933, Ni: 58.693,
+          Cu: 63.546, Zn: 65.38, Ga: 69.723, Ge: 72.63, As: 74.922, Se: 78.971, Br: 79.904,
+          Kr: 83.798, Rb: 85.468, Sr: 87.62, Y: 88.906, Zr: 91.224, Nb: 92.906, Mo: 95.95,
+          Ru: 101.07, Rh: 102.91, Pd: 106.42, Ag: 107.87, Cd: 112.41, In: 114.82, Sn: 118.71,
+          Sb: 121.76, Te: 127.6, I: 126.9, Xe: 131.29, Cs: 132.91, Ba: 137.33, La: 138.91,
+          Gd: 157.25, W: 183.84, Re: 186.21, Os: 190.23, Ir: 192.22, Pt: 195.08, Au: 196.97,
+          Hg: 200.59, Tl: 204.38, Pb: 207.2, Bi: 208.98, U: 238.03,
+        };
+
+        const EXT_FORMAT = {
+          pdb: "pdb", ent: "pdb", pqr: "pqr", sdf: "sdf", mol: "sdf", mol2: "mol2", xyz: "xyz",
+          cif: "cif", mcif: "cif", mmcif: "cif", gro: "gro", cube: "cube",
+        };
+        const FORMAT_EXT = {
+          pdb: "pdb", pqr: "pqr", sdf: "sdf", mol2: "mol2", xyz: "xyz", cif: "cif", gro: "gro", cube: "cube",
+        };
+
+        const defaults = {
+          style: "auto", color: "auto", bg: "page", h: true, water: false, surface: false,
+          surfaceType: "MS", opacity: 0.7, bond: 0.15, sizes: { ballstick: 0.3, sphere: 1 },
+          labels: "none", spin: 2, scale: "0", transparent: false,
+        };
+        const prefs = Object.assign({}, defaults, store.get("prefs", {}));
+        prefs.sizes = Object.assign({}, defaults.sizes, prefs.sizes || {});
+        {
+          const ok = {
+            style: ["auto", "ballstick", "stick", "sphere", "line", "cross", "cartoon"],
+            color: ["auto", "element", "spectrum", "chain", "residue", "ss", "bfactor", "single"],
+            bg: ["page", "paper", "shade", "ink", "transparent"],
+            labels: ["none", "element", "number", "name", "residue"],
+            surfaceType: ["MS", "SAS", "VDW"],
+            scale: ["0", "3", "4"],
+          };
+          for (const k of Object.keys(ok)) if (ok[k].indexOf(String(prefs[k])) < 0) prefs[k] = defaults[k];
+          prefs.scale = String(prefs.scale);
+        }
+
+        // ---------------------------------------------------------------
+        // State
+        // ---------------------------------------------------------------
+        let viewer = null;
+        let model = null;
+        let atoms = [];
+        let meta = null;
+        let state = null; // the structure on screen: { data, format, name, ... }
+        let loadSeq = 0;
+        let loadCtl = null;
+        let lastQuery = "";
+        let spinning = false;
+        let picks = [];
+        let frameTimer = null;
+        let libState = "loading"; // loading | ready | failed | nogl
+        let viewerProblem = "";
+        let touched = false; // the user has moved the view since the last load
+        let numberMap = null;
+
+        class NotFound extends Error {}
+
+        // ---------------------------------------------------------------
+        // Text, number and DOM utilities
+        // ---------------------------------------------------------------
+        function setText(id, text) {
+          $(id).textContent = text;
+        }
+        function fmt(n, d) {
+          return Number(n).toLocaleString(undefined, { maximumFractionDigits: d == null ? 0 : d });
+        }
+        function normEl(e) {
+          if (!e) return "";
+          const s = String(e).trim();
+          return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+        }
+        function formulaFragment(str) {
+          const frag = document.createDocumentFragment();
+          String(str).split(/(\d+)/).forEach((part, i) => {
+            if (!part) return;
+            if (i % 2 === 1) {
+              const sub = document.createElement("sub");
+              sub.textContent = part;
+              frag.appendChild(sub);
+            } else frag.appendChild(document.createTextNode(part));
           });
-      });
+          return frag;
+        }
+        function hillFormula(counts) {
+          const els = Object.keys(counts).filter((e) => counts[e] > 0);
+          const hasC = counts.C > 0;
+          els.sort((a, b) => {
+            if (hasC) {
+              if (a === "C") return -1;
+              if (b === "C") return 1;
+              if (a === "H") return -1;
+              if (b === "H") return 1;
+            }
+            return a < b ? -1 : a > b ? 1 : 0;
+          });
+          return els.map((e) => e + (counts[e] > 1 ? counts[e] : "")).join("");
+        }
+        function weightOf(counts) {
+          let sum = 0;
+          for (const e of Object.keys(counts)) {
+            if (AW[e] == null) return null;
+            sum += AW[e] * counts[e];
+          }
+          return sum;
+        }
+        function fmtMW(mw) {
+          if (mw == null || !isFinite(mw)) return "not available";
+          return mw >= 10000 ? fmt(mw / 1000, 1) + " kDa" : fmt(mw, 2) + " g/mol";
+        }
+        function sentence(title) {
+          const t = String(title || "").trim();
+          if (!t) return t;
+          if (t !== t.toUpperCase() || !/[A-Z]{3}/.test(t)) return t;
+          // RCSB titles are often all capitals: lower them but keep common acronyms.
+          const keep = /^(DNA|RNA|ATP|ADP|GTP|GDP|AMP|NAD|NADH|HIV|HIV-1|ATPASE|PDB|CDNA|TRNA|MRNA|RRNA|II|III|IV)$/;
+          const out = t.split(/(\s+)/).map((w) => (keep.test(w.replace(/[.,;:()]/g, "")) ? w : w.toLowerCase())).join("");
+          return out.charAt(0).toUpperCase() + out.slice(1);
+        }
+        function slug(s) {
+          return String(s || "structure").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "structure";
+        }
 
-      function hasWebGL() {
-        try {
-          const c = document.createElement("canvas");
-          return !!(
-            window.WebGLRenderingContext &&
-            (c.getContext("webgl") || c.getContext("experimental-webgl"))
+        // Read a design token as a 0xRRGGBB number for the 3D library.
+        let probe = null;
+        function token(name) {
+          if (!probe) {
+            probe = document.createElement("span");
+            probe.hidden = true;
+            probe.setAttribute("aria-hidden", "true");
+            document.body.appendChild(probe);
+          }
+          probe.style.color = "var(" + name + ")";
+          const m = getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0];
+          return (Math.round(+m[0]) << 16) | (Math.round(+m[1]) << 8) | Math.round(+m[2]);
+        }
+
+        // ---------------------------------------------------------------
+        // Status, toast, readout
+        // ---------------------------------------------------------------
+        let toastTimer = null;
+        function showNotification(message) {
+          const t = $("mv-toast");
+          t.textContent = message;
+          t.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+        }
+        function setStatus(kind, text, retry) {
+          const el = $("mv-status");
+          el.dataset.kind = kind || "";
+          $("mv-orb").hidden = kind !== "loading";
+          $("mv-status-text").textContent = text || "";
+          $("mv-retry").hidden = !retry;
+          $("viewer-3d").setAttribute("aria-busy", kind === "loading" ? "true" : "false");
+        }
+        const DEFAULT_READOUT = "Point at an atom for details, click to pick it.";
+        function setReadout(text) {
+          setText("mv-readout", text || DEFAULT_READOUT);
+        }
+        function viewerMessage(title, body, html) {
+          const box = $("viewer-empty");
+          box.hidden = false;
+          box.innerHTML = "";
+          const inner = document.createElement("div");
+          const strong = document.createElement("strong");
+          strong.textContent = title;
+          const span = document.createElement("span");
+          span.textContent = body;
+          inner.append(strong, span);
+          if (html) inner.appendChild(html);
+          box.appendChild(inner);
+        }
+        function hideViewerMessage() {
+          $("viewer-empty").hidden = true;
+        }
+
+        // ---------------------------------------------------------------
+        // Network
+        // ---------------------------------------------------------------
+        function request(url, opts) {
+          opts = opts || {};
+          const outer = opts.signal;
+          const ctl = new AbortController();
+          const timer = setTimeout(() => ctl.abort(), opts.timeout || 25000);
+          if (outer) {
+            if (outer.aborted) ctl.abort();
+            else outer.addEventListener("abort", () => ctl.abort(), { once: true });
+          }
+          const init = { signal: ctl.signal };
+          if (opts.method) init.method = opts.method;
+          if (opts.headers) init.headers = opts.headers;
+          if (opts.body) init.body = opts.body;
+          return fetch(url, init)
+            .catch((e) => {
+              if (e && e.name === "AbortError") throw e;
+              const err = new Error("Could not reach " + hostOf(url) + ". Check your connection or any content blocker, then try again.");
+              err.net = true;
+              throw err;
+            })
+            .finally(() => clearTimeout(timer));
+        }
+        function serverError(who, status) {
+          return new Error(
+            status === 429 || status === 503 || status === 504
+              ? who + " is busy right now (status " + status + "). Wait a moment and try again."
+              : who + " answered with status " + status + "."
           );
-        } catch (e) {
+        }
+        function hostOf(url) {
+          try {
+            return new URL(url).hostname;
+          } catch (e) {
+            return "the server";
+          }
+        }
+        async function readBody(resp, onProgress) {
+          const total = Number(resp.headers.get("content-length")) || 0;
+          if (!resp.body || !resp.body.getReader || !onProgress) return resp.text();
+          const reader = resp.body.getReader();
+          const dec = new TextDecoder();
+          let text = "";
+          let got = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            got += value.length;
+            text += dec.decode(value, { stream: true });
+            onProgress(got, total);
+          }
+          return text + dec.decode();
+        }
+
+        // ---------------------------------------------------------------
+        // Query parsing
+        // ---------------------------------------------------------------
+        const PDB_RE = /^[0-9][A-Za-z0-9]{3}$/;
+        const SMILES_TOKENS = /^(?:Cl|Br|[BCNOPSFI]|[bcnops]|\d|%\d\d|[()=#+\-\/\\.@:$]|\[[^\]\s]+\])+$/;
+        function classify(raw) {
+          let s = raw.replace(/\s+/g, " ").trim();
+          const pref = s.match(/^(pdb|cid|smiles|name|example)\s*:\s*(.+)$/i);
+          if (pref) return { query: pref[1].toLowerCase() + ":" + pref[2].trim(), plan: [[pref[1].toLowerCase(), pref[2].trim()]] };
+          if (/^\d+$/.test(s)) return { query: s, plan: [["cid", s]] };
+          const plan = [];
+          if (PDB_RE.test(s) && /[A-Za-z]/.test(s)) plan.push(["pdb", s]);
+          const smilesChars = /^[A-Za-z0-9@+\-\[\]()=#$:\/\\.%]+$/.test(s);
+          // Strings built only from SMILES atoms (C, CO, CCO, c1ccccc1) are read as SMILES first
+          // and as names second. Anything with other letters (caffeine, NH3) is a name first.
+          const smilesOnly = SMILES_TOKENS.test(s) && !/^\d+$/.test(s);
+          if (smilesOnly) {
+            plan.push(["smiles", s], ["name", s]);
+          } else {
+            plan.push(["name", s]);
+            if (smilesChars) plan.push(["smiles", s]);
+          }
+          return { query: s, plan };
+        }
+
+        // ---------------------------------------------------------------
+        // Structure sources
+        // ---------------------------------------------------------------
+        async function pubchemCid(kind, value, signal) {
+          if (kind === "cid") return Number(value);
+          let resp;
+          if (kind === "name") {
+            resp = await request(PUG + "name/" + encodeURIComponent(value) + "/cids/JSON", { signal });
+          } else {
+            resp = await request(PUG + "smiles/cids/JSON", {
+              signal,
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: "smiles=" + encodeURIComponent(value),
+            });
+          }
+          if (resp.status === 404 || resp.status === 400) throw new NotFound("pubchem");
+          if (!resp.ok) throw serverError("PubChem", resp.status);
+          const j = await resp.json();
+          const cid = j && j.IdentifierList && j.IdentifierList.CID && j.IdentifierList.CID[0];
+          if (!cid) throw new NotFound("pubchem");
+          return cid;
+        }
+
+        async function pubchemStructure(kind, value, signal) {
+          const cid = await pubchemCid(kind, value, signal);
+          const propsReq = request(PUG + "cid/" + cid + "/property/Title,MolecularFormula,MolecularWeight,IUPACName/JSON", { signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((j) => (j && j.PropertyTable && j.PropertyTable.Properties[0]) || null)
+            .catch(() => null);
+          let r3 = await request(PUG + "cid/" + cid + "/SDF?record_type=3d", { signal });
+          let flat = false;
+          if (r3.status === 404) {
+            flat = true;
+            r3 = await request(PUG + "cid/" + cid + "/SDF", { signal });
+          }
+          if (r3.status === 404) throw new NotFound("pubchem");
+          if (!r3.ok) throw serverError("PubChem", r3.status);
+          const data = await r3.text();
+          const props = await propsReq;
+          const name = (props && props.Title) || (kind === "name" ? value : "CID " + cid);
+          return {
+            data,
+            format: "sdf",
+            kind: "pubchem",
+            name: sentence(name),
+            id: String(cid),
+            idLabel: "PubChem CID",
+            formula: props && props.MolecularFormula,
+            mw: props && props.MolecularWeight != null ? Number(props.MolecularWeight) : null,
+            flat,
+            via: kind,
+            iupac: props && props.IUPACName,
+          };
+        }
+
+        async function rcsbStructure(id, signal, onProgress) {
+          const ID = id.toUpperCase();
+          const metaReq = request("https://data.rcsb.org/rest/v1/core/entry/" + ID, { signal })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null);
+          let format = "pdb";
+          let resp = await request("https://files.rcsb.org/download/" + ID + ".pdb", { signal, timeout: 90000 });
+          if (resp.status === 404) {
+            format = "cif";
+            resp = await request("https://files.rcsb.org/download/" + ID + ".cif", { signal, timeout: 90000 });
+          }
+          if (resp.status === 404) throw new NotFound("rcsb");
+          if (!resp.ok) throw serverError("RCSB", resp.status);
+          const data = await readBody(resp, onProgress);
+          const j = await metaReq;
+          let detail = "";
+          if (j) {
+            const method = j.exptl && j.exptl[0] && j.exptl[0].method;
+            const res = j.rcsb_entry_info && j.rcsb_entry_info.resolution_combined && j.rcsb_entry_info.resolution_combined[0];
+            detail = [method ? method.toLowerCase().replace(/^./, (c) => c.toUpperCase()) : "", res ? res + " Å resolution" : ""].filter(Boolean).join(", ");
+          }
+          return {
+            data,
+            format,
+            kind: "rcsb",
+            name: ID,
+            title: sentence((j && j.struct && j.struct.title) || ""),
+            id: ID,
+            idLabel: "PDB ID",
+            detail,
+          };
+        }
+
+        async function exampleStructure(key, signal) {
+          const ex = EXAMPLES[key.toLowerCase()];
+          if (!ex) throw new NotFound("example");
+          const resp = await request(new URL(ex.url, location.href).href, { signal });
+          if (!resp.ok) throw new Error("The bundled file could not be loaded (status " + resp.status + ").");
+          return {
+            data: await resp.text(),
+            format: "pdb",
+            kind: "example",
+            name: ex.name,
+            id: ex.file,
+            idLabel: "File",
+          };
+        }
+
+        function sniffFormat(name, text) {
+          const m = String(name || "").toLowerCase().match(/\.([a-z0-9]+)$/);
+          if (m && EXT_FORMAT[m[1]]) return EXT_FORMAT[m[1]];
+          const head = text.slice(0, 4000);
+          if (/V2000|V3000|\$\$\$\$/.test(head)) return "sdf";
+          if (/@<TRIPOS>MOLECULE/i.test(head)) return "mol2";
+          if (/^data_/m.test(head) || /_atom_site\./.test(head)) return "cif";
+          if (/^(ATOM  |HETATM|HEADER|CRYST1|MODEL )/m.test(head)) return "pdb";
+          const lines = head.split(/\r?\n/);
+          if (/^\s*\d+\s*$/.test(lines[0]) && lines[2] && /^\s*[A-Za-z]{1,2}\s+-?\d/.test(lines[2])) return "xyz";
+          if (/^\s*\d+\s*$/.test(lines[1] || "")) return "gro";
+          return null;
+        }
+
+        // ---------------------------------------------------------------
+        // Library and viewer setup
+        // ---------------------------------------------------------------
+        function hasWebGL() {
+          try {
+            const c = document.createElement("canvas");
+            return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
+          } catch (e) {
+            return false;
+          }
+        }
+        function loadScript(url) {
+          return new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = url;
+            s.integrity = LIB_HASH;
+            s.crossOrigin = "anonymous";
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error("failed"));
+            document.head.appendChild(s);
+          });
+        }
+        async function ensureLibrary() {
+          if (typeof $3Dmol !== "undefined") return true;
+          for (const url of LIB_URLS.slice(1)) {
+            try {
+              await loadScript(url);
+              if (typeof $3Dmol !== "undefined") return true;
+            } catch (e) {}
+          }
           return false;
         }
-      }
 
-      function resolveBackground(value) {
-        if (value !== "page") return value;
-        return (
-          getComputedStyle(document.documentElement)
-            .getPropertyValue("--surface")
-            .trim() || "#132120"
-        );
-      }
+        function bgHex() {
+          return token({ page: "--surface", paper: "--paper", shade: "--surface-2", ink: "--ink", transparent: "--surface" }[prefs.bg] || "--surface");
+        }
+        function applyBackground() {
+          const el = $("viewer-3d");
+          el.style.background = "";
+          if (viewer) viewer.setBackgroundColor(bgHex(), prefs.bg === "transparent" ? 0 : 1);
+        }
+        function updateBackground() {
+          prefs.bg = $("bg-select").value;
+          store.set("prefs", prefs);
+          if (!viewer) return;
+          applyBackground();
+          renderOverlays();
+        }
 
-      function initViewer() {
-        const container = document.getElementById("viewer-3d");
-        try {
-          viewer = $3Dmol.createViewer(container, {
-            backgroundColor: resolveBackground(
-              document.getElementById("bg-select").value,
-            ),
-            antialias: true,
+        function initViewer() {
+          const container = $("viewer-3d");
+          viewer = $3Dmol.createViewer(container, { backgroundColor: bgHex(), antialias: true });
+          applyBackground();
+          const refit = () => {
+            if (!viewer) return;
+            viewer.resize();
+            // Until the user moves the view, keep the molecule fitted to the new frame size.
+            if (model && !touched) fit();
+          };
+          ["pointerdown", "wheel", "touchstart"].forEach((ev) => container.addEventListener(ev, () => (touched = true), { passive: true }));
+          if ("ResizeObserver" in window) {
+            let raf = 0;
+            new ResizeObserver(() => {
+              cancelAnimationFrame(raf);
+              raf = requestAnimationFrame(refit);
+            }).observe(container);
+          } else window.addEventListener("resize", refit);
+          document.addEventListener("fullscreenchange", () => setTimeout(() => viewer && viewer.resize(), 50));
+          // Follow the page theme (mode and palette) when the background is tied to it.
+          const follow = () => {
+            requestAnimationFrame(() => {
+              if (!viewer) return;
+              applyBackground();
+              renderOverlays();
+            });
+          };
+          document.addEventListener("themechange", follow);
+          new MutationObserver(follow).observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["data-theme", "data-palette"],
           });
-        } catch (e) {
-          container.innerHTML =
-            '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--graphite);">Failed to initialize 3D viewer.</div>';
+          // Keyboard control of the view.
+          container.addEventListener("keydown", onViewerKey);
         }
-      }
 
-      async function searchMolecule() {
-        const query = document.getElementById("molecule-input").value.trim();
-        if (!query) return;
-        await loadMolecule(query);
-      }
-
-      async function loadMolecule(nameOrCid) {
-        if (!viewer) {
-          showNotification("3D viewer is not initialized");
-          return;
-        }
-        try {
-          viewer.clear();
-          const input = nameOrCid.toString().trim();
-
-          // Check if SMILES string (contains C, N, O, S, P, H, F, Cl, Br, I or digits, parentheses, =, #, +)
-          const isSMILES = /^[CNOPSBrFIcl@\[\]\(\)=#\-\+\d]+$/.test(input);
-
-          let cid = input;
-          let smiles = null;
-
-          if (
-            isSMILES ||
-            input.includes("=") ||
-            input.includes("#") ||
-            input.includes("(")
-          ) {
-            // Try to convert SMILES to CID
-            try {
-              const converterUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/${encodeURIComponent(input)}/cids/JSON`;
-              const convResp = await fetch(converterUrl);
-              if (convResp.ok) {
-                const convData = await convResp.json();
-                cid = convData.IdentifierList.CID[0];
-              } else {
-                throw new Error("SMILES not found in PubChem");
-              }
-            } catch (e) {
-              showNotification(
-                "Could not convert SMILES to molecule. Using direct SDF fetch.",
-              );
-            }
-          } else if (isNaN(parseInt(input))) {
-            // Try to get CID from name
-            const searchUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(input)}/cids/JSON`;
-            const searchResp = await fetch(searchUrl);
-            if (!searchResp.ok) throw new Error("Molecule not found");
-            const searchData = await searchResp.json();
-            cid = searchData.IdentifierList.CID[0];
-          }
-
-          // Get 3D structure
-          const sdfUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/SDF?record_type=3d`;
-          const sdfResp = await fetch(sdfUrl);
-
-          let sdfData;
-          if (sdfResp.ok) {
-            sdfData = await sdfResp.text();
-          } else {
-            // Fallback to 2D if 3D not available
-            const sdf2dUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/SDF`;
-            const sdf2dResp = await fetch(sdf2dUrl);
-            if (!sdf2dResp.ok) throw new Error("Could not fetch structure");
-            sdfData = await sdf2dResp.text();
-          }
-
-          currentModel = viewer.addModel(sdfData, "sdf");
-          updateStyle();
-          viewer.zoomTo();
+        // Fit the structure to the frame. 3Dmol sizes to the frame height, so a
+        // portrait frame needs an extra step back to keep the sides in view.
+        function fit() {
+          if (!viewer || !model) return;
+          viewer.zoomTo({}, 0);
+          const a = viewer.getWidth() / Math.max(1, viewer.getHeight());
+          if (a < 1) viewer.zoom(Math.max(0.35, a * 0.95), 0);
           viewer.render();
+        }
 
-          // Get compound info
-          const infoUrl = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/property/MolecularFormula,MolecularWeight,IUPACName/JSON`;
-          const infoResp = await fetch(infoUrl);
-          if (infoResp.ok) {
-            const infoData = await infoResp.json();
-            const props = infoData.PropertyTable.Properties[0];
-            document.getElementById("info-name").textContent =
-              nameOrCid.charAt(0).toUpperCase() + nameOrCid.slice(1);
-            document.getElementById("info-formula").textContent =
-              props.MolecularFormula;
-            document.getElementById("info-mw").textContent =
-              Number(props.MolecularWeight).toFixed(2) + " g/mol";
-            document.getElementById("info-cid").textContent = cid;
-            document.getElementById("molecule-info").style.display = "block";
+        function onViewerKey(e) {
+          if (!viewer || e.altKey || e.ctrlKey || e.metaKey) return;
+          const k = e.key;
+          const step = e.shiftKey ? 25 : 10;
+          if (/^(Arrow|\+|=|-|_)/.test(k)) touched = true;
+          if (k === "ArrowLeft") viewer.rotate(-step, "y");
+          else if (k === "ArrowRight") viewer.rotate(step, "y");
+          else if (k === "ArrowUp") viewer.rotate(-step, "x");
+          else if (k === "ArrowDown") viewer.rotate(step, "x");
+          else if (k === "+" || k === "=") viewer.zoom(1.2);
+          else if (k === "-" || k === "_") viewer.zoom(1 / 1.2);
+          else if (k === "0") resetView();
+          else if (k === "s" || k === "S") toggleSpin();
+          else if (k === "Escape") clearPicks();
+          else return;
+          e.preventDefault();
+        }
+
+        // ---------------------------------------------------------------
+        // Analysis of the parsed atoms
+        // ---------------------------------------------------------------
+        function analyze(list, format) {
+          const m = {
+            atomCount: list.length, counts: {}, waterCount: 0, hasH: false, backbone: 0,
+            chains: new Set(), resiMin: Infinity, resiMax: -Infinity, bMin: Infinity, bMax: -Infinity,
+            serialNumbers: /^(pdb|pqr|cif)$/.test(format),
+          };
+          for (const a of list) {
+            const el = normEl(a.elem);
+            if (a.resn && WATER.indexOf(a.resn) >= 0) {
+              if (el !== "H" && el !== "D") m.waterCount++;
+              continue;
+            }
+            if (el) m.counts[el] = (m.counts[el] || 0) + 1;
+            if (el === "H" || el === "D") m.hasH = true;
+            if (!a.hetflag && (a.atom === "CA" || a.atom === "P")) m.backbone++;
+            if (a.chain && String(a.chain).trim()) m.chains.add(String(a.chain).trim());
+            if (typeof a.resi === "number") {
+              if (a.resi < m.resiMin) m.resiMin = a.resi;
+              if (a.resi > m.resiMax) m.resiMax = a.resi;
+            }
+            if (typeof a.b === "number" && isFinite(a.b)) {
+              if (a.b < m.bMin) m.bMin = a.b;
+              if (a.b > m.bMax) m.bMax = a.b;
+            }
           }
-        } catch (error) {
-          showNotification("Error loading molecule: " + error.message);
+          m.polymer = m.backbone >= 4;
+          m.hasB = isFinite(m.bMin) && m.bMax - m.bMin > 1e-6;
+          if (!m.hasB) {
+            m.bMin = 0;
+            m.bMax = 1;
+          }
+          if (!isFinite(m.resiMin)) {
+            m.resiMin = 0;
+            m.resiMax = 1;
+          }
+          m.hasWater = m.waterCount > 0;
+          m.cell = !!(model && model.getCrystData && model.getCrystData());
+          return m;
         }
-      }
-
-      function updateStyle() {
-        if (!viewer || !currentModel) return;
-
-        const style = document.getElementById("style-select").value;
-        const colorScheme = document.getElementById("color-select").value;
-
-        viewer.setStyle({}, {});
-
-        const styleObj = {};
-        if (colorScheme === "element") {
-          styleObj.colorscheme = "Jmol";
-        } else if (colorScheme === "spectrum") {
-          styleObj.colorscheme = "spectrum";
-        } else if (colorScheme === "chain") {
-          styleObj.colorscheme = "chain";
-        } else if (colorScheme === "ss") {
-          styleObj.colorscheme = "ssJmol";
+        function atomNo(a) {
+          return meta && meta.serialNumbers && a.serial != null ? a.serial : a.index + 1;
         }
-
-        switch (style) {
-          case "stick":
-            viewer.setStyle({}, { stick: { ...styleObj, radius: 0.15 } });
-            break;
-          case "sphere":
-            viewer.setStyle({}, { sphere: { ...styleObj, scale: 0.3 } });
-            break;
-          case "line":
-            viewer.setStyle({}, { line: styleObj });
-            break;
-          case "cartoon":
-            viewer.setStyle(
-              {},
-              { cartoon: styleObj, stick: { radius: 0.1, ...styleObj } },
-            );
-            break;
-          case "cross":
-            viewer.setStyle({}, { cross: { ...styleObj, linewidth: 2 } });
-            break;
+        function describeAtom(a) {
+          const el = normEl(a.elem);
+          let s = "Atom " + atomNo(a) + ": " + (a.atom && a.atom !== el ? a.atom + " (" : "") + (ELEMENT_NAMES[el] || el) + (a.atom && a.atom !== el ? ")" : "");
+          if (a.resn && a.resi != null) {
+            s += ", residue " + a.resn + " " + a.resi;
+            if (a.chain && String(a.chain).trim()) s += ", chain " + String(a.chain).trim();
+          }
+          return s + ", at " + [a.x, a.y, a.z].map((v) => v.toFixed(2)).join(", ") + " Å";
         }
 
-        viewer.render();
-      }
-
-      function updateBackground() {
-        if (!viewer) return;
-        if (!viewer) return;
-        const bg = resolveBackground(document.getElementById("bg-select").value);
-        viewer.setBackgroundColor(bg);
-      }
-
-      function resetView() {
-        if (!viewer) return;
-        viewer.zoomTo();
-        viewer.spin(false);
-        isSpinning = false;
-        viewer.render();
-      }
-
-      function updateSpinSpeed() {
-        if (!viewer) return;
-        spinSpeed = parseInt(document.getElementById("spin-speed").value);
-        if (isSpinning) {
-          viewer.spin(spinSpeed > 0, {
-            x: 0,
-            y: 1,
-            z: 0,
-            speed: spinSpeed * 0.5,
+        // ---------------------------------------------------------------
+        // Style
+        // ---------------------------------------------------------------
+        function resolvedStyle() {
+          let st = prefs.style;
+          if (st === "auto") st = meta && meta.polymer ? "cartoon" : "ballstick";
+          if (st === "cartoon" && meta && !meta.polymer) st = "stick";
+          return st;
+        }
+        function resolvedColor(st) {
+          let c = prefs.color;
+          if (c === "auto") {
+            if (meta && meta.polymer && st === "cartoon") c = meta.chains.size > 1 ? "chain" : "spectrum";
+            else c = "element";
+          }
+          if (meta) {
+            if ((c === "chain" || c === "residue" || c === "ss") && !meta.polymer) c = "element";
+            if (c === "bfactor" && !meta.hasB) c = "element";
+          }
+          return c;
+        }
+        function colorSpec(mode) {
+          switch (mode) {
+            case "chain":
+              return { colorscheme: "chain" };
+            case "residue":
+              return { colorscheme: "amino" };
+            case "ss":
+              return { colorscheme: "ssJmol" };
+            case "spectrum":
+              return meta && meta.polymer
+                ? { colorscheme: { prop: "resi", gradient: "sinebow", min: meta.resiMin, max: meta.resiMax } }
+                : { colorscheme: { prop: "index", gradient: "sinebow", min: 0, max: Math.max(1, (meta ? meta.atomCount : 2) - 1) } };
+            case "bfactor":
+              // Blue is low (ordered), red is high (mobile).
+              return { colorscheme: { prop: "b", gradient: "rwb", min: meta.bMax, max: meta.bMin } };
+            case "single":
+              return { color: token("--nitrogen") };
+            default:
+              return { colorscheme: "Jmol" };
+          }
+        }
+        function visibleSel() {
+          const parts = [];
+          if (!prefs.h) parts.push({ not: { elem: "H" } }, { not: { elem: "D" } });
+          if (!prefs.water) parts.push({ not: { resn: WATER } });
+          if (!parts.length) return {};
+          return { and: parts };
+        }
+        function visibleAtoms() {
+          return atoms.filter((a) => {
+            const el = normEl(a.elem);
+            if (!prefs.h && (el === "H" || el === "D")) return false;
+            if (!prefs.water && a.resn && WATER.indexOf(a.resn) >= 0) return false;
+            return true;
           });
         }
-      }
 
-      function toggleSpin() {
-        if (!viewer) return;
-        isSpinning = !isSpinning;
-        if (isSpinning) {
-          viewer.spin(true, { x: 0, y: 1, z: 0, speed: spinSpeed * 0.5 });
-          showNotification("Auto-spin enabled");
-        } else {
-          viewer.spin(false);
-          showNotification("Auto-spin disabled");
+        function applyStyle() {
+          if (!viewer || !model) return;
+          const st = resolvedStyle();
+          const col = colorSpec(resolvedColor(st));
+          const bond = prefs.bond;
+          const size = prefs.sizes[st] != null ? prefs.sizes[st] : 0.3;
+          viewer.setStyle({}, {});
+          switch (st) {
+            case "ballstick":
+              viewer.setStyle({}, { stick: Object.assign({ radius: bond }, col), sphere: Object.assign({ scale: size }, col) });
+              break;
+            case "sphere":
+              viewer.setStyle({}, { sphere: Object.assign({ scale: size }, col) });
+              break;
+            case "line":
+              viewer.setStyle({}, { line: Object.assign({ linewidth: 2 }, col) });
+              break;
+            case "cross":
+              viewer.setStyle({}, { cross: Object.assign({ linewidth: 2 }, col) });
+              break;
+            case "cartoon":
+              viewer.setStyle({}, { cartoon: Object.assign({}, col) });
+              // Ligands and ions are not part of the ribbon: draw them as sticks and small spheres.
+              viewer.addStyle({ hetflag: true }, { stick: { radius: bond, colorscheme: "Jmol" } });
+              viewer.addStyle({ hetflag: true, bonds: 0 }, { sphere: { scale: 0.25, colorscheme: "Jmol" } });
+              break;
+            default:
+              viewer.setStyle({}, { stick: Object.assign({ radius: bond }, col) });
+          }
+          if (!prefs.h) viewer.setStyle({ elem: ["H", "D"] }, {});
+          if (!prefs.water) viewer.setStyle({ resn: WATER }, {});
+
+          // Surface
+          viewer.removeAllSurfaces();
+          if (prefs.surface) {
+            if (meta.atomCount > MAX_SURFACE_ATOMS) {
+              showNotification("Surfaces are limited to " + fmt(MAX_SURFACE_ATOMS) + " atoms.");
+            } else {
+              const stype = $3Dmol.SurfaceType[prefs.surfaceType] != null ? $3Dmol.SurfaceType[prefs.surfaceType] : $3Dmol.SurfaceType.MS;
+              const sel = visibleSel();
+              const seq = loadSeq;
+              const surfCol = Object.assign({ opacity: prefs.opacity }, col);
+              try {
+                const p = viewer.addSurface(stype, surfCol, sel, sel);
+                if (p && p.then)
+                  p.then(() => {
+                    if (seq === loadSeq && viewer) viewer.render();
+                  }).catch(() => {});
+              } catch (e) {
+                showNotification("This surface could not be built.");
+              }
+            }
+          }
+          viewer.render();
         }
-      }
 
-      function takeScreenshot() {
-        if (!viewer) return;
-        const canvas = viewer.canvas;
-        const link = document.createElement("a");
-        link.download = "molecule-" + Date.now() + ".png";
-        link.href = canvas.toDataURL("image/png");
-        link.click();
-        showNotification("Screenshot saved!");
-      }
+        function syncControls() {
+          const st = resolvedStyle();
+          $("style-select").value = prefs.style;
+          $("color-select").value = prefs.color;
+          $("bg-select").value = prefs.bg;
+          $("show-h").checked = prefs.h;
+          $("show-water").checked = prefs.water;
+          $("label-mode").value = prefs.labels;
+          $("surface-toggle").checked = prefs.surface;
+          $("surface-type").value = prefs.surfaceType;
+          $("surface-opacity").value = prefs.opacity;
+          $("bond-size").value = prefs.bond;
+          $("atom-size").value = prefs.sizes[st] != null ? prefs.sizes[st] : 0.3;
+          $("spin-speed").value = prefs.spin;
+          $("export-scale").value = prefs.scale;
+          $("export-transparent").checked = prefs.transparent;
+          $("surface-opts").hidden = !prefs.surface;
+          setText("atom-size-out", Number($("atom-size").value).toFixed(2));
+          setText("bond-size-out", Number($("bond-size").value).toFixed(2));
+          setText("surface-opacity-out", Number(prefs.opacity).toFixed(2));
+          setText("spin-speed-out", prefs.spin === 0 ? "off" : String(prefs.spin));
+          const hasAtoms = st === "ballstick" || st === "sphere";
+          const hasBonds = st === "ballstick" || st === "stick" || st === "cartoon";
+          $("atom-size").disabled = !hasAtoms;
+          $("bond-size").disabled = !hasBonds;
 
-      function showNotification(message) {
-        const existing = document.querySelector(".notification-toast");
-        if (existing) existing.remove();
+          // Availability that depends on the structure on screen.
+          const m = meta;
+          $("show-h").disabled = !!m && !m.hasH;
+          $("show-water").disabled = !!m && !m.hasWater;
+          $("show-cell").disabled = !!m && !m.cell;
+          const opt = (sel, val) => $(sel).querySelector('option[value="' + val + '"]');
+          const polymerOnly = !!m && !m.polymer;
+          ["chain", "residue", "ss"].forEach((v) => (opt("color-select", v).disabled = polymerOnly));
+          opt("color-select", "bfactor").disabled = !!m && !m.hasB;
+          opt("style-select", "cartoon").disabled = polymerOnly;
+          opt("label-mode", "residue").disabled = polymerOnly;
 
-        const toast = document.createElement("div");
-        toast.className = "notification-toast";
-        toast.textContent = message;
-        toast.style.cssText =
-          "position:fixed;bottom:20px;right:20px;background:var(--surface);color:var(--ink);border:1px solid var(--rule);padding:12px 24px;border-radius:var(--r-m);box-shadow:var(--lift);z-index:9999;animation:fadeIn 0.3s ease";
-        document.body.appendChild(toast);
-        setTimeout(() => toast.remove(), 3000);
-      }
+          const notes = [];
+          if (m && prefs.style === "cartoon" && !m.polymer) notes.push("Cartoon needs a protein or nucleic acid. Showing sticks.");
+          setNote("style-note", notes.join(" "));
+          const cn = [];
+          if (m && !m.polymer && ["chain", "residue", "ss"].indexOf(prefs.color) >= 0) cn.push("That colour needs a protein or nucleic acid. Showing element colours.");
+          if (m && !m.hasB && prefs.color === "bfactor") cn.push("This file has no B-factors. Showing element colours.");
+          setNote("color-note", cn.join(" "));
+          if (m && !m.hasH) $("show-h").parentElement.title = "This file has no hydrogen atoms.";
+        }
+        function setNote(id, text) {
+          const el = $(id);
+          el.textContent = text;
+          el.hidden = !text;
+        }
+
+        function readControls() {
+          prefs.style = $("style-select").value;
+          prefs.color = $("color-select").value;
+          prefs.h = $("show-h").checked;
+          prefs.water = $("show-water").checked;
+          prefs.labels = $("label-mode").value;
+          prefs.surface = $("surface-toggle").checked;
+          prefs.surfaceType = $("surface-type").value;
+          prefs.opacity = Number($("surface-opacity").value);
+          prefs.bond = Number($("bond-size").value);
+          prefs.transparent = $("export-transparent").checked;
+          prefs.scale = $("export-scale").value;
+          store.set("prefs", prefs);
+        }
+
+        function updateStyle() {
+          readControls();
+          syncControls();
+          if (!viewer || !model) return;
+          applyStyle();
+          renderOverlays();
+        }
+
+        // ---------------------------------------------------------------
+        // Overlays: labels, picked atoms, measurements
+        // ---------------------------------------------------------------
+        function labelStyle(extra) {
+          return Object.assign(
+            {
+              fontSize: 12,
+              font: "Hanken Grotesk, sans-serif",
+              fontColor: token("--ink"),
+              backgroundColor: token("--surface"),
+              backgroundOpacity: 0.82,
+              borderColor: token("--rule-strong"),
+              borderThickness: 1,
+              showBackground: true,
+              inFront: true,
+            },
+            extra
+          );
+        }
+        function clearOverlays() {
+          if (!viewer) return;
+          try {
+            if (model) viewer.removeUnitCell(model);
+          } catch (e) {}
+          viewer.removeAllLabels();
+          viewer.removeAllShapes();
+        }
+        function renderOverlays() {
+          if (!viewer || !model) return;
+          clearOverlays();
+          drawCell();
+          drawAtomLabels();
+          drawPicks();
+          viewer.render();
+        }
+        function drawCell() {
+          // The unit cell is a set of shapes, so it is redrawn with the other overlays.
+          try {
+            if ($("show-cell").checked && meta && meta.cell) viewer.addUnitCell(model);
+          } catch (e) {}
+        }
+        function drawAtomLabels() {
+          const mode = prefs.labels;
+          setNote("label-note", "");
+          if (mode === "none") return;
+          let list;
+          if (mode === "residue") {
+            list = visibleAtoms().filter((a) => !a.hetflag && (a.atom === "CA" || a.atom === "P"));
+          } else list = visibleAtoms();
+          if (list.length > MAX_LABELS) {
+            setNote("label-note", "Too many atoms to label (" + fmt(list.length) + "). Labels are limited to " + MAX_LABELS + ". Hide hydrogens or water, or open a smaller structure.");
+            return;
+          }
+          for (const a of list) {
+            const el = normEl(a.elem);
+            let text;
+            if (mode === "element") text = el;
+            else if (mode === "number") text = String(atomNo(a));
+            else if (mode === "name") text = a.atom || el;
+            else text = (a.resn || "") + " " + (a.resi != null ? a.resi : "");
+            viewer.addLabel(text, labelStyle({ position: { x: a.x, y: a.y, z: a.z }, fontSize: 11, backgroundOpacity: 0.6, borderThickness: 0 }));
+          }
+        }
+
+        // Geometry
+        const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+        const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+        const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+        const len = (a) => Math.sqrt(dot(a, a));
+        const scale = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+        const add = (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+        const mid = (a, b) => scale(add(a, b), 0.5);
+        const dist = (a, b) => len(sub(a, b));
+        function angleDeg(a, b, c) {
+          const u = sub(a, b);
+          const v = sub(c, b);
+          const k = dot(u, v) / (len(u) * len(v));
+          return (Math.acos(Math.max(-1, Math.min(1, k))) * 180) / Math.PI;
+        }
+        function dihedralDeg(a, b, c, d) {
+          const b1 = sub(b, a);
+          const b2 = sub(c, b);
+          const b3 = sub(d, c);
+          const n1 = cross(b1, b2);
+          const n2 = cross(b2, b3);
+          const m1 = cross(n1, scale(b2, 1 / len(b2)));
+          const x = dot(n1, n2);
+          const y = dot(m1, n2);
+          return (-Math.atan2(y, x) * 180) / Math.PI;
+        }
+
+        function measurements() {
+          const out = [];
+          const p = picks;
+          for (let i = 0; i + 1 < p.length; i++) {
+            out.push({ kind: "d", text: "Distance " + (i + 1) + "–" + (i + 2) + ": " + dist(p[i], p[i + 1]).toFixed(3) + " Å", a: p[i], b: p[i + 1], value: dist(p[i], p[i + 1]).toFixed(3) + " Å" });
+          }
+          for (let i = 0; i + 2 < p.length; i++) {
+            const v = angleDeg(p[i], p[i + 1], p[i + 2]);
+            out.push({ kind: "a", text: "Angle " + (i + 1) + "–" + (i + 2) + "–" + (i + 3) + ": " + v.toFixed(1) + "°", at: p[i + 1], from: p[i], to: p[i + 2], value: v.toFixed(1) + "°" });
+          }
+          if (p.length === 4) {
+            const v = dihedralDeg(p[0], p[1], p[2], p[3]);
+            out.push({ kind: "t", text: "Dihedral 1–2–3–4: " + v.toFixed(1) + "°", at: mid(p[1], p[2]), value: v.toFixed(1) + "°" });
+          }
+          return out;
+        }
+
+        function drawPicks() {
+          if (!picks.length) return;
+          const hi = token("--nitrogen");
+          picks.forEach((a, i) => {
+            viewer.addSphere({ center: { x: a.x, y: a.y, z: a.z }, radius: 0.55, color: hi, alpha: 0.45 });
+            viewer.addLabel(String(i + 1), labelStyle({ position: { x: a.x, y: a.y, z: a.z }, fontSize: 13, backgroundColor: hi, fontColor: token("--on-nitrogen"), borderThickness: 0 }));
+          });
+          for (const m of measurements()) {
+            if (m.kind === "d") {
+              const spec = { start: { x: m.a.x, y: m.a.y, z: m.a.z }, end: { x: m.b.x, y: m.b.y, z: m.b.z }, radius: 0.04, color: hi, dashed: true, dashLength: 0.25, gapLength: 0.15, fromCap: 1, toCap: 1 };
+              try {
+                viewer.addCylinder(spec);
+              } catch (e) {
+                viewer.addLine({ start: spec.start, end: spec.end, color: hi, dashed: true });
+              }
+              viewer.addLabel(m.value, labelStyle({ position: mid(m.a, m.b) }));
+            } else if (m.kind === "a") {
+              const u = sub(m.from, m.at);
+              const w = sub(m.to, m.at);
+              const bis = add(scale(u, 1 / len(u)), scale(w, 1 / len(w)));
+              const l = len(bis) || 1;
+              viewer.addLabel(m.value, labelStyle({ position: add(m.at, scale(bis, 0.9 / l)) }));
+            } else {
+              viewer.addLabel(m.value, labelStyle({ position: m.at, borderColor: hi }));
+            }
+          }
+        }
+
+        function updatePickUI() {
+          const list = $("pick-list");
+          list.innerHTML = "";
+          if (!picks.length) {
+            const li = document.createElement("li");
+            li.className = "mv-list-empty";
+            li.textContent = "No atoms picked.";
+            list.appendChild(li);
+          } else {
+            picks.forEach((a, i) => {
+              const li = document.createElement("li");
+              li.textContent = describeAtom(a).replace(/^Atom /, i + 1 + ". Atom ");
+              list.appendChild(li);
+            });
+          }
+          const ml = $("measure-list");
+          ml.innerHTML = "";
+          for (const m of measurements()) {
+            const li = document.createElement("li");
+            li.textContent = m.text;
+            ml.appendChild(li);
+          }
+        }
+        function togglePick(a) {
+          const i = picks.findIndex((p) => p.index === a.index);
+          if (i >= 0) picks.splice(i, 1);
+          else {
+            if (picks.length >= 4) picks = [];
+            picks.push(a);
+          }
+          updatePickUI();
+          renderOverlays();
+          setReadout(picks.length ? describeAtom(picks[picks.length - 1]) : "");
+        }
+        function clearPicks() {
+          if (!picks.length) return;
+          picks = [];
+          updatePickUI();
+          renderOverlays();
+        }
+        function pickByNumber() {
+          const raw = $("pick-number").value.trim();
+          if (!raw) return;
+          if (!model) {
+            showNotification("Load a structure first.");
+            return;
+          }
+          if (!numberMap) {
+            numberMap = new Map();
+            for (const a of atoms) if (!numberMap.has(atomNo(a))) numberMap.set(atomNo(a), a);
+          }
+          const a = numberMap.get(Number(raw));
+          if (!a) {
+            showNotification("No atom numbered " + raw + " in this structure.");
+            return;
+          }
+          if (picks.findIndex((p) => p.index === a.index) < 0) togglePick(a);
+          $("pick-number").value = "";
+        }
+
+        // ---------------------------------------------------------------
+        // Mounting a structure in the viewer
+        // ---------------------------------------------------------------
+        function mount(data, format) {
+          stopFrames();
+          model = null;
+          atoms = [];
+          viewer.removeAllModels();
+          viewer.removeAllSurfaces();
+          viewer.removeAllLabels();
+          viewer.removeAllShapes();
+          const opts = { keepH: true };
+          if (format === "pdb" || format === "sdf" || format === "xyz") {
+            opts.multimodel = true;
+            opts.frames = true;
+          }
+          let m;
+          try {
+            m = viewer.addModel(data, format, opts);
+          } catch (e) {
+            throw new Error("The file could not be parsed as " + format.toUpperCase() + ".");
+          }
+          const list = m.selectedAtoms({});
+          if (!list.length) {
+            viewer.removeAllModels();
+            throw new Error("No atoms were found in this " + format.toUpperCase() + " data.");
+          }
+          model = m;
+          atoms = list;
+          numberMap = null;
+          picks = [];
+          const mt = analyze(list, format);
+          meta = mt;
+          return mt;
+        }
+
+        function wireInteraction() {
+          viewer.setClickable({}, true, (atom) => togglePick(atom));
+          if (atoms.length <= MAX_HOVER_ATOMS) {
+            viewer.setHoverable(
+              {},
+              true,
+              (atom) => setReadout(describeAtom(atom)),
+              () => setReadout(picks.length ? describeAtom(picks[picks.length - 1]) : "")
+            );
+          }
+        }
+
+        function updateFrameUI() {
+          const n = viewer && model ? viewer.getNumFrames() : 1;
+          const wrap = $("frame-wrap");
+          wrap.hidden = !(n > 1);
+          const r = $("frame-range");
+          r.max = String(Math.max(1, n));
+          r.value = String(Math.min(Number(r.value) || 1, n));
+          setText("frame-label", r.value + " / " + n);
+        }
+        function setFrame(i) {
+          if (!viewer || !model) return;
+          const n = viewer.getNumFrames();
+          const idx = ((i % n) + n) % n;
+          const res = viewer.setFrame(idx);
+          const done = () => {
+            atoms = model.selectedAtoms({});
+            numberMap = null;
+            picks = [];
+            updatePickUI();
+            $("frame-range").value = String(idx + 1);
+            setText("frame-label", idx + 1 + " / " + n);
+            renderOverlays();
+          };
+          if (res && res.then) res.then(done);
+          else done();
+        }
+        function stopFrames() {
+          clearInterval(frameTimer);
+          frameTimer = null;
+          const b = $("frame-play");
+          if (b) {
+            b.setAttribute("aria-pressed", "false");
+            b.textContent = "Play";
+          }
+        }
+
+        function updateInfo(res, mt) {
+          $("molecule-info").hidden = false;
+          setText("info-name", res.name || "Structure");
+          setText("info-id-label", res.idLabel || "ID");
+          setText("info-cid", res.id || "-");
+          const fEl = $("info-formula");
+          fEl.textContent = "";
+          let note = "";
+          if (res.formula) {
+            fEl.appendChild(formulaFragment(res.formula));
+          } else if (mt && Object.keys(mt.counts).length) {
+            fEl.appendChild(formulaFragment(hillFormula(mt.counts)));
+            if (!mt.hasH && mt.counts.C) note = " (no hydrogens in file)";
+            if (note) fEl.appendChild(document.createTextNode(note));
+          } else fEl.textContent = "not available";
+          let mw = res.mw;
+          if (mw == null && mt) mw = weightOf(mt.counts);
+          setText("info-mw", fmtMW(mw));
+          let atomText = mt ? fmt(mt.atomCount) : "not counted";
+          if (mt && mt.hasWater) atomText += " (" + fmt(mt.waterCount) + " waters)";
+          setText("info-atoms", atomText);
+          // Source and honesty line.
+          const src = $("info-source");
+          src.textContent = "";
+          const strong = (t) => {
+            const s = document.createElement("strong");
+            s.textContent = t;
+            return s;
+          };
+          if (res.kind === "pubchem") {
+            src.append(strong("PubChem. "));
+            src.append(
+              res.flat
+                ? "PubChem has no 3D conformer for this compound, so this is its flat 2D record and every atom sits in one plane."
+                : "This 3D shape is a conformer computed by PubChem, not a measured structure."
+            );
+            if (res.iupac) src.append(" IUPAC name: " + res.iupac + ".");
+          } else if (res.kind === "rcsb") {
+            src.append(strong("RCSB Protein Data Bank. "));
+            src.append("Experimental model" + (res.detail ? " (" + res.detail + ")" : "") + ". Hydrogens are usually not included.");
+            if (res.title) src.append(" Entry title: " + res.title + (/[.!?]$/.test(res.title) ? "" : "."));
+          } else if (res.kind === "file") {
+            src.append(strong("Local file. "));
+            src.append(res.id + " (" + res.format.toUpperCase() + "). It was read in your browser and not uploaded.");
+          } else {
+            src.append(strong("Bundled file. "));
+            src.append("A small experimental ligand structure shipped with this site.");
+          }
+          $("structure-btn").disabled = !res.data;
+          $("share-btn").disabled = !res.query;
+        }
+
+        async function present(res, seq) {
+          if (seq !== loadSeq) return;
+          if (!viewer) {
+            state = res;
+            updateInfo(res, null);
+            return;
+          }
+          const prev = state;
+          let mt;
+          try {
+            mt = mount(res.data, res.format);
+          } catch (e) {
+            if (prev && prev.data) {
+              try {
+                meta = null;
+                mount(prev.data, prev.format);
+                meta = prev.meta;
+                applyStyle();
+                renderOverlays();
+                wireInteraction();
+              } catch (_) {}
+            }
+            throw e;
+          }
+          res.meta = mt;
+          state = res;
+          hideViewerMessage();
+          syncControls();
+          wireInteraction();
+          applyStyle();
+          renderOverlays();
+          touched = false;
+          fit();
+          updatePickUI();
+          updateFrameUI();
+          updateInfo(res, mt);
+          setReadout("");
+        }
+
+        // ---------------------------------------------------------------
+        // Loading entry points
+        // ---------------------------------------------------------------
+        function recentAdd(q, label) {
+          const list = store.get("recent", []).filter((r) => r.q !== q);
+          list.unshift({ q, label });
+          store.set("recent", list.slice(0, 8));
+          renderRecent();
+        }
+        function setHash(q) {
+          try {
+            const url = location.pathname + location.search + (q ? "#q=" + encodeURIComponent(q) : "");
+            history.replaceState(null, "", url);
+          } catch (e) {}
+        }
+        function failMessage(e, q, plan) {
+          if (e instanceof NotFound) {
+            const kinds = plan.map((p) => p[0]);
+            if (kinds[0] === "pdb" || kinds.indexOf("pdb") >= 0)
+              return 'No match for "' + q + '" in the PDB or PubChem. Check the ID or name.';
+            if (kinds[0] === "example") return "That example does not exist.";
+            if (kinds[0] === "smiles" || (kinds.length > 1 && kinds[1] === "smiles"))
+              return 'PubChem has no record of "' + q + '". The viewer shows structures PubChem or RCSB already hold, or files you open. Try a name or CID.';
+            if (kinds[0] === "cid") return "PubChem has no compound with CID " + q + ".";
+            return 'PubChem has no compound called "' + q + '". Check the spelling, or try a CID, a SMILES string or a PDB ID.';
+          }
+          if (e && e.name === "AbortError") return "The request took too long and was stopped. Check your connection and try again.";
+          return (e && e.message) || "Something went wrong while loading.";
+        }
+
+        async function loadMolecule(nameOrCid) {
+          const input = String(nameOrCid == null ? "" : nameOrCid).replace(/\s+/g, " ").trim();
+          if (!input) return;
+          const { query, plan } = classify(input);
+          lastQuery = input;
+          if (loadCtl) loadCtl.abort();
+          const ctl = new AbortController();
+          loadCtl = ctl;
+          const seq = ++loadSeq;
+          $("molecule-input").value = input;
+          setStatus("loading", "Looking up " + input + "...");
+          let result = null;
+          let lastErr = null;
+          try {
+            for (const [kind, value] of plan) {
+              try {
+                if (kind === "pdb") {
+                  result = await rcsbStructure(value, ctl.signal, (got, total) =>
+                    seq === loadSeq && setStatus("loading", "Downloading " + value.toUpperCase() + ": " + (total ? Math.round((got / total) * 100) + "%" : (got / 1048576).toFixed(1) + " MB"))
+                  );
+                } else if (kind === "example") result = await exampleStructure(value, ctl.signal);
+                else result = await pubchemStructure(kind, value, ctl.signal);
+                break;
+              } catch (e) {
+                if (e && e.name === "AbortError" && ctl.signal.aborted && seq !== loadSeq) return;
+                if (e instanceof NotFound) {
+                  lastErr = e;
+                  continue;
+                }
+                throw e;
+              }
+            }
+            if (seq !== loadSeq) return;
+            if (!result) throw lastErr || new NotFound("none");
+            result.query = query;
+            setStatus("loading", "Drawing " + result.name + "...");
+            await present(result, seq);
+            if (seq !== loadSeq) return;
+            let done = result.flat ? "Showing the flat 2D record of " + result.name + ". PubChem has no 3D shape for it." : "Showing " + result.name + ".";
+            if (!viewer) {
+              setStatus("error", "Fetched " + result.name + ", but the 3D view is unavailable (" + viewerProblem + "). You can still download the structure file.");
+              setHash(query);
+              return;
+            }
+            if (result.via === "smiles" && !/^smiles:/i.test(input)) done += ' Read "' + input + '" as a SMILES string. Add the prefix name: to search by name instead.';
+            setStatus("ok", done);
+            setHash(query);
+            recentAdd(query, result.name);
+            document.title = result.name + " in 3D | Shuvam Banerji Seal";
+          } catch (e) {
+            if (seq !== loadSeq) return;
+            if (e && e.name === "AbortError" && !ctl.signal.aborted) {
+              setStatus("error", failMessage(e, input, plan), true);
+              return;
+            }
+            if (e && e.name === "AbortError") return;
+            setStatus("error", failMessage(e, input, plan), !(e instanceof NotFound));
+            if (!viewer && state) showNotification("The viewer is unavailable, but you can still download the structure.");
+          }
+        }
+
+        function searchMolecule() {
+          const q = $("molecule-input").value.trim();
+          if (!q) {
+            setStatus("error", "Type a name, CID, SMILES or PDB ID first.");
+            $("molecule-input").focus();
+            return Promise.resolve();
+          }
+          return loadMolecule(q);
+        }
+
+        async function openFile(file) {
+          if (!file) return;
+          if (file.size > MAX_FILE_MB * 1048576) {
+            setStatus("error", file.name + " is " + fmt(file.size / 1048576) + " MB. Files above " + MAX_FILE_MB + " MB are too large for the browser viewer.");
+            return;
+          }
+          if (loadCtl) loadCtl.abort();
+          const seq = ++loadSeq;
+          setStatus("loading", "Reading " + file.name + "...");
+          try {
+            const text = await file.text();
+            if (seq !== loadSeq) return;
+            const format = sniffFormat(file.name, text);
+            if (!format) throw new Error("Could not tell what kind of file " + file.name + " is. Supported: PDB, SDF, MOL, MOL2, XYZ, CIF, PQR, GRO, CUBE.");
+            const base = file.name.replace(/\.[^.]+$/, "");
+            const res = { data: text, format, kind: "file", name: base, id: file.name, idLabel: "File", query: "" };
+            await present(res, seq);
+            if (seq !== loadSeq) return;
+            setStatus("ok", "Showing " + file.name + ".");
+            setHash("");
+            document.title = base + " in 3D | Shuvam Banerji Seal";
+            $("molecule-input").value = "";
+            lastQuery = "";
+          } catch (e) {
+            if (seq !== loadSeq) return;
+            setStatus("error", e.message || "The file could not be opened.");
+          }
+        }
+
+        // ---------------------------------------------------------------
+        // Actions: view, export
+        // ---------------------------------------------------------------
+        function resetView() {
+          if (!viewer) return;
+          touched = false;
+          // Identity rotation, then fit the molecule to the frame.
+          viewer.setView([0, 0, 0, 0, 0, 0, 0, 1]);
+          fit();
+        }
+        function spinSpeedValue() {
+          return Number($("spin-speed").value) * 0.4;
+        }
+        function setSpin(on) {
+          if (!viewer) return;
+          spinning = on && Number($("spin-speed").value) > 0;
+          if (spinning) viewer.spin("y", spinSpeedValue());
+          else viewer.spin(false);
+          $("spin-btn").setAttribute("aria-pressed", String(spinning));
+        }
+        function toggleSpin() {
+          if (!viewer) return;
+          if (!spinning && Number($("spin-speed").value) === 0) {
+            $("spin-speed").value = "2";
+            prefs.spin = 2;
+            syncControls();
+          }
+          setSpin(!spinning);
+          showNotification(spinning ? "Spin on" : "Spin off");
+        }
+        function updateSpinSpeed() {
+          prefs.spin = Number($("spin-speed").value);
+          store.set("prefs", prefs);
+          setText("spin-speed-out", prefs.spin === 0 ? "off" : String(prefs.spin));
+          if (!viewer) return;
+          if (spinning) setSpin(prefs.spin > 0);
+        }
+
+        function download(href, name) {
+          const a = document.createElement("a");
+          a.href = href;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+        function takeScreenshot() {
+          if (!viewer || !model) {
+            showNotification("Load a structure first.");
+            return;
+          }
+          const want = Number($("export-scale").value);
+          const transparent = $("export-transparent").checked;
+          const canvas = viewer.getCanvas();
+          const cssMax = Math.max(viewer.getWidth(), viewer.getHeight());
+          const factor = want ? Math.max(1, Math.min(want, Math.floor(8192 / Math.max(1, cssMax)))) : 0;
+          const desc = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
+          let uri = null;
+          let pxW = 0;
+          let pxH = 0;
+          let overridden = false;
+          try {
+            if (transparent) viewer.setBackgroundColor(bgHex(), 0);
+            if (factor && desc && desc.configurable) {
+              Object.defineProperty(window, "devicePixelRatio", { configurable: true, get: () => factor });
+              overridden = true;
+            }
+            viewer.resize();
+            viewer.render();
+            uri = viewer.pngURI();
+            pxW = canvas.width;
+            pxH = canvas.height;
+          } catch (e) {
+            uri = null;
+          } finally {
+            if (overridden) Object.defineProperty(window, "devicePixelRatio", desc);
+            viewer.setBackgroundColor(bgHex(), prefs.bg === "transparent" ? 0 : 1);
+            viewer.resize();
+            viewer.render();
+          }
+          if (!uri) {
+            showNotification("The image could not be made.");
+            return;
+          }
+          download(uri, slug(state && state.name) + ".png");
+          showNotification("Saved a " + pxW + " by " + pxH + " pixel PNG");
+        }
+        function downloadStructure() {
+          if (!state || !state.data) return;
+          const blob = new Blob([state.data], { type: "text/plain" });
+          const url = URL.createObjectURL(blob);
+          const ext = FORMAT_EXT[state.format] || state.format;
+          let base = slug(state.name);
+          if (state.kind === "file") base = slug(state.name);
+          else if (state.kind === "rcsb") base = state.id.toLowerCase();
+          download(url, base + "." + ext);
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+          showNotification("Saved " + base + "." + ext);
+        }
+        async function copyLink() {
+          if (!state || !state.query) return;
+          const url = location.origin + location.pathname + "#q=" + encodeURIComponent(state.query);
+          try {
+            await navigator.clipboard.writeText(url);
+            showNotification("Link copied");
+          } catch (e) {
+            window.prompt("Copy this link", url);
+          }
+        }
+        function toggleFullscreen() {
+          const el = $("viewer-wrap");
+          if (document.fullscreenElement) document.exitFullscreen();
+          else if (el.requestFullscreen) el.requestFullscreen().catch(() => showNotification("Full screen is not available here."));
+          else showNotification("Full screen is not available in this browser.");
+        }
+
+        // ---------------------------------------------------------------
+        // Examples and recent
+        // ---------------------------------------------------------------
+        function chip(label, q) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "mv-chip";
+          b.dataset.q = q;
+          b.textContent = label;
+          return b;
+        }
+        function renderChips() {
+          const small = $("mv-chips-small");
+          SMALL.forEach(([l, q]) => small.appendChild(chip(l, q)));
+          const bio = $("mv-chips-bio");
+          BIO.forEach(([l, q]) => bio.appendChild(chip(l, q)));
+          renderRecent();
+        }
+        function renderRecent() {
+          const list = store.get("recent", []);
+          const box = $("mv-recent");
+          box.innerHTML = "";
+          $("mv-recent-group").hidden = list.length === 0;
+          list.forEach((r) => box.appendChild(chip(r.label || r.q, r.q)));
+          if (list.length) {
+            const c = document.createElement("button");
+            c.type = "button";
+            c.className = "mv-chip mv-chip-clear";
+            c.id = "mv-recent-clear";
+            c.textContent = "Clear recent";
+            box.appendChild(c);
+          }
+        }
+
+        // ---------------------------------------------------------------
+        // Wiring
+        // ---------------------------------------------------------------
+        function wire() {
+          $("mv-load-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            searchMolecule();
+          });
+          $("open-file-btn").addEventListener("click", () => $("file-input").click());
+          $("file-input").addEventListener("change", (e) => {
+            openFile(e.target.files[0]);
+            e.target.value = "";
+          });
+          $("mv-examples").addEventListener("click", (e) => {
+            const b = e.target.closest("button");
+            if (!b) return;
+            if (b.id === "mv-recent-clear") {
+              store.set("recent", []);
+              renderRecent();
+              return;
+            }
+            if (b.dataset.q) loadMolecule(b.dataset.q);
+          });
+          $("mv-retry").addEventListener("click", () => lastQuery && loadMolecule(lastQuery));
+
+          ["style-select", "color-select", "show-h", "show-water", "surface-toggle", "surface-type", "label-mode"].forEach((id) => $(id).addEventListener("change", updateStyle));
+          $("show-cell").addEventListener("change", (e) => {
+            updateStyle();
+            // The cell is larger than the atoms, so step back a little to keep it in view.
+            if (viewer && e.target.checked) viewer.zoom(0.75);
+          });
+          $("atom-size").addEventListener("input", (e) => {
+            const st = resolvedStyle();
+            if (st === "ballstick" || st === "sphere") prefs.sizes[st] = Number(e.target.value);
+            updateStyle();
+          });
+          ["bond-size", "surface-opacity"].forEach((id) => $(id).addEventListener("input", updateStyle));
+          $("bg-select").addEventListener("change", updateBackground);
+          $("spin-speed").addEventListener("input", updateSpinSpeed);
+          $("export-scale").addEventListener("change", readControls);
+          $("export-transparent").addEventListener("change", readControls);
+
+          $("spin-btn").addEventListener("click", toggleSpin);
+          $("reset-btn").addEventListener("click", resetView);
+          $("full-btn").addEventListener("click", toggleFullscreen);
+          $("png-btn").addEventListener("click", takeScreenshot);
+          $("png-btn-2").addEventListener("click", takeScreenshot);
+          $("structure-btn").addEventListener("click", downloadStructure);
+          $("share-btn").addEventListener("click", copyLink);
+          $("pick-clear").addEventListener("click", clearPicks);
+          $("pick-add").addEventListener("click", pickByNumber);
+          $("pick-number").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              pickByNumber();
+            }
+          });
+          $("frame-range").addEventListener("input", (e) => setFrame(Number(e.target.value) - 1));
+          $("frame-play").addEventListener("click", () => {
+            if (frameTimer) return stopFrames();
+            const b = $("frame-play");
+            b.setAttribute("aria-pressed", "true");
+            b.textContent = "Pause";
+            frameTimer = setInterval(() => setFrame(Number($("frame-range").value)), 200);
+          });
+
+          // Drag and drop onto the viewer.
+          const wrap = $("viewer-wrap");
+          let depth = 0;
+          const hasFiles = (e) => e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0;
+          wrap.addEventListener("dragenter", (e) => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            depth++;
+            wrap.classList.add("is-drop");
+          });
+          wrap.addEventListener("dragover", (e) => {
+            if (hasFiles(e)) e.preventDefault();
+          });
+          wrap.addEventListener("dragleave", () => {
+            depth = Math.max(0, depth - 1);
+            if (!depth) wrap.classList.remove("is-drop");
+          });
+          wrap.addEventListener("drop", (e) => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            depth = 0;
+            wrap.classList.remove("is-drop");
+            const files = e.dataTransfer.files;
+            if (files.length > 1) showNotification("Opening the first of " + files.length + " files.");
+            openFile(files[0]);
+          });
+          // Stop the browser from navigating to a file dropped outside the viewer.
+          window.addEventListener("dragover", (e) => hasFiles(e) && e.preventDefault());
+          window.addEventListener("drop", (e) => hasFiles(e) && e.preventDefault());
+
+          window.addEventListener("hashchange", () => {
+            const q = new URLSearchParams(location.hash.slice(1)).get("q");
+            if (q && (!state || state.query !== q)) loadMolecule(q);
+          });
+        }
+
+        // ---------------------------------------------------------------
+        // Start
+        // ---------------------------------------------------------------
+        async function init() {
+          if (typeof lucide !== "undefined") lucide.createIcons();
+          $("year") && ($("year").textContent = new Date().getFullYear());
+          const wide = window.matchMedia("(min-width: 1000px)").matches;
+          document.querySelectorAll("details[data-open]").forEach((d) => {
+            d.open = d.dataset.open === "always" || (wide && d.dataset.open === "wide");
+          });
+          renderChips();
+          syncControls();
+          wire();
+          updatePickUI();
+
+          const start = new URLSearchParams(location.hash.slice(1)).get("q") || "caffeine";
+          const ok = await ensureLibrary();
+          if (!ok) {
+            libState = "failed";
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "btn";
+            retry.textContent = "Reload page";
+            retry.style.marginTop = "0.75rem";
+            retry.addEventListener("click", () => location.reload());
+            viewerMessage("The 3D library did not load", "Check your connection or any content blocker. Searching still works and you can download the structure file, but it cannot be drawn.", retry);
+            viewerProblem = "3Dmol.js did not load from jsDelivr or unpkg";
+            setStatus("error", viewerProblem + ".");
+            loadMolecule(start);
+            return;
+          }
+          if (!hasWebGL()) {
+            libState = "nogl";
+            viewerMessage("WebGL is turned off", "Turn on hardware acceleration in your browser settings, then reload. Searching still works and you can download the structure file.");
+            viewerProblem = "WebGL is disabled in this browser";
+            setStatus("error", viewerProblem + ", so the 3D view cannot start.");
+            loadMolecule(start);
+            return;
+          }
+          try {
+            initViewer();
+            libState = "ready";
+          } catch (e) {
+            libState = "failed";
+            viewerMessage("The viewer could not start", (e && e.message) || "Unknown error.");
+            setStatus("error", "The 3D viewer failed to start.");
+            return;
+          }
+          viewerMessage("No structure yet", "Pick an example above or search for one.");
+          loadMolecule(start);
+        }
+
+        // Public names the earlier inline handlers used.
+        Object.assign(window, {
+          searchMolecule,
+          loadMolecule,
+          updateStyle,
+          updateBackground,
+          resetView,
+          updateSpinSpeed,
+          toggleSpin,
+          takeScreenshot,
+          showNotification,
+        });
+
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+        else init();
+      })();
     </script>
     <footer>
       <div class="footer-social">
@@ -604,8 +2537,6 @@
         &copy; <span id="year"></span> Shuvam Banerji Seal
       </p>
     </footer>
-    <script>
-      document.getElementById("year").textContent = new Date().getFullYear();
-    </script>
+    <script type="module" src="../../assets/js/thinking-orb.js"></script>
   </body>
 </html>

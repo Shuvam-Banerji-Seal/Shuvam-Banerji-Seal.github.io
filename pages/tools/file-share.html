@@ -23,26 +23,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Share files between devices peer-to-peer over an encrypted WebRTC channel. No server, no upload, no size limits. Connect by exchanging a short code."
+      content="Send files and text between two devices over an encrypted peer-to-peer WebRTC channel. No upload and no account: you trade two short codes to connect."
     />
     <link
       rel="canonical"
       href="https://shuvam-banerji-seal.github.io/pages/tools/file-share.html"
     />
-    <meta
-      property="og:title"
-      content="Beam - Serverless File Sharing - SBS Tools"
-    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Beam: send files between devices" />
     <meta
       property="og:description"
-      content="Device-to-device file transfer over encrypted WebRTC. No backend, no accounts, no size caps."
+      content="Device-to-device file and text transfer over encrypted WebRTC. No backend, no accounts, nothing uploaded."
     />
-    <title>Beam: file sharing - SBS Tools</title>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <script
-      defer
-      src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"
-    ></script>
+    <meta
+      property="og:url"
+      content="https://shuvam-banerji-seal.github.io/pages/tools/file-share.html"
+    />
+    <meta
+      property="og:image"
+      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Beam: send files between devices" />
+    <meta
+      name="twitter:description"
+      content="Device-to-device file and text transfer over encrypted WebRTC. Nothing is uploaded."
+    />
+    <meta
+      name="twitter:image"
+      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
+    />
+    <meta name="robots" content="index, follow" />
+    <title>Beam: send files between devices | Shuvam Banerji Seal</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -55,57 +67,61 @@
     <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
     <link rel="stylesheet" href="../../assets/css/tool-page.css" />
     <style>
-      .fs-wrap {
-        max-width: 860px;
-        margin: 0 auto;
-        padding-top: 6rem;
-        padding-bottom: 2rem;
+      [hidden] {
+        display: none !important;
       }
-      .fs-title {
-        font-family: var(--font-display);
-        font-stretch: 68%;
-        font-weight: 780;
-        font-size: 2.125rem;
-        line-height: 1.05;
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .tool-container.beam {
+        max-width: 920px;
+      }
+
+      /* ---------- Status row ---------- */
+      .beam-status {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.6rem;
-        margin-bottom: 0.4rem;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        margin-bottom: 1rem;
       }
-      .fs-title i {
-        align-self: center;
-      }
-      .fs-title-sub {
-        font-family: var(--font-body);
-        font-stretch: 100%;
-        font-weight: 500;
-        font-size: 0.95rem;
+      .beam-status .route {
+        flex: 1 1 12rem;
+        min-width: 0;
         color: var(--graphite);
-      }
-      .fs-sub {
-        color: var(--graphite);
-        font-size: 1rem;
-        line-height: 1.6;
-        margin-bottom: 1.4rem;
+        font-size: 0.9375rem;
       }
       .conn-badge {
         display: inline-flex;
         align-items: center;
-        gap: 0.45rem;
-        font-size: 0.875rem;
-        font-weight: 500;
-        padding: 0.3rem 0.7rem;
+        gap: 0.5rem;
+        min-height: 32px;
+        padding: 0.25rem 0.7rem;
         border-radius: var(--r-s);
         border: 1px solid var(--rule);
         background: var(--surface);
         color: var(--graphite);
+        font-size: 0.9375rem;
+        font-weight: 500;
       }
       .conn-badge .dot {
-        width: 9px;
-        height: 9px;
+        width: 10px;
+        height: 10px;
         border-radius: 50%;
         background: var(--graphite);
+        flex: none;
+      }
+      .conn-badge.connecting {
+        color: var(--ink);
+      }
+      .conn-badge.connecting .dot {
+        background: transparent;
+        box-shadow: inset 0 0 0 2px var(--nitrogen);
       }
       .conn-badge.open {
         color: var(--ink);
@@ -113,145 +129,291 @@
       .conn-badge.open .dot {
         background: var(--success);
       }
-      .steps {
+      .conn-badge.failed {
+        color: var(--ink);
+        border-color: var(--oxygen);
+      }
+      .conn-badge.failed .dot {
+        background: var(--oxygen);
+      }
+
+      /* ---------- Panels ---------- */
+      .beam-alert {
+        margin-bottom: 1rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface-2);
+        color: var(--ink);
+        font-size: 0.9375rem;
+      }
+      .beam-panel {
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+      }
+      .beam-panel h2,
+      .notes h2 {
+        font-size: 1.625rem;
+        line-height: 1.1;
+        margin: 0 0 0.5rem;
+        color: var(--ink);
+      }
+      .hint {
+        margin: 0 0 0.75rem;
+        max-width: 62ch;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+        line-height: 1.55;
+      }
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+      }
+
+      /* ---------- Role choice ---------- */
+      .role-tabs {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 1rem;
+        gap: 0.5rem;
+        margin: 1rem 0 1.25rem;
       }
-      @media (max-width: 760px) {
-        .steps {
-          grid-template-columns: 1fr;
-        }
-      }
-      .step-card {
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-l);
-        padding: 1.1rem 1.2rem;
-      }
-      .step-card h3 {
-        font-size: 1rem;
-        margin: 0 0 0.7rem;
-        color: var(--ink);
-      }
-      .code-area {
-        width: 100%;
-        min-height: 110px;
-        resize: vertical;
-        background: var(--surface);
-        color: var(--ink);
+      .role-tab {
+        min-height: 44px;
+        padding: 0.5rem 0.75rem;
         border: 1px solid var(--rule-strong);
         border-radius: var(--r-m);
-        font-family: var(--font-mono);
-        font-size: 0.72rem;
-        line-height: 1.5;
-        padding: 0.6rem;
-        word-break: break-all;
-      }
-      .fs-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-family: var(--font-body);
-        font-size: 0.9375rem;
-        font-weight: 600;
-        min-height: 40px;
-        padding: 0.5rem 0.95rem;
         background: var(--surface);
         color: var(--ink);
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
+        font: 600 0.9375rem/1.25 var(--font-body);
         cursor: pointer;
         transition:
           background 0.15s ease,
           border-color 0.15s ease,
           color 0.15s ease;
-        margin-top: 0.6rem;
       }
-      .fs-btn:hover:not(:disabled) {
+      .role-tab:hover {
         border-color: var(--ink);
-        text-decoration: underline;
-        text-underline-offset: 0.18em;
       }
-      .fs-btn.primary {
-        background: var(--nitrogen);
-        color: var(--on-nitrogen);
-        border-color: var(--nitrogen);
+      .role-tab[aria-selected="true"] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--paper);
       }
-      .fs-btn.primary:hover:not(:disabled) {
-        background: var(--nitrogen-hover);
-        border-color: var(--nitrogen-hover);
-        text-decoration: none;
+
+      /* ---------- Steps ---------- */
+      .flow {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        counter-reset: step;
+        display: grid;
+        gap: 1.5rem;
       }
-      .fs-btn:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
+      .flow-step {
+        counter-increment: step;
+        min-width: 0;
       }
-      .fs-btn svg {
-        width: 15px;
-        height: 15px;
+      .flow-step h3,
+      .activity-head h3 {
+        margin: 0 0 0.25rem;
+        font-family: var(--font-body);
+        font-stretch: 100%;
+        font-size: 1.0625rem;
+        font-weight: 650;
+        color: var(--ink);
       }
+      .flow-step h3::before {
+        content: counter(step) ". ";
+        color: var(--graphite);
+      }
+      .code-area {
+        display: block;
+        width: 100%;
+        min-height: 104px;
+        padding: 0.6rem 0.75rem;
+        resize: vertical;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1.5;
+        word-break: break-all;
+      }
+      .flow-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem 1rem;
+      }
+      .flow-foot .btn {
+        margin-top: 1.25rem;
+      }
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        min-height: 40px;
+        font-size: 0.9375rem;
+        color: var(--ink);
+        cursor: pointer;
+      }
+      .check input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--nitrogen);
+        flex: none;
+      }
+      .sig-err {
+        margin: 0.5rem 0 0;
+        min-height: 1.4em;
+        color: var(--oxygen-text);
+        font-size: 0.9375rem;
+      }
+      .sig-info {
+        margin: 0.25rem 0 0;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+      }
+
+      /* ---------- Transfer ---------- */
       .transfer-panel {
         display: none;
-        margin-top: 1.2rem;
       }
       .transfer-panel.show {
         display: block;
       }
+      .verify {
+        padding: 1rem 0;
+        margin-bottom: 1.25rem;
+        border-top: 1px solid var(--rule);
+        border-bottom: 1px solid var(--rule);
+      }
+      .verify .label {
+        font-weight: 650;
+        font-size: 0.9375rem;
+      }
+      .verify-code {
+        display: block;
+        margin: 0.25rem 0 0.5rem;
+        font-family: var(--font-mono);
+        font-size: 1.25rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
       .dropzone {
+        padding: 2rem 1rem;
         border: 1.5px dashed var(--rule-strong);
         border-radius: var(--r-l);
-        background: var(--surface);
-        padding: 2.2rem 1rem;
         text-align: center;
         color: var(--graphite);
-        cursor: pointer;
-        transition: border-color 0.15s ease, color 0.15s ease;
         font-size: 0.9375rem;
+        cursor: pointer;
+        transition:
+          border-color 0.15s ease,
+          color 0.15s ease;
+      }
+      .dropzone strong {
+        color: var(--ink);
       }
       .dropzone:hover,
       .dropzone.dragover {
         border-color: var(--nitrogen);
         color: var(--ink);
       }
-      .xfer-list {
-        margin-top: 0.9rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.55rem;
+      .msg-form {
+        display: grid;
+        gap: 0.35rem;
+        margin-top: 1.5rem;
       }
-      .xfer-item {
-        background: var(--surface);
-        border: 1px solid var(--rule);
-        border-radius: var(--r-m);
-        padding: 0.75rem 0.95rem;
+      .msg-form label {
+        font-weight: 650;
+        font-size: 0.9375rem;
+      }
+      .msg-form textarea {
+        width: 100%;
+        min-height: 72px;
+        padding: 0.6rem 0.75rem;
+        resize: vertical;
+        font-size: 0.9375rem;
+        line-height: 1.5;
+      }
+      .activity-head {
         display: flex;
         align-items: center;
-        gap: 0.8rem;
-        font-size: 0.875rem;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin: 1.75rem 0 0.25rem;
       }
-      .xfer-item .fi {
-        flex-shrink: 0;
+      .activity-head h3 {
+        margin: 0;
+      }
+      .xfer-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .xfer-item {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 0.5rem 0.75rem;
+        padding: 0.9rem 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 0.9375rem;
+      }
+      .xfer-item:last-child {
+        border-bottom: 0;
       }
       .xfer-item .meta {
-        flex: 1;
+        flex: 1 1 14rem;
         min-width: 0;
       }
       .xfer-item .name {
-        white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
       }
-      .xfer-item .size {
+      .xfer-item .who {
         color: var(--graphite);
-        font-size: 0.8125rem;
+        font-size: 0.875rem;
+      }
+      .xfer-item .state {
+        color: var(--graphite);
+        font-size: 0.875rem;
+        line-height: 1.5;
+      }
+      .xfer-item.bad .state {
+        color: var(--oxygen-text);
+      }
+      .xfer-item .text {
+        margin: 0.15rem 0 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .xfer-item .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .xfer-item .actions:empty {
+        display: none;
+      }
+      .xfer-item .btn {
+        min-height: 40px;
+        padding: 0.35rem 0.8rem;
+        font-size: 0.875rem;
       }
       .bar {
         height: 6px;
+        margin-top: 0.4rem;
         background: var(--surface-2);
         border-radius: var(--r-s);
         overflow: hidden;
-        margin-top: 0.35rem;
       }
       .bar > div {
         height: 100%;
@@ -262,25 +424,78 @@
       .xfer-item.done .bar > div {
         background: var(--success);
       }
-      .xfer-item a.dl {
-        color: var(--nitrogen);
-        text-decoration: underline;
-        text-decoration-thickness: 1px;
-        text-underline-offset: 0.18em;
-        font-size: 0.8125rem;
-        white-space: nowrap;
+
+      /* ---------- Notes ---------- */
+      .notes {
+        margin-bottom: 2rem;
       }
-      .fs-note {
-        font-size: 0.875rem;
+      .notes dl {
+        margin: 1rem 0 0;
+      }
+      .notes .row {
+        display: grid;
+        grid-template-columns: 13rem minmax(0, 1fr);
+        gap: 0.25rem 1.5rem;
+        padding: 1rem 0;
+        border-top: 1px solid var(--rule);
+      }
+      .notes dt {
+        font-weight: 650;
+        color: var(--ink);
+      }
+      .notes dd {
+        margin: 0;
+        max-width: 64ch;
         color: var(--graphite);
-        line-height: 1.65;
-        margin-top: 1.4rem;
+        line-height: 1.6;
       }
-      .err-line {
-        color: var(--oxygen);
-        font-size: 0.875rem;
-        margin-top: 0.5rem;
-        min-height: 1em;
+
+      /* ---------- Toasts ---------- */
+      .beam-toasts {
+        position: fixed;
+        left: 50%;
+        bottom: 1.25rem;
+        transform: translateX(-50%);
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        width: min(92vw, 28rem);
+        pointer-events: none;
+      }
+      .beam-toast {
+        padding: 0.65rem 1rem;
+        background: var(--surface);
+        color: var(--ink);
+        border: 1px solid var(--rule);
+        border-radius: var(--r-m);
+        box-shadow: var(--lift);
+        font-size: 0.9375rem;
+      }
+
+      @media (max-width: 640px) {
+        .notes .row {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 480px) {
+        .beam-panel {
+          padding: 1rem;
+        }
+        .beam-panel h2,
+        .notes h2 {
+          font-size: 1.375rem;
+        }
+        .role-tab {
+          font-size: 0.875rem;
+          padding: 0.5rem;
+        }
+        .verify-code {
+          font-size: 1.0625rem;
+        }
+        .xfer-item .actions {
+          flex-basis: 100%;
+        }
       }
     </style>
     <link rel="stylesheet" href="../../assets/css/element.css" />
@@ -290,81 +505,258 @@
     <script type="module" src="../../assets/js/navbar.js"></script>
 
     <main class="tool-page">
-      <div class="fs-wrap">
-        <h1 class="fs-title">
-          <i data-lucide="zap"></i> Beam
-          <span class="fs-title-sub">Serverless file sharing</span>
-        </h1>
-        <p class="fs-sub">
-          Files travel <strong>directly device-to-device</strong> through an
-          encrypted WebRTC channel. Nothing is uploaded anywhere. This page
-          only helps the two devices find each other by trading a short code.
-          Both devices must have this page open at the same time.
-        </p>
-
-        <span class="conn-badge" id="conn-badge"
-          ><span class="dot"></span
-          ><span id="conn-text">disconnected</span></span
-        >
-
-        <div class="steps" style="margin-top: 1.2rem">
-          <div class="step-card">
-            <h3>Step 1: your code</h3>
-            <button class="fs-btn primary" id="create-btn">
-              <i data-lucide="radio"></i> Create connection code
-            </button>
-            <button class="fs-btn" id="join-toggle-btn">
-              <i data-lucide="log-in"></i> I have a code instead
-            </button>
-            <textarea
-              class="code-area"
-              id="local-code"
-              readonly
-              placeholder="Your connection code appears here…"
-              aria-label="Your connection code"
-            ></textarea>
-            <button class="fs-btn" id="copy-code-btn" disabled>
-              <i data-lucide="copy"></i> Copy your code
-            </button>
-          </div>
-          <div class="step-card">
-            <h3>Step 2: their reply code</h3>
-            <textarea
-              class="code-area"
-              id="remote-code"
-              placeholder="Paste the reply code from the other device…"
-              aria-label="Remote reply code"
-            ></textarea>
-            <button class="fs-btn primary" id="accept-btn" disabled>
-              <i data-lucide="plug-zap"></i> Connect
-            </button>
-            <div class="err-line" id="sig-err"></div>
-          </div>
+      <div class="tool-container beam">
+        <div class="tool-header">
+          <h1>Beam</h1>
+          <p>
+            Send files and text from one device to another through an encrypted
+            browser connection. Nothing is uploaded to a server.
+          </p>
         </div>
 
-        <div class="transfer-panel" id="transfer-panel">
-          <div
-            class="dropzone"
-            id="dropzone"
-            role="button"
-            tabindex="0"
-            aria-label="Drop files here or click to choose"
+        <noscript>
+          <p class="beam-alert">Beam needs JavaScript to make the connection.</p>
+        </noscript>
+        <div class="beam-alert" id="beam-warn" role="alert" hidden></div>
+
+        <div class="beam-status">
+          <span class="conn-badge" id="conn-badge" role="status"
+            ><span class="dot" aria-hidden="true"></span
+            ><span id="conn-text">disconnected</span></span
           >
-            Drop files here or click to choose. They are sent instantly.
-          </div>
-          <input type="file" id="file-input" multiple hidden />
-          <div class="xfer-list" id="xfer-list"></div>
+          <span class="route" id="route-line" hidden></span>
+          <button type="button" class="btn" id="disconnect-btn" hidden>
+            Disconnect
+          </button>
         </div>
 
-        <p class="fs-note">
-          <strong>How it connects:</strong> both devices exchange handshake
-          codes manually (chat, email, anything else), then negotiate a direct path
-          using public STUN servers. Traffic is DTLS-encrypted end to end and
-          never touches any server. Devices behind very restrictive corporate
-          NATs may fail to connect. Try a home or mobile network.
-        </p>
+        <section
+          class="panel beam-panel"
+          id="connect-panel"
+          aria-labelledby="connect-title"
+        >
+          <h2 id="connect-title">Connect two devices</h2>
+          <p class="hint">
+            Open this page on both devices. One device starts the connection and
+            the other joins it. You trade two codes in any chat app or email,
+            then files go straight between the devices.
+          </p>
+
+          <div class="role-tabs" role="tablist" aria-label="Your role">
+            <button
+              type="button"
+              class="role-tab"
+              role="tab"
+              id="host-toggle-btn"
+              aria-selected="true"
+              aria-controls="connect-flow"
+            >
+              I start the connection
+            </button>
+            <button
+              type="button"
+              class="role-tab"
+              role="tab"
+              id="join-toggle-btn"
+              aria-selected="false"
+              aria-controls="connect-flow"
+              tabindex="-1"
+            >
+              I received a code
+            </button>
+          </div>
+
+          <div id="connect-flow" role="tabpanel" aria-labelledby="host-toggle-btn">
+            <label class="check" for="lan-only" style="margin-bottom: 1rem">
+              <input type="checkbox" id="lan-only" />
+              <span>Same network only: do not contact STUN servers (both devices must be on the same Wi-Fi or network)</span>
+            </label>
+            <ol class="flow" id="flow">
+              <li class="flow-step" id="blk-local">
+                <h3 id="local-title">Create a connection code</h3>
+                <p class="hint" id="local-hint"></p>
+                <div class="btn-row" style="margin: 0 0 0.5rem">
+                  <button type="button" class="btn btn-primary" id="create-btn">
+                    Create connection code
+                  </button>
+                </div>
+                <textarea
+                  class="code-area"
+                  id="local-code"
+                  readonly
+                  spellcheck="false"
+                  aria-labelledby="local-title"
+                  placeholder="Your connection code appears here."
+                ></textarea>
+                <div class="btn-row">
+                  <button type="button" class="btn" id="copy-code-btn" disabled>
+                    Copy code
+                  </button>
+                </div>
+              </li>
+              <li class="flow-step" id="blk-remote">
+                <h3 id="remote-title">Paste their reply code</h3>
+                <p class="hint" id="remote-hint"></p>
+                <textarea
+                  class="code-area"
+                  id="remote-code"
+                  spellcheck="false"
+                  autocomplete="off"
+                  aria-labelledby="remote-title"
+                  aria-describedby="sig-err sig-info"
+                  placeholder="Paste the reply code here."
+                ></textarea>
+                <div class="btn-row">
+                  <button type="button" class="btn" id="paste-btn" hidden>
+                    Paste from clipboard
+                  </button>
+                  <button type="button" class="btn btn-primary" id="accept-btn" disabled>
+                    Connect
+                  </button>
+                </div>
+                <p class="sig-err" id="sig-err" role="alert"></p>
+                <p class="sig-info" id="sig-info" role="status"></p>
+              </li>
+            </ol>
+            <div class="flow-foot">
+              <button type="button" class="btn" id="reset-btn" hidden>Start over</button>
+            </div>
+          </div>
+        </section>
+
+        <section
+          class="panel beam-panel transfer-panel"
+          id="transfer-panel"
+          aria-labelledby="xfer-title"
+        >
+          <h2 id="xfer-title" tabindex="-1">Send and receive</h2>
+
+          <div class="verify" id="verify-block" hidden>
+            <div class="label">Verification code</div>
+            <code class="verify-code" id="verify-code">checking</code>
+            <p class="hint" style="margin: 0">
+              Both devices should show the same digits. Read them out or compare
+              them on a call. If they differ, press Disconnect: a code was
+              changed on the way.
+            </p>
+          </div>
+
+          <div id="send-area" hidden>
+            <div
+              class="dropzone"
+              id="dropzone"
+              role="button"
+              tabindex="0"
+              aria-label="Choose files to send. You can also drop files anywhere on this page."
+            >
+              <strong>Drop files here</strong> or press to choose them. Files go
+              one after another, in the order you add them.
+            </div>
+            <input type="file" id="file-input" multiple hidden />
+
+            <div class="msg-form">
+              <label for="msg-input">Send text or a link</label>
+              <textarea
+                id="msg-input"
+                maxlength="20000"
+                placeholder="Type or paste text. Enter sends, Shift+Enter adds a line."
+              ></textarea>
+              <div class="btn-row" style="margin-top: 0.25rem">
+                <button type="button" class="btn" id="msg-send-btn">Send text</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="hint" id="closed-note" hidden>
+            The connection is closed. Files you already received can still be
+            saved from the list below. To send more, connect again.
+          </p>
+
+          <div class="activity-head" id="activity-head" hidden>
+            <h3>Activity</h3>
+            <button type="button" class="btn" id="clear-btn">Clear finished</button>
+          </div>
+          <ul class="xfer-list" id="xfer-list" aria-label="Transfers and messages"></ul>
+        </section>
+
+        <section class="notes" aria-labelledby="notes-title">
+          <h2 id="notes-title">What Beam does and does not do</h2>
+          <dl>
+            <div class="row">
+              <dt>Where the data goes</dt>
+              <dd>
+                Files and text travel from one browser to the other over an
+                encrypted WebRTC data channel. This site only serves the page.
+                It never receives your files, your text or your codes.
+              </dd>
+            </div>
+            <div class="row">
+              <dt>What STUN servers see</dt>
+              <dd>
+                To find a route between two devices, each browser asks public
+                STUN servers run by Google, Twilio and Cloudflare. They learn
+                each device's public IP address and when it asked. They do not
+                see files, text or codes. Tick "Same network only" to skip them.
+              </dd>
+            </div>
+            <div class="row">
+              <dt>What a code contains</dt>
+              <dd>
+                A connection code holds the network addresses of the device that
+                made it, including local ones, and a key fingerprint. Send it
+                only to the person you want to connect to, over a channel you
+                trust.
+              </dd>
+            </div>
+            <div class="row">
+              <dt>What the encryption covers</dt>
+              <dd>
+                The channel is encrypted with DTLS, so the network, the STUN
+                servers and this site cannot read the transfer. Encryption does
+                not say who is on the other end. The verification code catches a
+                code that was swapped in transit. It is a short check, not proof
+                of identity.
+              </dd>
+            </div>
+            <div class="row">
+              <dt>When it will not connect</dt>
+              <dd>
+                Beam has no relay (TURN) server, so it needs a direct path. Some
+                company, school and hotel networks, some mobile carriers and some
+                VPNs block that. Try the same Wi-Fi, a phone hotspot, or switch
+                the VPN off.
+              </dd>
+            </div>
+            <div class="row">
+              <dt>Keep both pages open</dt>
+              <dd>
+                Nothing is stored on a server for later. If either page is
+                closed, reloaded or put to sleep, the transfer stops. On a phone,
+                keep the screen on and this tab in front.
+              </dd>
+            </div>
+            <div class="row">
+              <dt>File size</dt>
+              <dd>
+                There is no upload limit, but the receiving browser has to hold
+                the file. Chrome and Edge can write a large file straight to disk
+                when you choose where to save it. Other browsers keep the whole
+                file in memory, so a file over about 500 MB can crash the tab.
+              </dd>
+            </div>
+            <div class="row">
+              <dt>Secure pages only</dt>
+              <dd>
+                The clipboard buttons and the verification code need this page to
+                be served over https or from localhost.
+              </dd>
+            </div>
+          </dl>
+        </section>
       </div>
     </main>
+
+    <div class="beam-toasts" id="beam-toasts" role="status" aria-live="polite"></div>
 
     <footer>
       <div class="container">
@@ -376,363 +768,1244 @@
 
     <script>
       // ══════════════════════════════════════════════════════════════════
-      // Beam: serverless P2P file transfer over WebRTC DataChannel.
-      // Signaling = manual copy/paste of a compressed SDP exchange.
+      // Beam: serverless P2P file transfer over a WebRTC data channel.
+      // Signalling is manual: each side copies a compressed SDP to the other.
+      //
+      // Wire protocol (kept compatible with the first version):
+      //   string frame {type:"meta", name, size}  then binary chunks
+      // Added, and ignored by older peers:
+      //   hello {v:2}   meta.id / meta.needAccept   accept {id}
+      //   ack {id}      cancel {id}                 text {id, text}
       // ══════════════════════════════════════════════════════════════════
-      const ICE_CONFIG = {
-        iceServers: [
+      (() => {
+        "use strict";
+
+        const STUN = [
           { urls: "stun:stun.l.google.com:19302" },
           { urls: "stun:stun1.l.google.com:19302" },
           { urls: "stun:global.stun.twilio.com:3478" },
           { urls: "stun:stun.cloudflare.com:3478" },
-        ],
-      };
-      const CHUNK = 64 * 1024;
-      const BUFFER_HIGH = 4 * 1024 * 1024;
+        ];
+        const CHUNK = 64 * 1024; // size of one data channel message
+        const READ_BLOCK = 1024 * 1024; // how much of a file is read at once
+        const BUFFER_HIGH = 4 * 1024 * 1024; // pause sending above this
+        const BUFFER_LOW = 1024 * 1024; // resume below this
+        const LARGE = 256 * 1024 * 1024; // ask the receiver before sending
+        const MEM_WARN = 500 * 1024 * 1024; // warn when held in memory
+        const MAX_TEXT = 20000;
+        const GATHER_MS = 5000;
+        const HINT_MS = 20000;
 
-      let pc = null;
-      let dc = null;
-      let connected = false;
-
-      const $ = (id) => document.getElementById(id);
-
-      function setConn(state) {
-        const badge = $("conn-badge");
-        badge.className = "conn-badge " + state;
-        $("conn-text").textContent =
-          state === "open"
-            ? "connected, P2P"
-            : state === "connecting"
-              ? "negotiating\u2026"
-              : "disconnected";
-        if (state === "open") {
-          connected = true;
-          $("transfer-panel").classList.add("show");
-        }
-      }
-
-      function sigError(msg) {
-        $("sig-err").textContent = msg || "";
-      }
-
-      // ── code compression: JSON → deflate → base64url ────────────────────
-      async function encodeCode(obj) {
-        const raw = new TextEncoder().encode(JSON.stringify(obj));
-        if ("CompressionStream" in window) {
-          const cs = new CompressionStream("deflate");
-          const stream = new Blob([raw]).stream().pipeThrough(cs);
-          const buf = new Uint8Array(await new Response(stream).arrayBuffer());
-          return b64url(buf) + ".z";
-        }
-        return b64url(raw);
-      }
-
-      async function decodeCode(str) {
-        // tolerate whitespace/newlines introduced by copy-paste
-        str = str.replace(/\s+/g, "");
-        const isZ = str.endsWith(".z");
-        if (isZ) str = str.slice(0, -2);
-        const bytes = unb64url(str);
-        if (isZ) {
-          const ds = new DecompressionStream("deflate");
-          const stream = new Blob([bytes]).stream().pipeThrough(ds);
-          const out = new Uint8Array(await new Response(stream).arrayBuffer());
-          return JSON.parse(new TextDecoder().decode(out));
-        }
-        return JSON.parse(new TextDecoder().decode(bytes));
-      }
-
-      function b64url(bytes) {
-        let bin = "";
-        bytes.forEach((b) => (bin += String.fromCharCode(b)));
-        return btoa(bin)
-          .replace(/\+/g, "-")
-          .replace(/\//g, "_")
-          .replace(/=+$/, "");
-      }
-      function unb64url(str) {
-        const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
-        // re-add the padding b64url stripped: (4 - L%4) % 4. The old
-        // (L+3)%4 formula added WRONG padding for every length class —
-        // codes with L%4==0 got "===" and atob threw, so ~1 in 4
-        // connection codes simply failed to decode.
-        const pad = (4 - (b64.length % 4)) % 4;
-        const bin = atob(b64 + "=".repeat(pad));
-        return Uint8Array.from(bin, (c) => c.charCodeAt(0));
-      }
-
-      // Wait for ICE gathering to finish so the code is complete (no trickle).
-      function waitIce(pc) {
-        return new Promise((resolve) => {
-          if (pc.iceGatheringState === "complete") return resolve();
-          const check = () => {
-            if (pc.iceGatheringState === "complete") {
-              pc.removeEventListener("icegatheringstatechange", check);
-              resolve();
-            }
-          };
-          pc.addEventListener("icegatheringstatechange", check);
-          setTimeout(resolve, 3500); // safety net
-        });
-      }
-
-      function wireChannel(dc_) {
-        dc = dc_;
-        dc.binaryType = "arraybuffer";
-        dc.bufferedAmountLowThreshold = 512 * 1024;
-        dc.onopen = () => setConn("open");
-        dc.onclose = () => setConn("idle");
-        dc.onmessage = onMessage;
-      }
-
-      // ── host: create offer ──────────────────────────────────────────────
-      $("create-btn").addEventListener("click", async () => {
-        sigError("");
-        pc = new RTCPeerConnection(ICE_CONFIG);
-        wireChannel(pc.createDataChannel("beam", { ordered: true }));
-        pc.onconnectionstatechange = () => {
-          if (["failed", "disconnected", "closed"].includes(pc.connectionState))
-            setConn("idle");
+        const $ = (id) => document.getElementById(id);
+        const el = (tag, cls, text) => {
+          const n = document.createElement(tag);
+          if (cls) n.className = cls;
+          if (text != null) n.textContent = text;
+          return n;
         };
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await waitIce(pc);
-        const code = await encodeCode({ t: "o", sdp: pc.localDescription.sdp });
-        $("local-code").value = code;
-        $("copy-code-btn").disabled = false;
-        setConn("connecting");
-        $("accept-btn").disabled = false;
-      });
 
-      // ── guest: accept an offer, produce answer ─────────────────────────
-      $("join-toggle-btn").addEventListener("click", () => {
-        $("local-code").value = "";
-        $("local-code").placeholder =
-          "Skip step 1: paste the other device's code below, then send them YOUR reply code.";
-        $("create-btn").disabled = true;
-        $("join-toggle-btn").disabled = true;
-        $("remote-code").focus();
-      });
+        const HAS_RTC = typeof window.RTCPeerConnection === "function";
+        const S = {
+          role: "host", // "host" starts the connection, "guest" joins
+          pc: null,
+          dc: null,
+          connected: false,
+          peerV2: false,
+          offerId: "",
+          answered: false,
+          hintTimer: 0,
+          statsTimer: 0,
+          queue: [],
+          tx: new Map(), // id -> send job (kept until delivered)
+          pumping: false,
+          rx: null,
+        };
 
-      $("remote-code").addEventListener("input", (e) => {
-        $("accept-btn").disabled = e.target.value.trim().length < 20;
-      });
-
-      $("accept-btn").addEventListener("click", async () => {
-        sigError("");
-        try {
-          const incoming = await decodeCode($("remote-code").value);
-          if (!pc) {
-            pc = new RTCPeerConnection(ICE_CONFIG);
-            pc.ondatachannel = (e) => wireChannel(e.channel);
-            pc.onconnectionstatechange = () => {
-              if (
-                ["failed", "disconnected", "closed"].includes(
-                  pc.connectionState,
-                )
-              )
-                setConn("idle");
-            };
+        // ── small helpers ──────────────────────────────────────────────
+        function uid() {
+          if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+          return Math.random().toString(36).slice(2) + Date.now().toString(36);
+        }
+        function fmtSize(b) {
+          if (b < 1024) return b + " B";
+          if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+          if (b < 1073741824) return (b / 1048576).toFixed(1) + " MB";
+          return (b / 1073741824).toFixed(2) + " GB";
+        }
+        function fmtSpeed(bps) {
+          return bps >= 1 ? fmtSize(bps) + "/s" : "";
+        }
+        function fmtEta(s) {
+          s = Math.max(0, Math.round(s));
+          if (s < 60) return s + " s";
+          if (s < 3600) return Math.floor(s / 60) + " min " + (s % 60) + " s";
+          return Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min";
+        }
+        // Names come from the other device: never trust them as paths.
+        function safeName(n) {
+          n = String(n == null ? "" : n)
+            .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
+            .replace(/^\.+/, "")
+            .trim();
+          if (n.length > 180) {
+            const dot = n.lastIndexOf(".");
+            const ext = dot > 0 ? n.slice(dot, dot + 20) : "";
+            n = n.slice(0, 180 - ext.length) + ext;
           }
-          if (incoming.t === "o") {
-            await pc.setRemoteDescription({ type: "offer", sdp: incoming.sdp });
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            await waitIce(pc);
-            const code = await encodeCode({
-              t: "a",
-              sdp: pc.localDescription.sdp,
-            });
-            $("local-code").value = code;
-            $("copy-code-btn").disabled = false;
-            $("local-code").placeholder =
-              "Send THIS reply code back to the other device.";
-            setConn("connecting");
-          } else if (incoming.t === "a") {
-            if (!pc.currentRemoteDescription) {
-              await pc.setRemoteDescription({
-                type: "answer",
-                sdp: incoming.sdp,
-              });
+          return n || "file";
+        }
+        function toast(msg) {
+          const box = $("beam-toasts");
+          const t = el("div", "beam-toast", msg);
+          box.append(t);
+          while (box.children.length > 3) box.firstChild.remove();
+          setTimeout(() => t.remove(), 4500);
+        }
+        function legacyCopy(text, source) {
+          let ta = source;
+          if (!ta) {
+            ta = el("textarea");
+            ta.value = text;
+            ta.style.cssText = "position:fixed;left:-9999px;top:0";
+            document.body.append(ta);
+          }
+          ta.focus();
+          ta.select();
+          let ok = false;
+          try {
+            ok = document.execCommand("copy");
+          } catch (e) {}
+          if (!source) ta.remove();
+          return ok;
+        }
+        async function copyText(text, source) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (e) {
+            return legacyCopy(text, source);
+          }
+        }
+        function sigError(msg) {
+          $("sig-err").textContent = msg || "";
+        }
+        function sigInfo(msg) {
+          $("sig-info").textContent = msg || "";
+        }
+        function warn(msg) {
+          const w = $("beam-warn");
+          w.textContent = msg;
+          w.hidden = !msg;
+        }
+        function busy(btn, label) {
+          const orig = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = label;
+          return () => {
+            btn.textContent = orig;
+            btn.disabled = false;
+          };
+        }
+
+        // ── connection badge ───────────────────────────────────────────
+        const BADGE_TEXT = {
+          idle: "disconnected",
+          connecting: "negotiating",
+          open: "connected, peer to peer",
+          failed: "connection failed",
+        };
+        function setConn(state, text) {
+          $("conn-badge").className = "conn-badge " + state;
+          $("conn-text").textContent = text || BADGE_TEXT[state];
+        }
+
+        // ── code compression: JSON, deflate, base64url ─────────────────
+        function b64url(bytes) {
+          let bin = "";
+          bytes.forEach((b) => (bin += String.fromCharCode(b)));
+          return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        }
+        function unb64url(str) {
+          const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+          const pad = (4 - (b64.length % 4)) % 4; // re-add stripped padding
+          const bin = atob(b64 + "=".repeat(pad));
+          return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+        }
+        async function encodeCode(obj) {
+          const raw = new TextEncoder().encode(JSON.stringify(obj));
+          if ("CompressionStream" in window) {
+            const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"));
+            const buf = new Uint8Array(await new Response(stream).arrayBuffer());
+            return b64url(buf) + ".z";
+          }
+          return b64url(raw);
+        }
+        async function decodeCode(input) {
+          let str = String(input || "")
+            .replace(/^[\s"'`<>]+|[\s"'`<>]+$/g, "")
+            .replace(/\s+/g, "");
+          if (!str) throw new Error("Paste a code first.");
+          const isZ = str.endsWith(".z");
+          if (isZ) str = str.slice(0, -2);
+          if (!/^[A-Za-z0-9_-]+$/.test(str))
+            throw new Error("That does not look like a Beam code. Copy the whole code and nothing else.");
+          let bytes;
+          try {
+            bytes = unb64url(str);
+          } catch (e) {
+            throw new Error("That code looks cut short. Copy it again in full.");
+          }
+          let text;
+          if (isZ) {
+            if (!("DecompressionStream" in window))
+              throw new Error(
+                "This browser cannot read compressed codes (no DecompressionStream). Use a current Chrome, Edge, Firefox or Safari.",
+              );
+            try {
+              const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+              text = new TextDecoder().decode(new Uint8Array(await new Response(stream).arrayBuffer()));
+            } catch (e) {
+              throw new Error("That code looks damaged or cut short. Copy it again in full.");
             }
           } else {
-            sigError("That code is not a Beam connection code.");
+            text = new TextDecoder().decode(bytes);
           }
-        } catch (e) {
-          sigError("Invalid code: " + e.message);
+          let obj;
+          try {
+            obj = JSON.parse(text);
+          } catch (e) {
+            throw new Error("That is not a complete Beam code. Copy the whole code and nothing else.");
+          }
+          if (!obj || (obj.t !== "o" && obj.t !== "a") || typeof obj.sdp !== "string" || !obj.sdp.startsWith("v=0") || obj.sdp.length > 30000)
+            throw new Error("That is not a Beam code.");
+          return obj;
         }
-      });
 
-      $("copy-code-btn").addEventListener("click", async () => {
-        const v = $("local-code").value;
-        if (!v) return;
-        try {
-          await navigator.clipboard.writeText(v);
-          flash($("copy-code-btn"), "Copied!");
-        } catch (e) {
-          $("local-code").select();
-          document.execCommand("copy");
-          flash($("copy-code-btn"), "Copied!");
+        // ── ICE gathering ──────────────────────────────────────────────
+        // Wait until every address is in the code (no trickle), or give up.
+        function waitIce(pc, ms) {
+          return new Promise((resolve) => {
+            if (pc.iceGatheringState === "complete") return resolve(true);
+            const done = (ok) => {
+              clearTimeout(timer);
+              pc.removeEventListener("icegatheringstatechange", on);
+              resolve(ok);
+            };
+            const on = () => {
+              if (pc.iceGatheringState === "complete") done(true);
+            };
+            const timer = setTimeout(() => done(false), ms);
+            pc.addEventListener("icegatheringstatechange", on);
+          });
         }
-      });
+        function reportGather(sdp, complete) {
+          const cands = sdp.match(/^a=candidate:.*$/gm) || [];
+          if (!cands.length) {
+            sigError(
+              "No network addresses were found. Check that you are online and that no extension or browser setting blocks WebRTC.",
+            );
+            return false;
+          }
+          const srflx = cands.filter((c) => / typ srflx /.test(c)).length;
+          if (!$("lan-only").checked && !srflx)
+            sigInfo(
+              "Only local addresses were found. This code will work on the same network but probably not across the internet. A firewall may be blocking STUN.",
+            );
+          else if (!complete)
+            sigInfo(
+              "Finding addresses took longer than expected, so the code lists only those found so far. If connecting fails, make a new code.",
+            );
+          return true;
+        }
 
-      function flash(btn, msg) {
-        const orig = btn.innerHTML;
-        btn.innerHTML = msg;
-        setTimeout(() => (btn.innerHTML = orig), 1300);
-      }
+        // ── peer connection ────────────────────────────────────────────
+        function newPeer() {
+          const pc = new RTCPeerConnection({ iceServers: $("lan-only").checked ? [] : STUN });
+          pc.onconnectionstatechange = () => {
+            if (pc !== S.pc) return;
+            const st = pc.connectionState;
+            if (st === "connecting" && !S.connected) setConn("connecting");
+            else if (st === "connected" && S.connected) {
+              setConn("open");
+              refreshRoute();
+            } else if (st === "disconnected" && S.connected) setConn("connecting", "connection interrupted");
+            else if (st === "failed") {
+              if (S.connected) endSession("The connection was lost.");
+              else connectFailed();
+            }
+          };
+          pc.ondatachannel = (e) => wireChannel(e.channel);
+          return pc;
+        }
+        function wireChannel(ch) {
+          S.dc = ch;
+          ch.binaryType = "arraybuffer";
+          ch.bufferedAmountLowThreshold = BUFFER_LOW;
+          ch.onopen = () => {
+            if (ch === S.dc) onOpen();
+          };
+          ch.onclose = () => {
+            if (ch === S.dc && S.connected) endSession("The other device disconnected.");
+          };
+          ch.onmessage = (e) => {
+            if (ch === S.dc) onMessage(e);
+          };
+          if (ch.readyState === "open") onOpen();
+        }
+        function closePeer() {
+          const { pc, dc } = S;
+          S.pc = null;
+          S.dc = null;
+          S.peerV2 = false;
+          S.answered = false;
+          S.offerId = "";
+          clearTimeout(S.hintTimer);
+          try {
+            if (dc) dc.close();
+          } catch (e) {}
+          try {
+            if (pc) pc.close();
+          } catch (e) {}
+        }
+        function armHint() {
+          clearTimeout(S.hintTimer);
+          S.hintTimer = setTimeout(() => {
+            if (S.connected || !S.pc) return;
+            sigInfo(
+              "Still connecting after 20 seconds. Both devices must keep this page open, and the reply must answer the newest connection code. If it stays stuck, the networks may block direct connections: try the same Wi-Fi, a phone hotspot, or switch off any VPN, then press Start over.",
+            );
+          }, HINT_MS);
+        }
+        function connectFailed() {
+          clearTimeout(S.hintTimer);
+          setConn("failed");
+          sigInfo("");
+          sigError(
+            "The two devices could not find a path to each other. Beam has no relay server, so some networks block it. Try the same Wi-Fi or a phone hotspot, switch off any VPN, then press Start over.",
+          );
+        }
+        function resetFields() {
+          $("local-code").value = "";
+          $("remote-code").value = "";
+          $("copy-code-btn").disabled = true;
+          $("accept-btn").disabled = true;
+          $("create-btn").disabled = false;
+          $("create-btn").textContent = "Create connection code";
+          sigError("");
+          sigInfo("");
+        }
+        // Ends a connection (or a half-made one) and returns to the start.
+        function endSession(msg) {
+          S.connected = false;
+          clearInterval(S.statsTimer);
+          interruptAll();
+          closePeer();
+          resetFields();
+          setConn("idle");
+          updateUI();
+          if (msg) toast(msg);
+        }
 
-      // ── file transfer ───────────────────────────────────────────────────
-      const dz = $("dropzone");
-      dz.addEventListener("click", () => connected && $("file-input").click());
-      dz.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && connected) $("file-input").click();
-      });
-      ["dragover", "dragenter"].forEach((ev) =>
-        dz.addEventListener(ev, (e) => {
+        // ── role and layout ────────────────────────────────────────────
+        function applyRole(role) {
+          S.role = role;
+          const host = role === "host";
+          const hostTab = $("host-toggle-btn");
+          const joinTab = $("join-toggle-btn");
+          hostTab.setAttribute("aria-selected", String(host));
+          joinTab.setAttribute("aria-selected", String(!host));
+          hostTab.tabIndex = host ? 0 : -1;
+          joinTab.tabIndex = host ? -1 : 0;
+          $("connect-flow").setAttribute("aria-labelledby", host ? "host-toggle-btn" : "join-toggle-btn");
+          $("flow").append(host ? $("blk-local") : $("blk-remote"), host ? $("blk-remote") : $("blk-local"));
+
+          $("local-title").textContent = host ? "Create a connection code" : "Send your reply code back";
+          $("local-hint").textContent = host
+            ? "Press the button, then copy the code and send it to the other device by chat or email."
+            : "Copy this reply code and send it back to the other device. When they paste it and press Connect, this page connects by itself.";
+          $("local-code").placeholder = host
+            ? "Your connection code appears here."
+            : "Your reply code appears here after step 1.";
+          $("create-btn").parentElement.hidden = !host;
+          $("remote-title").textContent = host ? "Paste their reply code" : "Paste the code you received";
+          $("remote-hint").textContent = host
+            ? "The other device sends back a reply code. Paste it here, then connect."
+            : "The other device made a connection code. Paste it here and make a reply code.";
+          $("remote-code").placeholder = host ? "Paste the reply code here." : "Paste the connection code here.";
+          $("accept-btn").textContent = host ? "Connect" : "Make reply code";
+        }
+        function chooseRole(role) {
+          if (S.connected || role === S.role) return;
+          if (S.pc) endSession(); // abandon a half-made connection
+          applyRole(role);
+        }
+        function updateUI() {
+          const hasActivity = $("xfer-list").children.length > 0;
+          $("connect-panel").hidden = S.connected;
+          $("disconnect-btn").hidden = !S.connected;
+          $("route-line").hidden = !S.connected;
+          $("verify-block").hidden = !S.connected;
+          $("send-area").hidden = !S.connected;
+          $("closed-note").hidden = S.connected || !hasActivity;
+          $("activity-head").hidden = !hasActivity;
+          $("transfer-panel").classList.toggle("show", S.connected || hasActivity);
+          $("reset-btn").hidden = !S.pc;
+          $("lan-only").disabled = !!S.pc;
+        }
+
+        // ── signalling: create, accept ─────────────────────────────────
+        async function createCode() {
+          if (!HAS_RTC) return;
+          sigError("");
+          sigInfo("");
+          closePeer();
+          $("local-code").value = "";
+          $("copy-code-btn").disabled = true;
+          const restore = busy($("create-btn"), "Finding network addresses...");
+          try {
+            const pc = newPeer();
+            S.pc = pc;
+            S.offerId = uid().slice(0, 8);
+            updateUI();
+            wireChannel(pc.createDataChannel("beam", { ordered: true }));
+            await pc.setLocalDescription(await pc.createOffer());
+            const complete = await waitIce(pc, GATHER_MS);
+            if (pc !== S.pc) return;
+            const sdp = pc.localDescription.sdp;
+            if (!reportGather(sdp, complete)) return;
+            $("local-code").value = await encodeCode({ t: "o", v: 2, n: S.offerId, sdp });
+            $("copy-code-btn").disabled = false;
+            setConn("connecting", "waiting for the reply code");
+            $("accept-btn").disabled = $("remote-code").value.trim().length < 20;
+            $("copy-code-btn").focus();
+          } catch (e) {
+            sigError("Could not create a code: " + (e.message || e));
+          } finally {
+            restore();
+            $("create-btn").textContent = $("local-code").value ? "Create a new code" : "Create connection code";
+          }
+        }
+
+        async function accept() {
+          sigError("");
+          sigInfo("");
+          let incoming;
+          try {
+            incoming = await decodeCode($("remote-code").value);
+          } catch (e) {
+            sigError(e.message);
+            return;
+          }
+          const restore = busy($("accept-btn"), "Working...");
+          let keepDisabled = false;
+          try {
+            if (incoming.t === "o") {
+              if (S.pc && S.role === "host") {
+                sigError(
+                  "That is a connection code, not a reply. You started the connection here, so paste the reply code the other device sends back. To join theirs instead, press Start over and choose I received a code.",
+                );
+                return;
+              }
+              if (S.pc) closePeer();
+              if (S.role !== "guest") applyRole("guest");
+              const pc = newPeer();
+              S.pc = pc;
+              S.offerId = incoming.n || "";
+              updateUI();
+              await pc.setRemoteDescription({ type: "offer", sdp: incoming.sdp });
+              await pc.setLocalDescription(await pc.createAnswer());
+              const complete = await waitIce(pc, GATHER_MS);
+              if (pc !== S.pc) return;
+              const sdp = pc.localDescription.sdp;
+              if (!reportGather(sdp, complete)) return;
+              S.answered = true;
+              $("local-code").value = await encodeCode({ t: "a", v: 2, n: incoming.n, sdp });
+              $("copy-code-btn").disabled = false;
+              setConn("connecting", "waiting for the other device");
+              armHint();
+              $("copy-code-btn").focus();
+              keepDisabled = true;
+            } else {
+              if (!S.pc || S.role !== "host") {
+                sigError(
+                  "That is a reply code. Only the device that created the first code can use it. If that is you, create a connection code first.",
+                );
+                return;
+              }
+              if (S.pc.signalingState !== "have-local-offer") {
+                sigError("This reply was already used. If the devices did not connect, press Start over and begin again.");
+                return;
+              }
+              if (incoming.n && S.offerId && incoming.n !== S.offerId) {
+                sigError(
+                  "This reply belongs to a different connection code. Send the other device your newest code and ask for a new reply.",
+                );
+                return;
+              }
+              await S.pc.setRemoteDescription({ type: "answer", sdp: incoming.sdp });
+              S.answered = true;
+              setConn("connecting");
+              armHint();
+              keepDisabled = true;
+            }
+          } catch (e) {
+            sigError("Could not use that code: " + (e.message || e));
+          } finally {
+            restore();
+            if (keepDisabled) $("accept-btn").disabled = true;
+            updateUI();
+          }
+        }
+
+        // ── verification code and route quality ────────────────────────
+        function fingerprintOf(sdp) {
+          const m = /a=fingerprint:\s*(\S+)\s+([0-9A-Fa-f:]+)/.exec(sdp || "");
+          return m ? m[1].toLowerCase() + " " + m[2].toUpperCase() : "";
+        }
+        // Sixteen digits from SHA-256 of both devices' key fingerprints, sorted
+        // so both sides compute the same value.
+        async function showVerify() {
+          const out = $("verify-code");
+          try {
+            const a = fingerprintOf(S.pc.localDescription.sdp);
+            const b = fingerprintOf(S.pc.remoteDescription.sdp);
+            if (!a || !b || !(window.crypto && crypto.subtle)) throw new Error("unavailable");
+            const data = new TextEncoder().encode([a, b].sort().join("|"));
+            const h = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+            let n = 0n;
+            for (let i = 0; i < 8; i++) n = (n << 8n) | BigInt(h[i]);
+            out.textContent = (n % 10n ** 16n).toString().padStart(16, "0").match(/.{4}/g).join(" ");
+          } catch (e) {
+            out.textContent = "Not available here. Open this page over https to get a verification code.";
+          }
+        }
+        async function refreshRoute() {
+          if (!S.pc || !S.connected) return;
+          try {
+            const stats = await S.pc.getStats();
+            const byId = {};
+            stats.forEach((r) => (byId[r.id] = r));
+            let pair = null;
+            stats.forEach((r) => {
+              if (r.type === "transport" && r.selectedCandidatePairId) pair = byId[r.selectedCandidatePairId];
+            });
+            if (!pair)
+              stats.forEach((r) => {
+                if (!pair && r.type === "candidate-pair" && (r.selected || (r.nominated && r.state === "succeeded"))) pair = r;
+              });
+            if (!pair) return;
+            const lt = (byId[pair.localCandidateId] || {}).candidateType;
+            const rt = (byId[pair.remoteCandidateId] || {}).candidateType;
+            let kind;
+            if (lt === "relay" || rt === "relay") kind = "Relayed through a server";
+            else if (lt === "host" && rt === "host") kind = "Direct link on the same network";
+            else kind = "Direct link across the internet";
+            const rtt = typeof pair.currentRoundTripTime === "number" ? Math.max(1, Math.round(pair.currentRoundTripTime * 1000)) + " ms round trip" : "";
+            $("route-line").textContent = [kind, rtt].filter(Boolean).join(", ");
+          } catch (e) {}
+        }
+
+        function onOpen() {
+          if (S.connected) return;
+          S.connected = true;
+          clearTimeout(S.hintTimer);
+          setConn("open");
+          sigError("");
+          sigInfo("");
+          try {
+            S.dc.send(JSON.stringify({ type: "hello", v: 2 }));
+          } catch (e) {}
+          updateUI();
+          $("route-line").textContent = "";
+          showVerify();
+          refreshRoute();
+          clearInterval(S.statsTimer);
+          S.statsTimer = setInterval(refreshRoute, 5000);
+          $("xfer-title").focus();
+          toast("Connected. Compare the verification code with the other person.");
+        }
+
+        // ── rows in the activity list ──────────────────────────────────
+        function createRow(name, size) {
+          const li = el("li", "xfer-item");
+          const meta = el("div", "meta");
+          const nameEl = el("div", "name", name);
+          nameEl.title = name;
+          const state = el("div", "state");
+          const bar = el("div", "bar");
+          bar.setAttribute("role", "progressbar");
+          bar.setAttribute("aria-label", "Progress for " + name);
+          bar.setAttribute("aria-valuemin", "0");
+          bar.setAttribute("aria-valuemax", "100");
+          bar.setAttribute("aria-valuenow", "0");
+          const fill = el("div");
+          bar.append(fill);
+          meta.append(nameEl, state, bar);
+          const actions = el("div", "actions");
+          li.append(meta, actions);
+          $("xfer-list").prepend(li);
+          updateUI();
+          let finished = false;
+          let lastPct = -1;
+          const row = {
+            li,
+            size,
+            status(text) {
+              state.textContent = text;
+            },
+            progress(f) {
+              const pct = Math.max(0, Math.min(100, Math.round(f * 100)));
+              fill.style.width = pct + "%";
+              if (pct !== lastPct) {
+                lastPct = pct;
+                bar.setAttribute("aria-valuenow", String(pct));
+              }
+            },
+            actions(...nodes) {
+              actions.replaceChildren(...nodes);
+            },
+            done(text) {
+              if (finished) return;
+              finished = true;
+              li.classList.add("done", "ended");
+              row.progress(1);
+              state.textContent = text;
+            },
+            fail(text) {
+              if (finished) return;
+              finished = true;
+              li.classList.add("bad", "ended");
+              bar.hidden = true;
+              actions.replaceChildren();
+              state.textContent = text;
+            },
+            get finished() {
+              return finished;
+            },
+          };
+          return row;
+        }
+        function actionBtn(label, handler) {
+          const b = el("button", "btn", label);
+          b.type = "button";
+          b.addEventListener("click", handler);
+          return b;
+        }
+        function addTextRow(mine, text) {
+          const li = el("li", "xfer-item ended");
+          const meta = el("div", "meta");
+          meta.append(el("div", "who", mine ? "You sent text" : "Text from the other device"), el("p", "text", text));
+          const actions = el("div", "actions");
+          const copy = actionBtn("Copy", async () => {
+            const ok = await copyText(text);
+            toast(ok ? "Copied." : "Could not copy. Select the text and copy it yourself.");
+          });
+          actions.append(copy);
+          let url = null;
+          try {
+            const u = new URL(text.trim());
+            if (/^https?:$/.test(u.protocol) && !/\s/.test(text.trim())) url = u;
+          } catch (e) {}
+          if (url) {
+            const a = el("a", "btn", "Open link");
+            a.href = url.href;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            actions.append(a);
+          }
+          li.append(meta, actions);
+          $("xfer-list").prepend(li);
+          updateUI();
+        }
+
+        // ── live progress, speed and ETA ───────────────────────────────
+        const active = new Set();
+        let ticker = 0;
+        let wake = null;
+        async function wakeOn() {
+          if (wake || !("wakeLock" in navigator)) return;
+          try {
+            wake = await navigator.wakeLock.request("screen");
+            wake.addEventListener("release", () => (wake = null));
+          } catch (e) {}
+        }
+        function wakeOff() {
+          if (wake) wake.release().catch(() => {});
+          wake = null;
+        }
+        function trackStart(t) {
+          t.t0 = performance.now();
+          t.last = { t: t.t0, b: 0 };
+          t.ema = 0;
+          active.add(t);
+          if (!ticker) ticker = setInterval(tick, 250);
+          wakeOn();
+        }
+        function trackEnd(t) {
+          if (!active.delete(t)) return;
+          if (!active.size) {
+            clearInterval(ticker);
+            ticker = 0;
+            wakeOff();
+          }
+        }
+        function tick() {
+          const now = performance.now();
+          for (const t of active) {
+            const b = t.bytes();
+            const dt = (now - t.last.t) / 1000;
+            if (dt > 0) {
+              const inst = (b - t.last.b) / dt;
+              t.ema = t.ema ? t.ema * 0.6 + inst * 0.4 : inst;
+              t.last = { t: now, b };
+            }
+            const f = t.total ? b / t.total : 1;
+            const left = t.ema > 1 ? (t.total - b) / t.ema : null;
+            t.row.progress(f);
+            t.row.status(
+              [t.verb, fmtSize(t.total), Math.round(f * 100) + "%", fmtSpeed(t.ema), left != null && f < 1 ? fmtEta(left) + " left" : ""]
+                .filter(Boolean)
+                .join(" · "),
+            );
+          }
+        }
+        window.addEventListener("beforeunload", (e) => {
+          if (active.size) {
+            e.preventDefault();
+            e.returnValue = "";
+          }
+        });
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden && active.size) wakeOn();
+        });
+
+        // ── sending ────────────────────────────────────────────────────
+        function sendFrame(obj) {
+          if (S.dc && S.dc.readyState === "open") S.dc.send(JSON.stringify(obj));
+        }
+        function makeJob(file) {
+          const id = uid();
+          const row = createRow(file.name, file.size);
+          const job = {
+            id,
+            file,
+            row,
+            cancelled: false,
+            reason: "",
+            queued: 0,
+            running: false,
+            sentMeta: false,
+            finishedSend: false,
+            acked: false,
+            delivered: false,
+            waiters: new Set(),
+          };
+          job.accepted = new Promise((res, rej) => {
+            job.grant = res;
+            job.deny = rej;
+          });
+          job.accepted.catch(() => {});
+          job.cancel = (reason, notify = true) => {
+            if (job.cancelled || job.delivered) return;
+            job.cancelled = true;
+            job.reason = reason;
+            if (notify && job.sentMeta) {
+              try {
+                sendFrame({ type: "cancel", id });
+              } catch (e) {}
+            }
+            job.deny(new Error(reason));
+            job.waiters.forEach((f) => f());
+            if (!job.running) {
+              row.fail(reason);
+              S.tx.delete(id);
+            }
+          };
+          row.status("Waiting in the queue");
+          row.actions(actionBtn("Cancel", () => job.cancel("Cancelled")));
+          return job;
+        }
+        function sendFiles(files) {
+          if (!S.connected) {
+            toast("Connect to the other device first.");
+            return;
+          }
+          for (const file of files) {
+            const job = makeJob(file);
+            S.queue.push(job);
+          }
+          pump();
+        }
+        async function pump() {
+          if (S.pumping) return;
+          S.pumping = true;
+          try {
+            while (S.queue.length && S.connected) {
+              const job = S.queue.shift();
+              if (job.cancelled) continue;
+              await sendJob(job);
+            }
+          } finally {
+            S.pumping = false;
+          }
+        }
+        function waitDrain(job) {
+          const dc = S.dc;
+          if (dc.bufferedAmount <= BUFFER_HIGH) return Promise.resolve();
+          return new Promise((resolve, reject) => {
+            const cleanup = () => {
+              dc.removeEventListener("bufferedamountlow", low);
+              dc.removeEventListener("close", closed);
+              job.waiters.delete(abort);
+            };
+            const low = () => (cleanup(), resolve());
+            const closed = () => (cleanup(), reject(new Error("closed")));
+            const abort = () => (cleanup(), reject(new Error("cancelled")));
+            job.waiters.add(abort);
+            dc.addEventListener("bufferedamountlow", low);
+            dc.addEventListener("close", closed);
+          });
+        }
+        function drained(job) {
+          return new Promise((resolve, reject) => {
+            const t = setInterval(() => {
+              if (job.cancelled) (clearInterval(t), reject(new Error(job.reason || "cancelled")));
+              else if (!S.dc || S.dc.readyState !== "open") (clearInterval(t), reject(new Error("closed")));
+              else if (S.dc.bufferedAmount === 0) (clearInterval(t), resolve());
+            }, 40);
+          });
+        }
+        function settleJob(job) {
+          if (!job.acked || !job.finishedSend || job.delivered) return;
+          job.delivered = true;
+          job.row.actions();
+          job.row.done("Delivered · " + fmtSize(job.file.size));
+          S.tx.delete(job.id);
+        }
+        async function sendJob(job) {
+          const { file, row, id } = job;
+          const tracker = {
+            row,
+            verb: "Sending",
+            total: file.size,
+            bytes: () => Math.max(0, job.queued - (S.dc ? S.dc.bufferedAmount : 0)),
+          };
+          job.running = true;
+          try {
+            if (!S.dc || S.dc.readyState !== "open") throw new Error("closed");
+            row.status("Sending · " + fmtSize(file.size));
+            const ask = S.peerV2 && file.size >= LARGE;
+            S.tx.set(id, job);
+            job.sentMeta = true;
+            sendFrame({ type: "meta", id, name: file.name, size: file.size, mime: file.type || "", needAccept: ask || undefined });
+            row.actions(actionBtn("Cancel", () => job.cancel("Cancelled")));
+            if (ask) {
+              row.status("Waiting for the other device to accept this large file");
+              await job.accepted;
+            }
+            trackStart(tracker);
+            for (let off = 0; off < file.size; ) {
+              const end = Math.min(off + READ_BLOCK, file.size);
+              let buf;
+              try {
+                buf = await file.slice(off, end).arrayBuffer();
+              } catch (e) {
+                throw new Error("Could not read this file");
+              }
+              for (let p = 0; p < buf.byteLength; p += CHUNK) {
+                if (job.cancelled) throw new Error(job.reason || "Cancelled");
+                await waitDrain(job);
+                if (job.cancelled) throw new Error(job.reason || "Cancelled");
+                if (!S.dc || S.dc.readyState !== "open") throw new Error("closed");
+                const len = Math.min(CHUNK, buf.byteLength - p);
+                S.dc.send(new Uint8Array(buf, p, len));
+                job.queued += len;
+              }
+              off = end;
+            }
+            await drained(job);
+            job.finishedSend = true;
+            trackEnd(tracker);
+            row.actions();
+            if (S.peerV2) {
+              row.progress(1);
+              row.status("Sent · " + fmtSize(file.size) + " · waiting for the other device to confirm");
+              settleJob(job);
+            } else {
+              row.done("Sent · " + fmtSize(file.size) + " · this peer does not confirm delivery");
+              S.tx.delete(id);
+            }
+          } catch (err) {
+            trackEnd(tracker);
+            const reason = job.reason || (err.message === "closed" ? "Interrupted, the connection closed" : "Failed: " + err.message);
+            row.fail(reason);
+            S.tx.delete(id);
+          } finally {
+            job.running = false;
+          }
+        }
+
+        // ── receiving ──────────────────────────────────────────────────
+        function onMessage(e) {
+          if (typeof e.data === "string") {
+            let msg;
+            try {
+              msg = JSON.parse(e.data);
+            } catch (err) {
+              return;
+            }
+            if (msg && typeof msg === "object") handleControl(msg);
+            return;
+          }
+          handleChunk(e.data);
+        }
+        function handleControl(msg) {
+          switch (msg.type) {
+            case "hello":
+              S.peerV2 = true;
+              break;
+            case "meta":
+              startReceive(msg);
+              break;
+            case "text":
+              if (typeof msg.text === "string") addTextRow(false, msg.text.slice(0, MAX_TEXT));
+              break;
+            case "accept": {
+              const job = S.tx.get(msg.id);
+              if (job) job.grant();
+              break;
+            }
+            case "ack": {
+              // A small file can be confirmed before the send loop notices it
+              // has finished, so remember the ack and settle in either order.
+              const job = S.tx.get(msg.id);
+              if (job) {
+                job.acked = true;
+                settleJob(job);
+              }
+              break;
+            }
+            case "cancel": {
+              const job = S.tx.get(msg.id);
+              if (job) job.cancel("Cancelled by the other device", false);
+              else if (S.rx && S.rx.id && S.rx.id === msg.id) abortRx("Cancelled by the other device", false);
+              break;
+            }
+          }
+        }
+        function startReceive(msg) {
+          const size = Number(msg.size);
+          if (!Number.isFinite(size) || size < 0) return;
+          if (S.rx) abortRx("Replaced by a new file", false);
+          const name = safeName(msg.name);
+          const row = createRow(name, size);
+          const rx = {
+            id: typeof msg.id === "string" ? msg.id : "",
+            name,
+            size,
+            chunks: [],
+            received: 0,
+            row,
+            mode: "memory",
+            writable: null,
+            chain: Promise.resolve(),
+            error: null,
+            accepted: false,
+            done: false,
+          };
+          rx.tracker = { row, verb: "Receiving", total: size, bytes: () => rx.received };
+          S.rx = rx;
+          if (msg.needAccept && rx.id) {
+            askReceiver(rx);
+            return;
+          }
+          beginReceive(rx);
+        }
+        function beginReceive(rx) {
+          rx.accepted = true;
+          rx.row.status("Receiving · " + fmtSize(rx.size));
+          rx.row.actions(actionBtn("Cancel", () => abortRx("Cancelled", true)));
+          if (rx.size === 0) {
+            finishReceive(rx);
+            return;
+          }
+          if (rx.mode === "memory" && rx.size >= MEM_WARN)
+            toast("This file is large and will be held in memory until you save it.");
+          trackStart(rx.tracker);
+        }
+        function askReceiver(rx) {
+          const gb = fmtSize(rx.size);
+          rx.row.status(
+            window.showSaveFilePicker
+              ? gb + " file. Save it straight to disk, or hold it in memory (files over about 500 MB can crash the tab)."
+              : gb + " file. This browser can only hold it in memory, and a file this large can crash the tab. Accept only if you are sure.",
+          );
+          const nodes = [];
+          if (window.showSaveFilePicker) {
+            nodes.push(
+              actionBtn("Save to disk", async () => {
+                try {
+                  const handle = await window.showSaveFilePicker({ suggestedName: rx.name });
+                  rx.writable = await handle.createWritable();
+                } catch (err) {
+                  if (err && err.name !== "AbortError") toast("Could not open that location for writing.");
+                  return;
+                }
+                rx.mode = "disk";
+                sendFrame({ type: "accept", id: rx.id });
+                beginReceive(rx);
+              }),
+            );
+          }
+          nodes.push(
+            actionBtn(window.showSaveFilePicker ? "Hold in memory" : "Accept", () => {
+              sendFrame({ type: "accept", id: rx.id });
+              beginReceive(rx);
+            }),
+            actionBtn("Decline", () => abortRx("Declined", true)),
+          );
+          rx.row.actions(...nodes);
+        }
+        function handleChunk(buf) {
+          const rx = S.rx;
+          if (!rx || !rx.accepted || rx.done || !(buf instanceof ArrayBuffer)) return;
+          rx.received += buf.byteLength;
+          if (rx.received > rx.size) {
+            abortRx("Failed: more data arrived than the other device announced", true);
+            return;
+          }
+          if (rx.mode === "disk") {
+            rx.chain = rx.chain.then(() => rx.writable.write(buf)).catch((err) => (rx.error = err));
+          } else {
+            rx.chunks.push(buf);
+          }
+          if (rx.received === rx.size) finishReceive(rx);
+        }
+        async function finishReceive(rx) {
+          rx.done = true;
+          if (S.rx === rx) S.rx = null;
+          trackEnd(rx.tracker);
+          try {
+            if (rx.mode === "disk") {
+              await rx.chain;
+              if (rx.error) throw rx.error;
+              await rx.writable.close();
+              rx.row.actions();
+              rx.row.done("Saved to disk · " + fmtSize(rx.size));
+            } else {
+              // The type is fixed on purpose: the other device could claim any
+              // MIME type, and a text/html blob would run in this page's origin.
+              const blob = new Blob(rx.chunks, { type: "application/octet-stream" });
+              rx.chunks = [];
+              const url = URL.createObjectURL(blob);
+              rx.row.li._url = url;
+              const a = el("a", "btn btn-primary", "Save");
+              a.href = url;
+              a.download = rx.name;
+              rx.row.actions(a);
+              rx.row.done("Received · " + fmtSize(rx.size));
+            }
+            if (rx.id) sendFrame({ type: "ack", id: rx.id });
+          } catch (err) {
+            rx.row.fail("Failed to save: " + (err.message || err));
+            if (rx.id) sendFrame({ type: "cancel", id: rx.id });
+          }
+        }
+        function abortRx(reason, notify) {
+          const rx = S.rx;
+          if (!rx) return;
+          rx.done = true;
+          S.rx = null;
+          trackEnd(rx.tracker);
+          rx.chunks = [];
+          if (rx.writable) rx.writable.abort().catch(() => {});
+          if (notify && rx.id) {
+            try {
+              sendFrame({ type: "cancel", id: rx.id });
+            } catch (e) {}
+          }
+          rx.row.fail(reason);
+        }
+        function interruptAll() {
+          for (const job of S.queue) job.cancel("Not sent, the connection closed", false);
+          S.queue.length = 0;
+          for (const job of [...S.tx.values()]) {
+            if (job.finishedSend && !job.delivered) {
+              job.row.done("Sent · " + fmtSize(job.file.size) + " · the other device did not confirm");
+              job.delivered = true;
+            } else {
+              job.cancel("Interrupted, the connection closed", false);
+            }
+          }
+          S.tx.clear();
+          if (S.rx) abortRx("Interrupted, the connection closed", false);
+          for (const t of [...active]) trackEnd(t);
+        }
+
+        // ── text snippets ──────────────────────────────────────────────
+        function sendText() {
+          const box = $("msg-input");
+          const text = box.value.trim();
+          if (!text || !S.connected) return;
+          if (text.length > MAX_TEXT) {
+            toast("That text is too long. The limit is " + MAX_TEXT + " characters.");
+            return;
+          }
+          try {
+            sendFrame({ type: "text", id: uid(), text });
+          } catch (e) {
+            toast("Could not send that text.");
+            return;
+          }
+          addTextRow(true, text);
+          box.value = "";
+          box.focus();
+        }
+
+        // ── wiring ─────────────────────────────────────────────────────
+        $("create-btn").addEventListener("click", createCode);
+        $("accept-btn").addEventListener("click", accept);
+        $("reset-btn").addEventListener("click", () => {
+          endSession();
+          $("remote-code").focus();
+        });
+        $("disconnect-btn").addEventListener("click", () => endSession("Disconnected."));
+        $("host-toggle-btn").addEventListener("click", () => chooseRole("host"));
+        $("join-toggle-btn").addEventListener("click", () => chooseRole("guest"));
+        document.querySelector('[role="tablist"]').addEventListener("keydown", (e) => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
           e.preventDefault();
-          dz.classList.add("dragover");
-        }),
-      );
-      ["dragleave", "drop"].forEach((ev) =>
-        dz.addEventListener(ev, (e) => {
+          const next = e.key === "ArrowLeft" || e.key === "Home" ? "host" : "guest";
+          chooseRole(next);
+          $(next === "host" ? "host-toggle-btn" : "join-toggle-btn").focus();
+        });
+
+        $("local-code").addEventListener("focus", (e) => e.target.select());
+        $("copy-code-btn").addEventListener("click", async () => {
+          const v = $("local-code").value;
+          if (!v) return;
+          const btn = $("copy-code-btn");
+          const ok = await copyText(v, $("local-code"));
+          toast(ok ? "Code copied. Send it to the other device." : "Could not copy. Select the code and copy it yourself.");
+          if (ok) {
+            btn.textContent = "Copied";
+            setTimeout(() => (btn.textContent = "Copy code"), 1400);
+          }
+        });
+
+        if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
+          $("paste-btn").hidden = false;
+          $("paste-btn").addEventListener("click", async () => {
+            try {
+              $("remote-code").value = await navigator.clipboard.readText();
+              $("remote-code").dispatchEvent(new Event("input"));
+              $("remote-code").focus();
+            } catch (e) {
+              toast("The browser blocked clipboard access. Paste into the box with Ctrl+V or the paste menu.");
+            }
+          });
+        }
+
+        let inspectSeq = 0;
+        $("remote-code").addEventListener("input", async () => {
+          const seq = ++inspectSeq;
+          const v = $("remote-code").value.trim();
+          $("accept-btn").disabled = v.length < 20 || !!(S.answered && S.pc);
+          sigError("");
+          sigInfo("");
+          if (v.length < 20) return;
+          try {
+            const c = await decodeCode(v);
+            if (seq !== inspectSeq) return;
+            const hosting = S.role === "host" && S.pc;
+            if (c.t === "o")
+              sigInfo(
+                hosting
+                  ? "This is a connection code, not a reply."
+                  : "Recognised a connection code. Beam will make a reply code for you to send back.",
+              );
+            else
+              sigInfo(
+                hosting && S.pc.signalingState === "have-local-offer"
+                  ? "Recognised a reply code. Press Connect."
+                  : "This is a reply code. Only the device that created the first connection code can use it.",
+              );
+          } catch (e) {
+            if (seq === inspectSeq) sigError(e.message);
+          }
+        });
+        $("remote-code").addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !$("accept-btn").disabled) accept();
+        });
+
+        // file input and drop handling
+        const dz = $("dropzone");
+        const pick = () => S.connected && $("file-input").click();
+        dz.addEventListener("click", pick);
+        dz.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            pick();
+          }
+        });
+        $("file-input").addEventListener("change", (e) => {
+          sendFiles([...e.target.files]);
+          e.target.value = "";
+        });
+        const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+        // A file dropped anywhere on the page must not open in the tab.
+        window.addEventListener("dragover", (e) => {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          if (S.connected) dz.classList.add("dragover");
+        });
+        window.addEventListener("dragleave", (e) => {
+          if (!e.relatedTarget) dz.classList.remove("dragover");
+        });
+        window.addEventListener("drop", (e) => {
+          if (!hasFiles(e)) return;
           e.preventDefault();
           dz.classList.remove("dragover");
-        }),
-      );
-      dz.addEventListener("drop", (e) => {
-        if (connected) sendFiles([...e.dataTransfer.files]);
-      });
-      $("file-input").addEventListener("change", (e) => {
-        sendFiles([...e.target.files]);
-        e.target.value = "";
-      });
-
-      function addRow(name, size, kind) {
-        const row = document.createElement("div");
-        row.className = "xfer-item";
-        row.innerHTML = `
-          <i data-lucide="${kind === "up" ? "upload-cloud" : "download-cloud"}" class="fi"></i>
-          <div class="meta">
-            <div class="name">${escapeHtml(name)}</div>
-            <div class="size">${fmtSize(size)} · ${kind === "up" ? "sending" : "receiving"}</div>
-            <div class="bar"><div></div></div>
-          </div>`;
-        $("xfer-list").prepend(row);
-        if (typeof lucide !== "undefined") lucide.createIcons();
-        const bar = row.querySelector(".bar > div");
-        return {
-          set(pct) {
-            bar.style.width = Math.min(100, pct) + "%";
-          },
-          done(dlName) {
-            row.classList.add("done");
-            bar.style.width = "100%";
-            row.querySelector(".size").textContent =
-              fmtSize(size) + " · complete";
-            if (kind === "down" && dlName) {
-              const a = document.createElement("a");
-              a.className = "dl";
-              a.href = dlName.url;
-              a.download = dlName.name;
-              a.textContent = "save";
-              row.appendChild(a);
-            }
-          },
-        };
-      }
-
-      function escapeHtml(s) {
-        return s.replace(
-          /[&<>"']/g,
-          (c) =>
-            ({
-              "&": "&amp;",
-              "<": "&lt;",
-              ">": "&gt;",
-              '"': "&quot;",
-              "'": "&#39;",
-            })[c],
-        );
-      }
-
-      function fmtSize(b) {
-        if (b < 1024) return b + " B";
-        if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
-        if (b < 1073741824) return (b / 1048576).toFixed(1) + " MB";
-        return (b / 1073741824).toFixed(2) + " GB";
-      }
-
-      async function sendFiles(files) {
-        for (const file of files) {
-          const row = addRow(file.name, file.size, "up");
-          // Control frames go as STRINGS — DataChannel preserves message
-          // type, so the receiver can tell metadata from binary chunks.
-          dc.send(
-            JSON.stringify({
-              type: "meta",
-              name: file.name,
-              size: file.size,
-            }),
-          );
-
-          let offset = 0;
-          while (offset < file.size) {
-            const slice = await file
-              .slice(offset, offset + CHUNK)
-              .arrayBuffer();
-            await waitDrain();
-            dc.send(slice);
-            offset += slice.byteLength;
-            row.set((offset / file.size) * 100);
-          }
-          row.done();
-        }
-      }
-
-      function waitDrain() {
-        if (dc.bufferedAmount <= BUFFER_HIGH) return Promise.resolve();
-        return new Promise((resolve) => {
-          const onLow = () => {
-            dc.removeEventListener("bufferedamountlow", onLow);
-            resolve();
-          };
-          dc.addEventListener("bufferedamountlow", onLow);
+          const items = [...(e.dataTransfer.items || [])];
+          if (items.some((i) => i.webkitGetAsEntry && i.webkitGetAsEntry() && i.webkitGetAsEntry().isDirectory))
+            toast("Folders cannot be sent. Put them in a zip file first.");
+          const files = [...e.dataTransfer.files].filter((f, i) => {
+            const entry = items[i] && items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
+            return !(entry && entry.isDirectory);
+          });
+          if (!S.connected) toast("Connect to the other device first, then drop files.");
+          else if (files.length) sendFiles(files);
         });
-      }
 
-      // ── receive side ────────────────────────────────────────────────────
-      let rx = null; // { name, size, chunks, received, row }
-
-      function onMessage(e) {
-        if (typeof e.data === "string") {
-          const msg = JSON.parse(e.data);
-          if (msg.type === "meta") {
-            const row = addRow(msg.name, msg.size, "down");
-            rx = {
-              name: msg.name,
-              size: msg.size,
-              chunks: [],
-              received: 0,
-              row,
-            };
+        $("msg-send-btn").addEventListener("click", sendText);
+        $("msg-input").addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            sendText();
           }
-          return;
-        }
-        if (!rx) return;
-        rx.chunks.push(e.data);
-        rx.received += e.data.byteLength;
-        rx.row.set((rx.received / rx.size) * 100);
-        if (rx.received >= rx.size) {
-          const blob = new Blob(rx.chunks);
-          const url = URL.createObjectURL(blob);
-          rx.row.done({ url, name: rx.name });
-          rx = null;
-        }
-      }
+        });
+        $("clear-btn").addEventListener("click", () => {
+          document.querySelectorAll("#xfer-list .xfer-item.ended").forEach((li) => {
+            if (li._url) URL.revokeObjectURL(li._url);
+            li.remove();
+          });
+          updateUI();
+        });
 
-      if (typeof lucide !== "undefined") lucide.createIcons();
-      document.getElementById("year").textContent = new Date().getFullYear();
+        // ── start ──────────────────────────────────────────────────────
+        applyRole("host");
+        updateUI();
+        if (!HAS_RTC) {
+          warn("This browser does not support WebRTC, so Beam cannot connect. Try a current Chrome, Edge, Firefox or Safari.");
+          $("create-btn").disabled = true;
+          $("remote-code").disabled = true;
+        } else if (!window.isSecureContext) {
+          warn(
+            "This page is not served over https or from localhost. The paste button and the verification code are switched off, and some browsers block WebRTC features here.",
+          );
+        }
+        $("year").textContent = new Date().getFullYear();
+      })();
     </script>
   </body>
 </html>

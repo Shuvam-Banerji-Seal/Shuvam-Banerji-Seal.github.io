@@ -110,7 +110,7 @@ const TOOL_GROUPS = [
       ["Image Studio", "/pages/tools/image-studio.html", "Compress and convert images"],
       ["Music player", "/pages/music.html", "My library, in the browser"],
       ["Webcam and air guitar", "/pages/tools/webcam-tester.html", "Strum with hand tracking"],
-      ["YouTube downloader", "/pages/tools/youtube-downloader.html", "Video and audio"],
+      ["YouTube download helper","/pages/tools/youtube-downloader.html", "Video and audio"],
     ],
   },
   {

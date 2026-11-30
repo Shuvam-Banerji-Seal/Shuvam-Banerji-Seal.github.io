@@ -23,17 +23,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Convert units for chemistry and physics: length, mass, pressure, energy, temperature and more, with quick conversions and a history."
+      content="Convert units for chemistry and physics: concentration with molar mass, kJ/mol to eV to cm-1 to nm, temperature differences, pressure, energy, length and more. Type a conversion like 5 km to mi."
     />
     <link rel="canonical" href="https://shuvam-banerji-seal.github.io/pages/tools/unit-converter.html" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Scientific unit converter" />
-    <meta property="og:description" content="Convert units for chemistry and physics: length, mass, pressure, energy, temperature and more, with quick conversions and a history." />
+    <meta property="og:description" content="Convert units for chemistry and physics: concentration with molar mass, kJ/mol to eV to cm-1 to nm, temperature differences, pressure, energy, length and more." />
     <meta property="og:url" content="https://shuvam-banerji-seal.github.io/pages/tools/unit-converter.html" />
     <meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Unit Converter - SBS Tools" />
-    <meta name="twitter:description" content="Convert units for chemistry and physics: length, mass, pressure, energy, temperature and more, with quick conversions and a history." />
+    <meta name="twitter:description" content="Convert units for chemistry and physics: concentration with molar mass, kJ/mol to eV to cm-1 to nm, temperature differences, pressure, energy, length and more." />
     <meta name="twitter:image" content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg" />
     <meta name="robots" content="index, follow" />
     <title>Scientific unit converter | Shuvam Banerji Seal</title>
@@ -50,6 +50,550 @@
     <link rel="stylesheet" href="../../assets/css/mobile.css" />
     <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
     <link rel="stylesheet" href="../../assets/css/tool-page.css" />
+    <style>
+      .uc-lede {
+        margin-bottom: 1.5rem;
+      }
+      .uc-smart {
+        max-width: 640px;
+        margin-bottom: 2rem;
+      }
+      .uc-smart label {
+        display: block;
+        margin-bottom: 0.375rem;
+        font-weight: 600;
+        font-size: 0.9375rem;
+      }
+      .uc-smart input {
+        width: 100%;
+        min-height: 48px;
+        padding: 0.5rem 1rem;
+        font-size: 1rem;
+      }
+      .uc-hint {
+        min-height: 1.5em;
+        margin-top: 0.375rem;
+        font-size: 0.875rem;
+        color: var(--graphite);
+      }
+      .uc-hint.bad {
+        color: var(--oxygen-text);
+      }
+
+      .uc {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 2rem;
+        align-items: start;
+      }
+      .uc-rail {
+        position: sticky;
+        top: 88px;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+      .uc-group-title {
+        margin: 0 0 0.25rem 0.625rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--graphite);
+      }
+      .uc-group {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .tab {
+        display: block;
+        width: 100%;
+        min-height: 40px;
+        padding: 0.4rem 0.625rem;
+        border: 0;
+        border-radius: var(--r-m);
+        background: transparent;
+        color: var(--ink);
+        font: 500 0.9375rem/1.3 var(--font-body);
+        text-align: left;
+        cursor: pointer;
+      }
+      .tab:hover {
+        background: var(--surface-2);
+      }
+      .tab[aria-selected="true"] {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .uc-catlabel {
+        display: none;
+        margin-bottom: 0.375rem;
+        font-size: 0.9375rem;
+        font-weight: 600;
+      }
+      .uc-catselect {
+        display: none;
+        width: 100%;
+        min-height: 48px;
+        padding: 0.5rem 0.75rem;
+        font-size: 1rem;
+      }
+
+      .uc-panel {
+        padding: 1.5rem;
+      }
+      .uc-head h2 {
+        font-size: 1.625rem;
+        margin: 0 0 0.25rem;
+      }
+      .uc-note {
+        max-width: 68ch;
+        margin: 0 0 1.5rem;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+      }
+      .uc-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        gap: 1rem;
+        align-items: end;
+      }
+      .uc-side {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        min-width: 0;
+      }
+      .uc-side label,
+      .uc-opt label {
+        font-weight: 600;
+        font-size: 0.9375rem;
+      }
+      .uc-side input,
+      .uc-side select,
+      .uc-opt input,
+      .uc-opt select {
+        width: 100%;
+        min-height: 44px;
+        padding: 0.5rem 0.75rem;
+        font-size: 1rem;
+      }
+      .uc-side .uc-unit {
+        margin-top: 0.75rem;
+      }
+      .uc-num {
+        font-family: var(--font-mono);
+        font-size: 1.0625rem;
+      }
+      .uc-out {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .uc-out input {
+        flex: 1;
+        min-width: 0;
+        background: var(--surface-2);
+      }
+      .uc-ico {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      .uc-ico:hover {
+        border-color: var(--ink);
+      }
+      .uc-ico[aria-pressed="true"] svg {
+        fill: currentColor;
+      }
+      .uc-ico[aria-pressed="true"] {
+        color: var(--nitrogen);
+        border-color: var(--nitrogen);
+      }
+      .uc-swap {
+        flex: none;
+        width: 48px;
+        height: 48px;
+        margin-bottom: 0;
+        border-radius: 50%;
+        align-self: end;
+        margin-bottom: 2px;
+      }
+      .uc-ico svg,
+      .uc-btn svg {
+        width: 18px;
+        height: 18px;
+        flex: none;
+      }
+      input[aria-invalid="true"] {
+        border-color: var(--oxygen);
+      }
+
+      .uc-opts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 1.5rem;
+        align-items: end;
+        margin-top: 1.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--rule);
+      }
+      .uc-opt {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+      }
+      .uc-opt select {
+        width: auto;
+        min-width: 9rem;
+      }
+      .uc-opt.mm input {
+        width: 11rem;
+      }
+      .uc-opt.mm .uc-mm-row {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .uc-opt.mm select {
+        min-width: 10rem;
+      }
+      .uc-check {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 44px;
+        font-size: 0.9375rem;
+        font-weight: 500;
+      }
+      .uc-check input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--nitrogen);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .uc-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      #category-tabs {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+
+      .uc-result {
+        margin-top: 1.5rem;
+        padding: 1rem 1.25rem;
+        border-radius: var(--r-m);
+        background: var(--surface-2);
+      }
+      .uc-eq {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 1rem;
+        overflow-wrap: anywhere;
+      }
+      .uc-warn {
+        margin: 0.5rem 0 0;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .uc-warn:empty {
+        display: none;
+      }
+      .uc-eq-actions {
+        margin-top: 0.75rem;
+      }
+      .uc-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 40px;
+        padding: 0.4rem 0.875rem;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        font: 600 0.9375rem/1.2 var(--font-body);
+        cursor: pointer;
+      }
+      .uc-btn:hover {
+        border-color: var(--ink);
+      }
+
+      .uc-section {
+        margin-top: 2rem;
+      }
+      .uc-section h3 {
+        margin: 0 0 0.75rem;
+        font-size: 1.0625rem;
+      }
+      .uc-refs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .uc-chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0.25rem 0.625rem;
+        border: 1px solid var(--rule);
+        border-radius: var(--r-s);
+        background: transparent;
+        color: var(--ink);
+        font: 500 0.875rem/1.3 var(--font-mono);
+        cursor: pointer;
+      }
+      .uc-chip:hover {
+        border-color: var(--ink);
+        background: var(--surface-2);
+      }
+
+      .uc-table-wrap {
+        overflow-x: auto;
+      }
+      .uc-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9375rem;
+      }
+      .uc-table caption {
+        text-align: left;
+        padding-bottom: 0.5rem;
+        font-weight: 650;
+        font-size: 1.0625rem;
+      }
+      .uc-table th,
+      .uc-table td {
+        padding: 0.5rem 0.75rem;
+        border-bottom: 1px solid var(--rule);
+        text-align: left;
+        vertical-align: middle;
+      }
+      .uc-table thead th {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--graphite);
+      }
+      .uc-table td.num {
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        text-align: right;
+        overflow-wrap: anywhere;
+        min-width: 7rem;
+      }
+      .uc-table td.act {
+        width: 1%;
+        white-space: nowrap;
+        text-align: right;
+      }
+      .uc-table tr.is-from {
+        background: var(--surface-2);
+      }
+      .uc-table tr.is-to {
+        background: var(--nitrogen-wash);
+      }
+      .uc-unit-btn {
+        display: block;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ink);
+        font: 600 0.9375rem/1.3 var(--font-body);
+        text-align: left;
+        cursor: pointer;
+      }
+      .uc-unit-btn:hover {
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+      }
+      .uc-unit-name {
+        display: block;
+        font-size: 0.8125rem;
+        color: var(--graphite);
+      }
+      .uc-table .uc-ico {
+        width: 40px;
+        height: 40px;
+      }
+
+      .uc-lists {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2rem;
+      }
+      .uc-lists h3 {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .uc-link {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--nitrogen);
+        font: 500 0.875rem/1.3 var(--font-body);
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+        cursor: pointer;
+      }
+      .uc-link:hover {
+        text-decoration-thickness: 2px;
+      }
+      .uc-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 20rem;
+        overflow-y: auto;
+      }
+      .uc-list li {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      .uc-list li > button:first-child {
+        flex: 1;
+        min-width: 0;
+        min-height: 44px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.125rem 0.75rem;
+        padding: 0.375rem 0.25rem;
+        border: 0;
+        background: none;
+        color: var(--ink);
+        font: 500 0.875rem/1.4 var(--font-mono);
+        text-align: left;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      .uc-list li > button:first-child:hover {
+        background: var(--surface-2);
+      }
+      .uc-list .cat {
+        font: 400 0.8125rem/1.4 var(--font-body);
+        color: var(--graphite);
+      }
+      .uc-list .uc-ico {
+        width: 36px;
+        height: 36px;
+        border-color: transparent;
+        background: transparent;
+        color: var(--graphite);
+      }
+      .uc-empty {
+        margin: 0;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+      }
+      .uc-refdoc {
+        margin-top: 2rem;
+        max-width: 72ch;
+        color: var(--graphite);
+        font-size: 0.9375rem;
+      }
+      .uc-refdoc summary {
+        cursor: pointer;
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .uc-refdoc p,
+      .uc-refdoc ul {
+        margin: 0.75rem 0 0;
+      }
+      .uc-refdoc ul {
+        padding-left: 1.25rem;
+      }
+      .uc-refdoc li {
+        margin-top: 0.25rem;
+      }
+      .uc-refdoc code {
+        font-size: 0.8125rem;
+      }
+      .uc-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 1.5rem;
+        transform: translateX(-50%);
+        max-width: calc(100vw - 2rem);
+        padding: 0.625rem 1.125rem;
+        border: 1px solid var(--rule);
+        border-radius: var(--r-m);
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: var(--lift);
+        font-size: 0.9375rem;
+        z-index: 9999;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+      .uc-toast.show {
+        opacity: 1;
+      }
+
+      @media (max-width: 800px) {
+        .uc {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1.25rem;
+        }
+        .uc-rail {
+          display: none;
+        }
+        .uc-catselect,
+        .uc-catlabel {
+          display: block;
+        }
+        .uc-panel {
+          padding: 1rem;
+        }
+        .uc-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .uc-swap {
+          justify-self: center;
+        }
+        .uc-swap svg {
+          transform: rotate(90deg);
+        }
+        .uc-lists {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1.5rem;
+        }
+        .uc-opt select,
+        .uc-opt.mm select,
+        .uc-opt.mm input {
+          min-width: 0;
+          width: 100%;
+        }
+        .uc-opt {
+          flex: 1 1 9rem;
+        }
+        .uc-opt.mm {
+          flex-basis: 100%;
+        }
+      }
+    </style>
     <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
   <body>
@@ -59,795 +603,1358 @@
     <main class="tool-page">
       <div class="tool-container">
         <div class="tool-header">
-          <h1><i data-lucide="repeat"></i> Scientific unit converter</h1>
-          <p>Convert between common scientific units</p>
+          <h1>Scientific unit converter</h1>
+          <p class="uc-lede">
+            Seventeen kinds of unit, including molar concentration, spectroscopic energy and temperature
+            differences. Everything runs in your browser and nothing is sent anywhere.
+          </p>
         </div>
 
-        <div class="tool-card">
-          <div class="tabs" id="category-tabs">
-            <button class="tab active" data-category="length" data-icon="ruler">
-              <i data-lucide="ruler" class="tab-icon"></i>Length
-            </button>
-            <button class="tab" data-category="mass" data-icon="weight">
-              <i data-lucide="weight" class="tab-icon"></i>Mass
-            </button>
-            <button
-              class="tab"
-              data-category="temperature"
-              data-icon="thermometer"
-            >
-              <i data-lucide="thermometer" class="tab-icon"></i>Temperature
-            </button>
-            <button class="tab" data-category="pressure" data-icon="gauge">
-              <i data-lucide="gauge" class="tab-icon"></i>Pressure
-            </button>
-            <button class="tab" data-category="energy" data-icon="zap">
-              <i data-lucide="zap" class="tab-icon"></i>Energy
-            </button>
-            <button class="tab" data-category="volume" data-icon="beaker">
-              <i data-lucide="beaker" class="tab-icon"></i>Volume
-            </button>
-            <button class="tab" data-category="concentration" data-icon="flask">
-              <i data-lucide="flask-conical" class="tab-icon"></i>Concentration
-            </button>
-            <button class="tab" data-category="time" data-icon="clock">
-              <i data-lucide="clock" class="tab-icon"></i>Time
-            </button>
-            <button class="tab" data-category="speed" data-icon="gauge">
-              <i data-lucide="timer" class="tab-icon"></i>Speed
-            </button>
-          </div>
+        <div class="uc-smart">
+          <label for="smart-input">Type a conversion</label>
+          <input
+            type="text"
+            id="smart-input"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="5 km to mi, 25 °C in K, 1 eV to kJ/mol"
+            aria-describedby="smart-hint"
+          />
+          <p class="uc-hint" id="smart-hint" role="status">
+            Or pick a category and units below.
+          </p>
+        </div>
 
-          <div class="converter-grid">
-            <div class="input-section">
-              <div class="form-group">
-                <label>From</label>
-                <select id="from-unit"></select>
-              </div>
-              <div class="form-group">
-                <label>Value</label>
-                <input
-                  type="number"
-                  id="from-value"
-                  placeholder="Enter value"
-                  step="any"
-                />
-              </div>
-            </div>
+        <div class="uc">
+          <nav class="uc-rail" aria-label="Unit categories">
+            <div id="category-tabs" role="tablist" aria-orientation="vertical" aria-label="Categories"></div>
+          </nav>
+          <div>
+            <label for="category-select" class="uc-catlabel">Category</label>
+            <select id="category-select" class="uc-catselect"></select>
 
-            <div class="swap-section">
-              <button class="swap-btn" onclick="swapUnits()">
-                <i data-lucide="arrow-left-right"></i>
-              </button>
-            </div>
-
-            <div class="input-section">
-              <div class="form-group">
-                <label>To</label>
-                <select id="to-unit"></select>
+            <section class="panel uc-panel" id="converter-panel" role="tabpanel" aria-labelledby="cat-title">
+              <div class="uc-head">
+                <h2 id="cat-title">Length</h2>
+                <p class="uc-note" id="cat-note"></p>
               </div>
-              <div class="form-group">
-                <label>Result</label>
-                <div class="input-with-actions">
+
+              <div class="uc-row">
+                <div class="uc-side">
+                  <label for="from-value">Value</label>
                   <input
                     type="text"
-                    id="to-value"
-                    readonly
-                    placeholder="Result"
+                    id="from-value"
+                    class="uc-num"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Enter a number"
+                    aria-describedby="formula-display"
                   />
-                  <button
-                    class="action-btn"
-                    id="copy-btn"
-                    title="Copy to clipboard"
-                  >
-                    <i data-lucide="copy"></i>
-                  </button>
-                  <button class="action-btn" id="reset-btn" title="Reset">
-                    <i data-lucide="rotate-ccw"></i>
-                  </button>
+                  <label for="from-unit" class="uc-unit">From</label>
+                  <select id="from-unit"></select>
+                </div>
+
+                <button type="button" class="uc-ico uc-swap" id="swap-btn" title="Swap units: the result becomes the value" aria-label="Swap units: the result becomes the value">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" /></svg>
+                </button>
+
+                <div class="uc-side">
+                  <label for="to-value">Result</label>
+                  <div class="uc-out">
+                    <input type="text" id="to-value" class="uc-num" readonly placeholder="Result" />
+                    <button type="button" class="uc-ico" id="copy-btn" title="Copy the result" aria-label="Copy the result">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
+                    </button>
+                    <button type="button" class="uc-ico" id="pin-btn" aria-pressed="false" title="Save this pair of units" aria-label="Save this pair of units">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z" /></svg>
+                    </button>
+                  </div>
+                  <label for="to-unit" class="uc-unit">To</label>
+                  <select id="to-unit"></select>
                 </div>
               </div>
-            </div>
+
+              <div class="uc-opts">
+                <div class="uc-opt">
+                  <label for="sig-select">Significant figures</label>
+                  <select id="sig-select">
+                    <option value="4">4</option>
+                    <option value="6">6</option>
+                    <option value="8">8</option>
+                    <option value="10" selected>10</option>
+                    <option value="12">12</option>
+                    <option value="15">15</option>
+                  </select>
+                </div>
+                <div class="uc-opt">
+                  <label for="notation-select">Notation</label>
+                  <select id="notation-select">
+                    <option value="auto" selected>Automatic</option>
+                    <option value="sci">Scientific</option>
+                    <option value="eng">Engineering</option>
+                  </select>
+                </div>
+                <label class="uc-check" id="delta-wrap" hidden>
+                  <input type="checkbox" id="delta-check" />
+                  Temperature difference, not a reading
+                </label>
+                <div class="uc-opt mm" id="mm-wrap" hidden>
+                  <label for="molar-mass">Molar mass (g/mol)</label>
+                  <div class="uc-mm-row">
+                    <input type="text" id="molar-mass" class="uc-num" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="e.g. 58.44" />
+                    <select id="mm-preset" aria-label="Fill the molar mass from a common solute"></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="uc-result">
+                <p class="uc-eq" id="formula-display" role="status" aria-live="polite"></p>
+                <p class="uc-warn" id="uc-warn" role="alert"></p>
+                <div class="uc-eq-actions">
+                  <button type="button" class="uc-btn" id="copy-eq-btn">Copy equation</button>
+                  <button type="button" class="uc-btn" id="reset-btn">Clear value</button>
+                </div>
+              </div>
+
+              <div class="uc-section" id="refs-section">
+                <h3>Handy equivalences</h3>
+                <div class="uc-refs" id="quick-conversions"></div>
+              </div>
+
+              <div class="uc-section uc-table-wrap">
+                <table class="uc-table" id="all-table">
+                  <caption id="all-caption">The same value in every unit</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Unit</th>
+                      <th scope="col" style="text-align: right">Value</th>
+                      <th scope="col"><span class="uc-sr">Copy</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="all-body"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel uc-panel" style="margin-top: 1.5rem" aria-label="Saved pairs and history">
+              <div class="uc-lists">
+                <div>
+                  <h3>Saved pairs</h3>
+                  <ul class="uc-list" id="pin-list"></ul>
+                </div>
+                <div>
+                  <h3>
+                    <span>Recent conversions</span>
+                    <button type="button" class="uc-link" id="clear-history-btn">Clear</button>
+                  </h3>
+                  <div id="history-list"></div>
+                </div>
+              </div>
+            </section>
+
+            <details class="uc-refdoc">
+              <summary>Constants and definitions used</summary>
+              <p>
+                Exact by definition: speed of light 299 792 458 m/s; Planck constant 6.62607015 × 10<sup>-34</sup> J s;
+                elementary charge 1.602176634 × 10<sup>-19</sup> C; Boltzmann constant 1.380649 × 10<sup>-23</sup> J/K;
+                Avogadro constant 6.02214076 × 10<sup>23</sup> /mol; inch 0.0254 m; pound 0.45359237 kg; standard
+                atmosphere 101 325 Pa; thermochemical calorie 4.184 J; International Table BTU 1055.05585262 J.
+              </p>
+              <p>
+                Measured (CODATA 2022 recommended values): Hartree energy 4.3597447222060 × 10<sup>-18</sup> J, Bohr
+                radius 5.29177210544 × 10<sup>-11</sup> m, atomic mass constant 1.66053906892 × 10<sup>-27</sup> kg.
+                Results are computed in double precision and rounded for display. The significant-figure setting only
+                controls rounding, it does not say how precise your input is.
+              </p>
+              <p>
+                For a molar mass from a formula, use the <a href="/pages/tools/mol-weight.html">molecular weight
+                calculator</a>.
+              </p>
+            </details>
           </div>
-
-          <div class="formula-display" id="formula-display"></div>
-        </div>
-
-        <div class="tool-card">
-          <h3><i data-lucide="history"></i> Conversion history</h3>
-          <div class="history-list" id="history-list">
-            <p class="history-empty">No conversions yet</p>
-          </div>
-        </div>
-
-        <div class="tool-card">
-          <h3><i data-lucide="calculator"></i> Quick conversions</h3>
-          <div class="quick-conversions" id="quick-conversions"></div>
         </div>
       </div>
     </main>
 
-    <style>
-      .converter-grid {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        gap: 1.5rem;
-        align-items: end;
-        margin-top: 1.5rem;
-      }
-      .input-section {
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-      }
-      .swap-section {
-        display: flex;
-        align-items: center;
-        padding-bottom: 0.5rem;
-      }
-      .tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        border-bottom: none;
-        margin-bottom: 0;
-      }
-      .tab {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-        padding: 0.4rem 0.8rem;
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        background: transparent;
-        color: var(--ink);
-        font-size: 0.875rem;
-        font-weight: 500;
-        cursor: pointer;
-        transition:
-          background 0.15s ease,
-          color 0.15s ease,
-          border-color 0.15s ease;
-      }
-      .tab:hover {
-        border-color: var(--ink);
-      }
-      .tab.active {
-        background: var(--ink);
-        border-color: var(--ink);
-        color: var(--paper);
-      }
-      .swap-btn {
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        border: 1px solid var(--rule-strong);
-        background: var(--surface);
-        color: var(--ink);
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition:
-          border-color 0.15s ease,
-          background 0.15s ease;
-      }
-      .swap-btn:hover {
-        background: var(--surface-2);
-        border-color: var(--ink);
-      }
-      .formula-display {
-        margin-top: 1.5rem;
-        padding: 1rem;
-        background: var(--surface-2);
-        border-radius: var(--r-m);
-        text-align: center;
-        font-family: var(--font-mono);
-        color: var(--ink);
-        font-size: 0.95rem;
-      }
-      .quick-conversions {
-        display: grid;
-        grid-template-columns: 1fr;
-        margin-top: 0.5rem;
-      }
-      .quick-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 0.75rem 0;
-        border-bottom: 1px solid var(--rule);
-        font-size: 0.9rem;
-      }
-      .quick-item .from {
-        color: var(--graphite);
-      }
-      .quick-item .equals {
-        color: var(--graphite);
-        margin: 0 0.5rem;
-      }
-      .quick-item .to {
-        font-weight: 600;
-      }
-      .history-list {
-        margin-top: 1rem;
-        max-height: 200px;
-        overflow-y: auto;
-      }
-      .history-empty {
-        color: var(--graphite);
-        font-size: 0.9rem;
-        text-align: center;
-        padding: 1rem;
-      }
-      .history-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 0.6rem 0.25rem;
-        border-bottom: 1px solid var(--rule);
-        font-size: 0.875rem;
-        cursor: pointer;
-        transition: background 0.15s ease;
-      }
-      .history-item:hover {
-        background: var(--surface-2);
-      }
-      .history-item .conversion {
-        color: var(--graphite);
-      }
-      .history-item .result {
-        color: var(--ink);
-        font-weight: 600;
-      }
-      .input-with-actions {
-        display: flex;
-        gap: 0.5rem;
-      }
-      .input-with-actions input {
-        flex: 1;
-        min-width: 0;
-      }
-      .action-btn {
-        width: 44px;
-        height: 44px;
-        border: 1px solid var(--rule-strong);
-        border-radius: var(--r-m);
-        background: var(--surface);
-        color: var(--ink);
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition:
-          background 0.15s ease,
-          border-color 0.15s ease;
-      }
-      .action-btn:hover {
-        background: var(--surface-2);
-        border-color: var(--ink);
-      }
-      .tab-icon {
-        width: 16px;
-        height: 16px;
-        margin-right: 4px;
-      }
-      @media (max-width: 768px) {
-        .converter-grid {
-          grid-template-columns: 1fr;
-        }
-        .swap-section {
-          justify-content: center;
-        }
-        .swap-btn {
-          transform: rotate(90deg);
-        }
-        .tab {
-          padding: 0.5rem 0.75rem;
-          font-size: 0.85rem;
-        }
-        .form-group input,
-        .form-group select {
-          height: 48px;
-          font-size: 16px;
-        }
-        .action-btn {
-          width: 48px;
-          height: 48px;
-        }
-        .input-with-actions {
-          flex-wrap: wrap;
-        }
-        .input-with-actions input {
-          min-height: 48px;
-        }
-      }
-    </style>
+    <div class="uc-toast" id="uc-toast" role="status" aria-live="polite"></div>
 
     <script>
-      const unitData = {
-        length: {
-          units: [
-            "m",
-            "km",
-            "cm",
-            "mm",
-            "μm",
-            "nm",
-            "pm",
-            "Å",
-            "in",
-            "ft",
-            "yd",
-            "mi",
-          ],
-          names: [
-            "Meters",
-            "Kilometers",
-            "Centimeters",
-            "Millimeters",
-            "Micrometers",
-            "Nanometers",
-            "Picometers",
-            "Angstroms",
-            "Inches",
-            "Feet",
-            "Yards",
-            "Miles",
-          ],
-          toBase: [
-            1, 1000, 0.01, 0.001, 1e-6, 1e-9, 1e-12, 1e-10, 0.0254, 0.3048,
-            0.9144, 1609.344,
-          ],
-          baseUnit: "m",
-        },
-        mass: {
-          units: ["kg", "g", "mg", "μg", "ng", "lb", "oz", "ton", "amu"],
-          names: [
-            "Kilograms",
-            "Grams",
-            "Milligrams",
-            "Micrograms",
-            "Nanograms",
-            "Pounds",
-            "Ounces",
-            "Metric Tons",
-            "Atomic Mass Units",
-          ],
-          toBase: [
-            1, 0.001, 1e-6, 1e-9, 1e-12, 0.453592, 0.0283495, 1000, 1.66054e-27,
-          ],
-          baseUnit: "kg",
-        },
-        temperature: {
-          units: ["°C", "°F", "K", "°R"],
-          names: ["Celsius", "Fahrenheit", "Kelvin", "Rankine"],
-          baseUnit: "°C",
-          custom: true,
-        },
-        pressure: {
-          units: ["Pa", "kPa", "MPa", "bar", "atm", "mmHg", "torr", "psi"],
-          names: [
-            "Pascals",
-            "Kilopascals",
-            "Megapascals",
-            "Bar",
-            "Atmospheres",
-            "mmHg",
-            "Torr",
-            "PSI",
-          ],
-          toBase: [1, 1000, 1e6, 100000, 101325, 133.322, 133.322, 6894.76],
-          baseUnit: "Pa",
-        },
-        energy: {
-          units: [
-            "J",
-            "kJ",
-            "MJ",
-            "cal",
-            "kcal",
-            "eV",
-            "keV",
-            "MeV",
-            "kWh",
-            "BTU",
-          ],
-          names: [
-            "Joules",
-            "Kilojoules",
-            "Megajoules",
-            "Calories",
-            "Kilocalories",
-            "Electron Volts",
-            "Kiloelectron Volts",
-            "Megaelectron Volts",
-            "Kilowatt Hours",
-            "BTU",
-          ],
-          toBase: [
-            1, 1000, 1e6, 4.184, 4184, 1.602e-19, 1.602e-16, 1.602e-13, 3.6e6,
-            1055.06,
-          ],
-          baseUnit: "J",
-        },
-        volume: {
-          units: ["L", "mL", "μL", "cm³", "m³", "gal", "qt", "pt", "fl oz"],
-          names: [
-            "Liters",
-            "Milliliters",
-            "Microliters",
-            "Cubic Centimeters",
-            "Cubic Meters",
-            "Gallons",
-            "Quarts",
-            "Pints",
-            "Fluid Ounces",
-          ],
-          toBase: [
-            1, 0.001, 1e-6, 0.001, 1000, 3.78541, 0.946353, 0.473176, 0.0295735,
-          ],
-          baseUnit: "L",
-        },
-        concentration: {
-          units: ["M", "mM", "μM", "nM", "pM", "%w/v", "ppm", "ppb"],
-          names: [
-            "Molar",
-            "Millimolar",
-            "Micromolar",
-            "Nanomolar",
-            "Picomolar",
-            "% w/v",
-            "Parts per Million",
-            "Parts per Billion",
-          ],
-          toBase: [1, 0.001, 1e-6, 1e-9, 1e-12, 10, 1e-6, 1e-9],
-          baseUnit: "M",
-          note: "Note: % w/v and ppm/ppb conversions assume water-like density",
-        },
-        time: {
-          units: [
-            "s",
-            "ms",
-            "μs",
-            "ns",
-            "ps",
-            "min",
-            "h",
-            "day",
-            "week",
-            "year",
-          ],
-          names: [
-            "Seconds",
-            "Milliseconds",
-            "Microseconds",
-            "Nanoseconds",
-            "Picoseconds",
-            "Minutes",
-            "Hours",
-            "Days",
-            "Weeks",
-            "Years",
-          ],
-          toBase: [
-            1, 0.001, 1e-6, 1e-9, 1e-12, 60, 3600, 86400, 604800, 31536000,
-          ],
-          baseUnit: "s",
-        },
-        speed: {
-          units: ["m/s", "km/h", "mph", "ft/s", "knot", "c"],
-          names: [
-            "Meters/Second",
-            "Kilometers/Hour",
-            "Miles/Hour",
-            "Feet/Second",
-            "Knots",
-            "Speed of Light",
-          ],
-          toBase: [1, 0.277778, 0.44704, 0.3048, 0.514444, 299792458],
-          baseUnit: "m/s",
-        },
-      };
+      (() => {
+        "use strict";
 
-      let currentCategory = "length";
-      let conversionHistory = [];
+        /* ---------- Constants (SI 2019 exact, CODATA 2022 measured) ---------- */
+        const E_CHARGE = 1.602176634e-19;
+        const H_PLANCK = 6.62607015e-34;
+        const C_LIGHT = 299792458;
+        const K_B = 1.380649e-23;
+        const N_A = 6.02214076e23;
+        const E_H = 4.359744722206e-18; // Hartree energy, CODATA 2022
+        const A_0 = 5.29177210544e-11; // Bohr radius, CODATA 2022
+        const AMU = 1.66053906892e-27; // atomic mass constant, CODATA 2022
 
-      // ── Core functions ──────────────────────────────────────────────────────
-      function formatNumber(num) {
-        if (num === 0) return "0";
-        if (!isFinite(num)) return "∞";
-        if (Math.abs(num) >= 1e15 || (Math.abs(num) < 1e-6 && num !== 0))
-          return num.toExponential(6);
-        if (Number.isInteger(num)) return num.toLocaleString();
-        return parseFloat(num.toPrecision(10)).toString();
-      }
+        /* ---------- Unit tables ---------- */
+        // u(symbol, name, factor to the base unit, aliases)
+        const u = (s, n, f, a) => ({ s, n, f, a: a || [] });
+        // Units that are not a plain factor carry to()/from() against the base.
+        const fn = (s, n, to, from, a, extra) => ({ s, n, to, from, a: a || [], ...(extra || {}) });
 
-      function convertTemperature(value, from, to) {
-        if (from === to) return value;
-        const toC = { "°C": v => v, "°F": v => (v - 32) * 5/9, "K": v => v - 273.15, "°R": v => (v - 491.67) * 5/9 };
-        const fromC = { "°C": v => v, "°F": v => v * 9/5 + 32, "K": v => v + 273.15, "°R": v => (v + 273.15) * 9/5 };
-        return fromC[to](toC[from](value));
-      }
+        const CATEGORIES = [
+          {
+            id: "concentration",
+            name: "Concentration",
+            group: "Chemistry",
+            note: "Molar and mass units need a molar mass to convert between them. ppm and ppb assume a dilute water solution (1 mg/L and 1 μg/L).",
+            // base: mol/L for kind "mol", g/L for kind "mass"
+            units: [
+              { ...u("M", "molar (mol/L)", 1, ["mol/L", "molar", "mol/l"]), kind: "mol" },
+              { ...u("mM", "millimolar", 1e-3, ["mmol/L", "millimolar", "mmol/l"]), kind: "mol" },
+              { ...u("μM", "micromolar", 1e-6, ["umol/L", "μmol/L", "uM", "micromolar"]), kind: "mol" },
+              { ...u("nM", "nanomolar", 1e-9, ["nmol/L", "nanomolar"]), kind: "mol" },
+              { ...u("pM", "picomolar", 1e-12, ["pmol/L", "picomolar"]), kind: "mol" },
+              { ...u("mol/m³", "mole per cubic metre", 1e-3, ["mol/m3"]), kind: "mol" },
+              { ...u("g/L", "gram per litre", 1, ["g/l"]), kind: "mass" },
+              { ...u("mg/mL", "milligram per millilitre", 1, ["mg/ml"]), kind: "mass" },
+              { ...u("mg/L", "milligram per litre", 1e-3, ["mg/l"]), kind: "mass" },
+              { ...u("μg/mL", "microgram per millilitre", 1e-3, ["ug/mL", "μg/ml", "ug/ml"]), kind: "mass" },
+              { ...u("μg/L", "microgram per litre", 1e-6, ["ug/L", "μg/l", "ug/l"]), kind: "mass" },
+              { ...u("ng/mL", "nanogram per millilitre", 1e-6, ["ng/ml"]), kind: "mass" },
+              { ...u("%w/v", "percent weight per volume", 10, ["% w/v", "%", "percent"]), kind: "mass" },
+              { ...u("ppm", "parts per million (in water)", 1e-3, []), kind: "mass" },
+              { ...u("ppb", "parts per billion (in water)", 1e-6, []), kind: "mass" },
+            ],
+            refs: [[1, "M", "mM"], [1, "μM", "nM"], [1, "%w/v", "g/L"], [1, "ppm", "mg/L"]],
+            convert(v, fu, tu, o) {
+              if (fu.kind === tu.kind) return { v: (v * fu.f) / tu.f };
+              const mm = o.mm;
+              if (!(mm > 0)) return { err: "Enter a molar mass (g/mol) to convert between molar and mass units.", needMM: true };
+              if (fu.kind === "mol") return { v: (v * fu.f * mm) / tu.f }; // mol/L to g/L
+              return { v: (v * fu.f) / mm / tu.f }; // g/L to mol/L
+            },
+          },
+          {
+            id: "temperature",
+            name: "Temperature",
+            group: "Chemistry",
+            note: "Celsius and Fahrenheit have different zero points. Tick the difference option to convert an interval (for example a rise of 10 °C), where only the size of the degree matters.",
+            units: [
+              { ...u("°C", "Celsius", 1, ["C", "degC", "celsius", "centigrade"]) },
+              { ...u("°F", "Fahrenheit", 1, ["F", "degF", "fahrenheit"]) },
+              { ...u("K", "kelvin", 1, ["kelvin"]) },
+              { ...u("°R", "Rankine", 1, ["R", "degR", "rankine"]) },
+            ],
+            refs: [[0, "°C", "K"], [100, "°C", "°F"], [-40, "°C", "°F"], [37, "°C", "°F"]],
+            convert(v, fu, tu, o) {
+              // Through Celsius. Interval mode drops the offsets.
+              const toC = o.delta
+                ? { "°C": (x) => x, "°F": (x) => (x * 5) / 9, K: (x) => x, "°R": (x) => (x * 5) / 9 }
+                : { "°C": (x) => x, "°F": (x) => ((x - 32) * 5) / 9, K: (x) => x - 273.15, "°R": (x) => ((x - 491.67) * 5) / 9 };
+              const fromC = o.delta
+                ? { "°C": (x) => x, "°F": (x) => (x * 9) / 5, K: (x) => x, "°R": (x) => (x * 9) / 5 }
+                : { "°C": (x) => x, "°F": (x) => (x * 9) / 5 + 32, K: (x) => x + 273.15, "°R": (x) => ((x + 273.15) * 9) / 5 };
+              const c = toC[fu.s](v);
+              return { v: fromC[tu.s](c), celsius: c };
+            },
+          },
+          {
+            id: "pressure",
+            name: "Pressure",
+            group: "Chemistry",
+            note: "1 atm is exactly 101 325 Pa. The torr is 1/760 atm, and conventional mmHg is very slightly different (133.322387415 Pa).",
+            units: [
+              u("Pa", "pascal", 1, ["pascal", "pascals"]),
+              u("hPa", "hectopascal", 100, []),
+              u("kPa", "kilopascal", 1e3, []),
+              u("MPa", "megapascal", 1e6, []),
+              u("GPa", "gigapascal", 1e9, []),
+              u("bar", "bar", 1e5, ["bars"]),
+              u("mbar", "millibar", 100, ["millibar"]),
+              u("atm", "standard atmosphere", 101325, ["atmosphere", "atmospheres"]),
+              u("mmHg", "millimetre of mercury", 133.322387415, []),
+              u("torr", "torr", 101325 / 760, ["Torr"]),
+              u("psi", "pound per square inch", 6894.757293168, ["lbf/in²"]),
+              u("inHg", "inch of mercury", 3386.389, []),
+            ],
+            refs: [[1, "atm", "Pa"], [1, "atm", "mmHg"], [1, "bar", "atm"], [1, "psi", "kPa"]],
+          },
+          {
+            id: "energy",
+            name: "Energy",
+            group: "Chemistry",
+            note: "Calories are thermochemical (4.184 J). The BTU is the International Table BTU. For energy per mole or per molecule, see Molecular energy.",
+            units: [
+              u("J", "joule", 1, ["joule", "joules"]),
+              u("mJ", "millijoule", 1e-3, []),
+              u("kJ", "kilojoule", 1e3, ["kilojoule"]),
+              u("MJ", "megajoule", 1e6, []),
+              u("cal", "calorie (thermochemical)", 4.184, ["calorie", "calories"]),
+              u("kcal", "kilocalorie", 4184, ["Cal", "kilocalorie", "kilocalories"]),
+              u("Wh", "watt hour", 3600, []),
+              u("kWh", "kilowatt hour", 3.6e6, []),
+              u("eV", "electronvolt", E_CHARGE, ["electronvolt", "ev"]),
+              u("keV", "kiloelectronvolt", E_CHARGE * 1e3, []),
+              u("MeV", "megaelectronvolt", E_CHARGE * 1e6, []),
+              u("Eh", "hartree", E_H, ["hartree", "Ha"]),
+              u("BTU", "British thermal unit", 1055.05585262, ["btu"]),
+              u("erg", "erg", 1e-7, []),
+              u("ft·lbf", "foot-pound force", 1.3558179483314004, ["ft-lbf", "ftlbf"]),
+            ],
+            refs: [[1, "kcal", "kJ"], [1, "eV", "J"], [1, "kWh", "MJ"], [1, "Eh", "eV"]],
+          },
+          {
+            id: "molecular",
+            name: "Molecular energy",
+            group: "Chemistry",
+            note: "Energy per molecule, unless the unit says mol. Wavelength is the inverse of energy: higher energy means a shorter wavelength. Kelvin here means E divided by the Boltzmann constant.",
+            // base: joule per molecule
+            units: [
+              u("eV", "electronvolt", E_CHARGE, ["electronvolt", "ev"]),
+              u("meV", "millielectronvolt", E_CHARGE * 1e-3, ["mev"]),
+              u("Eh", "hartree", E_H, ["hartree", "Ha", "au", "a.u."]),
+              u("Ry", "rydberg", E_H / 2, ["rydberg"]),
+              u("kJ/mol", "kilojoule per mole", 1000 / N_A, ["kj/mol"]),
+              u("kcal/mol", "kilocalorie per mole", 4184 / N_A, []),
+              u("J/mol", "joule per mole", 1 / N_A, []),
+              u("J", "joule per molecule", 1, []),
+              u("cm⁻¹", "wavenumber", H_PLANCK * C_LIGHT * 100, ["cm-1", "1/cm", "wavenumber", "wavenumbers"]),
+              u("THz", "terahertz (hν)", H_PLANCK * 1e12, []),
+              u("GHz", "gigahertz (hν)", H_PLANCK * 1e9, []),
+              u("K", "kelvin (E/k_B)", K_B, ["kelvin"]),
+              fn(
+                "nm",
+                "wavelength (hc/λ)",
+                (x) => (x > 0 ? (H_PLANCK * C_LIGHT) / (x * 1e-9) : NaN),
+                (b) => (b > 0 ? ((H_PLANCK * C_LIGHT) / b) * 1e9 : NaN),
+                ["wavelength", "nanometre", "nanometer"],
+                { positive: true },
+              ),
+            ],
+            refs: [[1, "eV", "kJ/mol"], [1, "Eh", "kcal/mol"], [1, "eV", "nm"], [1000, "cm⁻¹", "kJ/mol"], [300, "K", "kJ/mol"], [1, "kcal/mol", "kJ/mol"]],
+          },
+          {
+            id: "density",
+            name: "Density",
+            group: "Chemistry",
+            note: "Base unit kg/m³. Note that 1 g/mL, 1 g/cm³ and 1 kg/L are the same.",
+            units: [
+              u("kg/m³", "kilogram per cubic metre", 1, ["kg/m3"]),
+              u("g/L", "gram per litre", 1, ["g/l"]),
+              u("mg/mL", "milligram per millilitre", 1, ["mg/ml"]),
+              u("g/mL", "gram per millilitre", 1000, ["g/ml"]),
+              u("g/cm³", "gram per cubic centimetre", 1000, ["g/cm3", "g/cc"]),
+              u("kg/L", "kilogram per litre", 1000, ["kg/l"]),
+              u("lb/ft³", "pound per cubic foot", 16.01846337396014, ["lb/ft3"]),
+              u("lb/gal", "pound per US gallon", 119.8264273167, []),
+            ],
+            refs: [[1, "g/mL", "kg/m³"], [1, "lb/ft³", "kg/m³"], [1, "lb/gal", "g/mL"]],
+          },
+          {
+            id: "length",
+            name: "Length",
+            group: "Physics",
+            note: "The ångström and the bohr are the usual atomic scales: 1 Å is 0.1 nm, and 1 bohr is about 0.529 Å.",
+            units: [
+              u("m", "metre", 1, ["meter", "meters", "metres"]),
+              u("km", "kilometre", 1e3, ["kilometer", "kilometers", "kilometres"]),
+              u("cm", "centimetre", 1e-2, ["centimeter", "centimeters", "centimetres"]),
+              u("mm", "millimetre", 1e-3, ["millimeter", "millimeters", "millimetres"]),
+              u("μm", "micrometre", 1e-6, ["um", "micron", "microns", "micrometer", "micrometers"]),
+              u("nm", "nanometre", 1e-9, ["nanometer", "nanometers", "nanometres"]),
+              u("pm", "picometre", 1e-12, ["picometer", "picometers", "picometres"]),
+              u("fm", "femtometre", 1e-15, ["femtometer", "fermi"]),
+              u("Å", "ångström", 1e-10, ["A", "angstrom", "angstroms", "ångström", "ang"]),
+              u("bohr", "bohr radius", A_0, ["a0", "a₀"]),
+              u("in", "inch", 0.0254, ["inch", "inches", '"']),
+              u("ft", "foot", 0.3048, ["foot", "feet"]),
+              u("yd", "yard", 0.9144, ["yard", "yards"]),
+              u("mi", "mile", 1609.344, ["mile", "miles"]),
+              u("nmi", "nautical mile", 1852, []),
+              u("au", "astronomical unit", 149597870700, ["AU"]),
+              u("ly", "light-year", 9460730472580800, ["lightyear", "light year", "light-years"]),
+            ],
+            refs: [[1, "m", "ft"], [1, "in", "cm"], [1, "Å", "nm"], [1, "bohr", "Å"], [1, "mi", "km"]],
+          },
+          {
+            id: "mass",
+            name: "Mass",
+            group: "Physics",
+            note: "The tonne is metric (1000 kg). The short ton is 2000 lb. The atomic mass unit is the same as the dalton (Da).",
+            units: [
+              u("kg", "kilogram", 1, ["kilogram", "kilograms", "kilo"]),
+              u("g", "gram", 1e-3, ["gram", "grams"]),
+              u("mg", "milligram", 1e-6, ["milligram", "milligrams"]),
+              u("μg", "microgram", 1e-9, ["ug", "microgram", "micrograms"]),
+              u("ng", "nanogram", 1e-12, ["nanogram", "nanograms"]),
+              u("t", "tonne", 1000, ["tonne", "tonnes", "metric ton"]),
+              u("lb", "pound", 0.45359237, ["lbs", "pound", "pounds"]),
+              u("oz", "ounce", 0.028349523125, ["ounce", "ounces"]),
+              u("st", "stone", 6.35029318, ["stone"]),
+              u("short ton", "short ton (US)", 907.18474, ["US ton"]),
+              u("ct", "carat", 0.0002, ["carat", "carats"]),
+              u("amu", "atomic mass unit", AMU, ["u", "Da", "dalton", "daltons"]),
+              u("kDa", "kilodalton", AMU * 1000, ["kilodalton"]),
+            ],
+            refs: [[1, "kg", "lb"], [1, "oz", "g"], [1, "amu", "kg"], [1, "kDa", "kg"]],
+          },
+          {
+            id: "time",
+            name: "Time",
+            group: "Physics",
+            note: "A year here is the Julian year of 365.25 days.",
+            units: [
+              u("s", "second", 1, ["sec", "second", "seconds"]),
+              u("ms", "millisecond", 1e-3, ["millisecond", "milliseconds"]),
+              u("μs", "microsecond", 1e-6, ["us", "microsecond", "microseconds"]),
+              u("ns", "nanosecond", 1e-9, ["nanosecond", "nanoseconds"]),
+              u("ps", "picosecond", 1e-12, ["picosecond", "picoseconds"]),
+              u("fs", "femtosecond", 1e-15, ["femtosecond", "femtoseconds"]),
+              u("min", "minute", 60, ["minute", "minutes", "mins"]),
+              u("h", "hour", 3600, ["hr", "hour", "hours"]),
+              u("day", "day", 86400, ["d", "days"]),
+              u("week", "week", 604800, ["weeks", "wk"]),
+              u("year", "year (365.25 days)", 31557600, ["yr", "years", "y"]),
+            ],
+            refs: [[1, "day", "h"], [1, "year", "day"], [1, "ps", "fs"], [1, "h", "s"]],
+          },
+          {
+            id: "force",
+            name: "Force",
+            group: "Physics",
+            units: [
+              u("N", "newton", 1, ["newton", "newtons"]),
+              u("mN", "millinewton", 1e-3, []),
+              u("μN", "micronewton", 1e-6, ["uN"]),
+              u("nN", "nanonewton", 1e-9, []),
+              u("pN", "piconewton", 1e-12, []),
+              u("kN", "kilonewton", 1e3, []),
+              u("dyn", "dyne", 1e-5, ["dyne", "dynes"]),
+              u("lbf", "pound-force", 4.4482216152605, ["pound-force"]),
+              u("kgf", "kilogram-force", 9.80665, ["kilogram-force"]),
+            ],
+            refs: [[1, "kgf", "N"], [1, "lbf", "N"], [1, "dyn", "N"]],
+          },
+          {
+            id: "power",
+            name: "Power",
+            group: "Physics",
+            note: "hp is the mechanical horsepower (745.7 W); PS is the metric horsepower (735.5 W).",
+            units: [
+              u("W", "watt", 1, ["watt", "watts"]),
+              u("μW", "microwatt", 1e-6, ["uW"]),
+              u("mW", "milliwatt", 1e-3, []),
+              u("kW", "kilowatt", 1e3, []),
+              u("MW", "megawatt", 1e6, []),
+              u("GW", "gigawatt", 1e9, []),
+              u("hp", "horsepower (mechanical)", 745.6998715822702, ["horsepower"]),
+              u("PS", "horsepower (metric)", 735.49875, ["cv"]),
+              u("BTU/h", "BTU per hour", 0.29307107017222, ["btu/h"]),
+              u("cal/s", "calorie per second", 4.184, []),
+            ],
+            refs: [[1, "hp", "kW"], [1, "PS", "kW"], [1, "BTU/h", "W"]],
+          },
+          {
+            id: "frequency",
+            name: "Frequency",
+            group: "Physics",
+            units: [
+              u("Hz", "hertz", 1, ["hertz"]),
+              u("kHz", "kilohertz", 1e3, []),
+              u("MHz", "megahertz", 1e6, []),
+              u("GHz", "gigahertz", 1e9, []),
+              u("THz", "terahertz", 1e12, []),
+              u("PHz", "petahertz", 1e15, []),
+              u("rpm", "revolution per minute", 1 / 60, []),
+              u("rad/s", "radian per second", 1 / (2 * Math.PI), []),
+            ],
+            refs: [[60, "rpm", "Hz"], [1, "rad/s", "Hz"], [1, "THz", "GHz"]],
+          },
+          {
+            id: "speed",
+            name: "Speed",
+            group: "Physics",
+            units: [
+              u("m/s", "metre per second", 1, []),
+              u("km/h", "kilometre per hour", 1000 / 3600, ["kph", "kmh", "km/hr"]),
+              u("mph", "mile per hour", 0.44704, ["mi/h"]),
+              u("ft/s", "foot per second", 0.3048, ["fps"]),
+              u("knot", "knot", 1852 / 3600, ["knots", "kt", "kn"]),
+              u("cm/s", "centimetre per second", 0.01, []),
+              u("km/s", "kilometre per second", 1000, []),
+              u("c", "speed of light", C_LIGHT, []),
+            ],
+            refs: [[1, "m/s", "km/h"], [1, "mph", "km/h"], [1, "knot", "km/h"], [1, "c", "km/s"]],
+          },
+          {
+            id: "angle",
+            name: "Angle",
+            group: "Physics",
+            units: [
+              u("rad", "radian", 1, ["radian", "radians"]),
+              u("mrad", "milliradian", 1e-3, []),
+              u("°", "degree", Math.PI / 180, ["deg", "degree", "degrees"]),
+              u("′", "arcminute", Math.PI / 10800, ["arcmin", "arcminute"]),
+              u("″", "arcsecond", Math.PI / 648000, ["arcsec", "arcsecond"]),
+              u("grad", "gradian", Math.PI / 200, ["gon", "gradian"]),
+              u("turn", "turn", 2 * Math.PI, ["rev", "revolution", "turns"]),
+            ],
+            refs: [[180, "°", "rad"], [1, "rad", "°"], [1, "turn", "°"]],
+          },
+          {
+            id: "area",
+            name: "Area",
+            group: "Everyday",
+            units: [
+              u("m²", "square metre", 1, ["m2", "sqm"]),
+              u("km²", "square kilometre", 1e6, ["km2"]),
+              u("cm²", "square centimetre", 1e-4, ["cm2"]),
+              u("mm²", "square millimetre", 1e-6, ["mm2"]),
+              u("Å²", "square ångström", 1e-20, ["A2"]),
+              u("barn", "barn", 1e-28, ["barns"]),
+              u("ha", "hectare", 1e4, ["hectare", "hectares"]),
+              u("in²", "square inch", 0.00064516, ["in2"]),
+              u("ft²", "square foot", 0.09290304, ["ft2"]),
+              u("yd²", "square yard", 0.83612736, ["yd2"]),
+              u("acre", "acre", 4046.8564224, ["acres"]),
+              u("mi²", "square mile", 2589988.110336, ["mi2"]),
+            ],
+            refs: [[1, "ha", "m²"], [1, "acre", "m²"], [1, "acre", "ha"], [1, "barn", "m²"]],
+          },
+          {
+            id: "volume",
+            name: "Volume",
+            group: "Everyday",
+            note: "Gallons, quarts, pints, cups and fluid ounces are US customary unless marked UK.",
+            units: [
+              u("L", "litre", 1, ["l", "liter", "liters", "litres"]),
+              u("mL", "millilitre", 1e-3, ["ml", "milliliter", "milliliters", "millilitres"]),
+              u("μL", "microlitre", 1e-6, ["ul", "uL", "microliter", "microliters"]),
+              u("m³", "cubic metre", 1000, ["m3"]),
+              u("dm³", "cubic decimetre", 1, ["dm3"]),
+              u("cm³", "cubic centimetre", 1e-3, ["cm3", "cc"]),
+              u("mm³", "cubic millimetre", 1e-6, ["mm3"]),
+              u("gal", "US gallon", 3.785411784, ["gallon", "gallons"]),
+              u("qt", "US quart", 0.946352946, ["quart", "quarts"]),
+              u("pt", "US pint", 0.473176473, ["pint", "pints"]),
+              u("cup", "US cup", 0.2365882365, ["cups"]),
+              u("fl oz", "US fluid ounce", 0.0295735295625, ["floz", "fl. oz"]),
+              u("gal UK", "imperial gallon", 4.54609, ["imp gal", "imperial gallon"]),
+              u("in³", "cubic inch", 0.016387064, ["in3"]),
+              u("ft³", "cubic foot", 28.316846592, ["ft3"]),
+            ],
+            refs: [[1, "gal", "L"], [1, "fl oz", "mL"], [1, "cm³", "mL"], [1, "m³", "L"]],
+          },
+          {
+            id: "data",
+            name: "Data",
+            group: "Everyday",
+            note: "kB, MB and GB are decimal (powers of 1000). KiB, MiB and GiB are binary (powers of 1024).",
+            units: [
+              u("bit", "bit", 1 / 8, ["bits"]),
+              u("B", "byte", 1, ["byte", "bytes"]),
+              u("kB", "kilobyte", 1e3, ["kilobyte"]),
+              u("MB", "megabyte", 1e6, ["megabyte"]),
+              u("GB", "gigabyte", 1e9, ["gigabyte"]),
+              u("TB", "terabyte", 1e12, ["terabyte"]),
+              u("KiB", "kibibyte", 1024, ["kibibyte"]),
+              u("MiB", "mebibyte", 1048576, ["mebibyte"]),
+              u("GiB", "gibibyte", 1073741824, ["gibibyte"]),
+              u("TiB", "tebibyte", 1099511627776, ["tebibyte"]),
+            ],
+            refs: [[1, "GiB", "MB"], [1, "MB", "MiB"], [8, "bit", "B"]],
+          },
+        ];
 
-      function updateFormula(val, from, result, to) {
-        const el = document.getElementById("formula-display");
-        if (el) el.textContent = `${val} ${from} = ${formatNumber(result)} ${to}`;
-      }
+        const SOLUTES = [
+          ["Common solutes", ""],
+          ["NaCl, 58.44", "58.44"],
+          ["KCl, 74.55", "74.55"],
+          ["Glucose, 180.16", "180.16"],
+          ["Sucrose, 342.30", "342.30"],
+          ["Tris base, 121.14", "121.14"],
+          ["NaOH, 40.00", "40.00"],
+          ["HCl, 36.46", "36.46"],
+          ["H2SO4, 98.08", "98.08"],
+          ["Urea, 60.06", "60.06"],
+          ["Ethanol, 46.07", "46.07"],
+        ];
 
-      function showNotification(msg) {
-        let el = document.getElementById("uc-toast");
-        if (!el) {
-          el = document.createElement("div");
-          el.id = "uc-toast";
-          el.style.cssText = "position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:var(--surface);color:var(--ink);padding:.75rem 1.5rem;border-radius:var(--r-m);border:1px solid var(--rule);box-shadow:var(--lift);z-index:9999;font-size:.9rem;opacity:0;transition:opacity .3s;pointer-events:none";
-          document.body.appendChild(el);
+        const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+        const GROUPS = ["Chemistry", "Physics", "Everyday"];
+
+        /* ---------- Engine ---------- */
+        function convert(cat, v, fu, tu, o) {
+          if (cat.convert) return cat.convert(v, fu, tu, o);
+          const base = fu.f !== undefined ? v * fu.f : fu.to(v);
+          if (!isFinite(base)) return { err: fu.positive ? "A wavelength must be greater than zero." : "That value does not give a finite result." };
+          const r = tu.f !== undefined ? base / tu.f : tu.from(base);
+          if (!isFinite(r)) return { err: tu.positive ? "A wavelength needs a positive energy." : "That value does not give a finite result." };
+          return { v: r };
         }
-        el.textContent = msg;
-        el.style.opacity = "1";
-        clearTimeout(el._t);
-        el._t = setTimeout(() => el.style.opacity = "0", 2500);
-      }
 
-      document.addEventListener("DOMContentLoaded", () => {
-        if (typeof lucide !== "undefined") lucide.createIcons();
-        setupTabs();
-        loadCategory("length");
+        function parseValue(raw) {
+          let s = String(raw).trim().replace(/−/g, "-").replace(/[\s_  ]/g, "");
+          if (!s) return NaN;
+          s = s.replace(/,(?=\d{3}(?!\d))/g, "");
+          if ((s.match(/,/g) || []).length === 1) s = s.replace(",", ".");
+          s = s.replace(/[×x*]10\^?([-+]?\d+)/i, "e$1");
+          const frac = s.match(/^([-+]?[\d.]+(?:e[-+]?\d+)?)\/([-+]?[\d.]+(?:e[-+]?\d+)?)$/i);
+          if (frac) {
+            const a = Number(frac[1]);
+            const b = Number(frac[2]);
+            return b === 0 ? NaN : a / b;
+          }
+          if (!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(s)) return NaN;
+          return Number(s);
+        }
 
-        document
-          .getElementById("from-value")
-          .addEventListener("input", convert);
-        document
-          .getElementById("from-unit")
-          .addEventListener("change", convert);
-        document.getElementById("to-unit").addEventListener("change", convert);
+        function expForm(x, sig, eng) {
+          let [m, e] = x.toExponential(sig - 1).split("e");
+          let exp = Number(e);
+          if (eng) {
+            const shift = ((exp % 3) + 3) % 3;
+            exp -= shift;
+            m = String(Number(m) * Math.pow(10, shift));
+            // Re-round to avoid 1.2000000000000002
+            m = String(Number(Number(m).toPrecision(sig)));
+          } else {
+            m = String(Number(m));
+          }
+          return `${m}e${exp}`;
+        }
 
-        document
-          .getElementById("from-value")
-          .addEventListener("keydown", (e) => {
-            if (e.key === "Enter") convert();
-          });
+        function fmt(x, sig, notation) {
+          if (typeof x !== "number" || isNaN(x)) return "";
+          if (!isFinite(x)) return x > 0 ? "infinity" : "-infinity";
+          if (x === 0) return "0";
+          if (notation === "sci") return expForm(x, sig, false);
+          if (notation === "eng") return expForm(x, sig, true);
+          const a = Math.abs(x);
+          if (a >= 1e15 || a < 1e-6) return expForm(x, sig, false);
+          return String(Number(x.toPrecision(sig)));
+        }
 
-        document
-          .getElementById("copy-btn")
-          .addEventListener("click", copyToClipboard);
-        document
-          .getElementById("reset-btn")
-          .addEventListener("click", resetConverter);
-      });
-
-      function setupTabs() {
-        document.querySelectorAll(".tab").forEach((tab) => {
-          tab.addEventListener("click", () => {
-            document
-              .querySelectorAll(".tab")
-              .forEach((t) => t.classList.remove("active"));
-            tab.classList.add("active");
-            loadCategory(tab.dataset.category);
+        /* ---------- Alias index for the type-a-conversion box ---------- */
+        const normKey = (t) => t.trim().replace(/µ/g, "μ").replace(/\s+/g, " ");
+        const exact = new Map();
+        const loose = new Map();
+        function addKey(map, key, entry) {
+          const list = map.get(key) || [];
+          if (!list.some((x) => x.unit === entry.unit)) list.push(entry);
+          map.set(key, list);
+        }
+        CATEGORIES.forEach((cat) => {
+          cat.units.forEach((unit, idx) => {
+            const entry = { cat, unit, idx };
+            const names = [unit.n.toLowerCase(), unit.n.replace(/\s*\(.*\)/, "").toLowerCase()];
+            names.forEach((n) => {
+              addKey(loose, n, entry);
+              if (!n.endsWith("s")) addKey(loose, n + "s", entry);
+            });
+            [unit.s, ...unit.a].forEach((k) => {
+              const key = normKey(k);
+              addKey(exact, key, entry);
+              addKey(loose, key.toLowerCase(), entry);
+            });
           });
         });
-      }
-
-      function loadCategory(category) {
-        currentCategory = category;
-        const data = unitData[category];
-        const fromSelect = document.getElementById("from-unit");
-        const toSelect = document.getElementById("to-unit");
-
-        fromSelect.innerHTML = "";
-        toSelect.innerHTML = "";
-
-        data.units.forEach((unit, i) => {
-          fromSelect.innerHTML += `<option value="${unit}">${data.names[i]} (${unit})</option>`;
-          toSelect.innerHTML += `<option value="${unit}">${data.names[i]} (${unit})</option>`;
-        });
-
-        if (data.units.length > 1) toSelect.selectedIndex = 1;
-
-        document.getElementById("from-value").value = "";
-        document.getElementById("to-value").value = "";
-        document.getElementById("formula-display").textContent = "";
-
-        updateQuickConversions();
-        if (typeof lucide !== "undefined") lucide.createIcons();
-      }
-
-      function convert() {
-        const rawVal = document.getElementById("from-value").value.trim();
-        const value = parseFloat(rawVal);
-        const fromUnit = document.getElementById("from-unit").value;
-        const toUnit = document.getElementById("to-unit").value;
-
-        if (!rawVal || isNaN(value)) {
-          document.getElementById("to-value").value = "";
-          document.getElementById("formula-display").textContent = "";
-          return;
-        }
-        if (!isFinite(value)) {
-          showNotification("Please enter a finite number");
-          document.getElementById("to-value").value = "";
-          return;
+        function lookup(text) {
+          const key = normKey(text);
+          if (!key) return [];
+          const find = (k) => exact.get(k) || loose.get(k.toLowerCase());
+          let r = find(key);
+          if (!r) {
+            const m = key.match(/^(?:degrees?|deg)\s+(.+)$/i);
+            if (m) r = find(m[1]);
+          }
+          return r || [];
         }
 
-        let result;
-        if (currentCategory === "temperature") {
-          result = convertTemperature(value, fromUnit, toUnit);
-        } else {
-          const data = unitData[currentCategory];
-          const fromIndex = data.units.indexOf(fromUnit);
-          const toIndex = data.units.indexOf(toUnit);
-          const baseValue = value * data.toBase[fromIndex];
-          result = baseValue / data.toBase[toIndex];
+        // "5 km to mi", "25 °C in K", "1 eV = kJ/mol", "to psi"
+        function parseSmart(text) {
+          let s = text.trim().replace(/−/g, "-");
+          if (!s) return { empty: true };
+          let left = s;
+          let right = null;
+          const strong = [...s.matchAll(/\s+(?:to|into)\s+|\s*(?:->|=>|→|=)\s*/gi)];
+          const weak = [...s.matchAll(/\s+in\s+/gi)];
+          const pick = strong.length ? strong[strong.length - 1] : weak.length ? weak[weak.length - 1] : null;
+          if (pick) {
+            left = s.slice(0, pick.index);
+            right = s.slice(pick.index + pick[0].length);
+          }
+          const m = left.match(/^\s*([-+]?(?:\d[\d,]*\.?\d*|\.\d+)(?:\s*(?:e|E|[×x]\s*10\^?)\s*[-+]?\d+)?)?\s*(.*?)\s*$/);
+          const numText = m && m[1] ? m[1] : "";
+          const fromText = m ? m[2] : left;
+          const value = numText ? parseValue(numText) : null;
+          if (numText && isNaN(value)) return { error: `Could not read "${numText.trim()}" as a number.` };
+          if (!fromText && right === null) return numText ? { error: "Add a unit, for example 5 km." } : { empty: true };
+          const fe = fromText ? lookup(fromText) : [];
+          const te = right ? lookup(right) : [];
+          if (fromText && !fe.length) return { error: `Unknown unit "${fromText}". Try a symbol like km, atm, kJ/mol or eV.` };
+          if (right && !te.length) return { error: `Unknown unit "${right.trim()}". Try a symbol like mi, Pa, kcal/mol or nm.` };
+          const prefer = (a, b) => (a.cat === state.cat ? -1 : 0) - (b.cat === state.cat ? -1 : 0);
+          if (fromText && right) {
+            for (const f of [...fe].sort(prefer)) {
+              const t = te.find((x) => x.cat === f.cat);
+              if (t) return { value, f, t };
+            }
+            return { error: `${fromText} and ${right.trim()} measure different things.` };
+          }
+          if (fromText) return { value, f: [...fe].sort(prefer)[0] };
+          // only a target ("to psi")
+          const t = [...te].sort(prefer)[0];
+          return { value, t };
         }
 
-        document.getElementById("to-value").value = formatNumber(result);
-        updateFormula(value, fromUnit, result, toUnit);
-        addToHistory(value, fromUnit, result, toUnit);
-      }
-
-      function addToHistory(fromVal, fromUnit, toVal, toUnit) {
-        const conversion = `${fromVal} ${fromUnit} = ${formatNumber(toVal)} ${toUnit}`;
-        if (
-          conversionHistory.length === 0 ||
-          conversionHistory[0] !== conversion
-        ) {
-          conversionHistory.unshift(conversion);
-          if (conversionHistory.length > 5) conversionHistory.pop();
-          updateHistoryDisplay();
-        }
-      }
-
-      function updateHistoryDisplay() {
-        const container = document.getElementById("history-list");
-        if (conversionHistory.length === 0) {
-          container.innerHTML =
-            '<p class="history-empty">No conversions yet</p>';
-          return;
-        }
-        container.innerHTML = conversionHistory
-          .map(
-            (conv, i) => `
-          <div class="history-item" onclick="restoreFromHistory(${i})">
-            <span class="conversion">${conv.split(" = ")[0]}</span>
-            <span class="result">= ${conv.split(" = ")[1]}</span>
-          </div>
-        `,
-          )
-          .join("");
-      }
-
-      function restoreFromHistory(index) {
-        const conv = conversionHistory[index];
-        const parts = conv.split(" = ");
-        const leftParts = parts[0].split(" ");
-        const value = parseFloat(leftParts[0]);
-        const fromUnit = leftParts[1];
-        const rightParts = parts[1].split(" ");
-        const toUnit = rightParts[rightParts.length - 1];
-
-        document.getElementById("from-value").value = value;
-        document.getElementById("from-unit").value = fromUnit;
-        document.getElementById("to-unit").value = toUnit;
-        convert();
-      }
-
-      function copyToClipboard() {
-        const result = document.getElementById("to-value").value;
-        if (result) {
-          navigator.clipboard.writeText(result).then(() => {
-            const btn = document.getElementById("copy-btn");
-            btn.innerHTML = '<i data-lucide="check"></i>';
-            if (typeof lucide !== "undefined") lucide.createIcons();
-            setTimeout(() => {
-              btn.innerHTML = '<i data-lucide="copy"></i>';
-              if (typeof lucide !== "undefined") lucide.createIcons();
-            }, 1500);
-          });
-        }
-      }
-
-      function resetConverter() {
-        document.getElementById("from-value").value = "";
-        document.getElementById("to-value").value = "";
-        document.getElementById("formula-display").textContent = "";
-        conversionHistory = [];
-        updateHistoryDisplay();
-      }
-
-      function swapUnits() {
-        const fromSelect = document.getElementById("from-unit");
-        const toSelect = document.getElementById("to-unit");
-        const temp = fromSelect.value;
-        fromSelect.value = toSelect.value;
-        toSelect.value = temp;
-        convert();
-      }
-
-      function updateQuickConversions() {
-        const container = document.getElementById("quick-conversions");
-        const data = unitData[currentCategory];
-        const quickItems = [];
-
-        // Generate some useful quick conversions
-        const examples = {
-          length: [
-            [1, "m", "ft"],
-            [1, "km", "mi"],
-            [1, "nm", "Å"],
-            [1, "in", "cm"],
-          ],
-          mass: [
-            [1, "kg", "lb"],
-            [1, "g", "oz"],
-            [1, "amu", "kg"],
-            [1, "ton", "kg"],
-          ],
-          temperature: [
-            [0, "°C", "°F"],
-            [100, "°C", "°F"],
-            [25, "°C", "K"],
-            [0, "K", "°C"],
-          ],
-          pressure: [
-            [1, "atm", "Pa"],
-            [1, "bar", "atm"],
-            [760, "mmHg", "atm"],
-            [1, "psi", "kPa"],
-          ],
-          energy: [
-            [1, "kcal", "kJ"],
-            [1, "eV", "J"],
-            [1, "kWh", "J"],
-            [1, "BTU", "J"],
-          ],
-          volume: [
-            [1, "L", "mL"],
-            [1, "gal", "L"],
-            [1, "m³", "L"],
-            [1, "fl oz", "mL"],
-          ],
-          concentration: [
-            [1, "M", "mM"],
-            [1, "ppm", "μM"],
-            [1, "%w/v", "M"],
-            [1, "nM", "pM"],
-          ],
-          time: [
-            [1, "h", "min"],
-            [1, "day", "h"],
-            [1, "year", "day"],
-            [1, "s", "ms"],
-          ],
-          speed: [
-            [1, "m/s", "km/h"],
-            [1, "km/h", "mph"],
-            [1, "mph", "knot"],
-            [1, "knot", "m/s"],
-          ],
+        /* ---------- State ---------- */
+        const $ = (id) => document.getElementById(id);
+        const store = {
+          get(k, d) {
+            try {
+              const v = localStorage.getItem("sbs.units." + k);
+              return v ? JSON.parse(v) : d;
+            } catch (e) {
+              return d;
+            }
+          },
+          set(k, v) {
+            try {
+              localStorage.setItem("sbs.units." + k, JSON.stringify(v));
+            } catch (e) {}
+          },
         };
 
-        container.innerHTML = "";
+        const prefs = store.get("prefs", {});
+        const state = {
+          cat: CAT[prefs.cat] ? prefs.cat : "length",
+          fi: 0,
+          ti: 1,
+          value: "1",
+          sig: [4, 6, 8, 10, 12, 15].includes(prefs.sig) ? prefs.sig : 10,
+          notation: ["auto", "sci", "eng"].includes(prefs.notation) ? prefs.notation : "auto",
+          delta: false,
+          mm: "",
+        };
+        let history = Array.isArray(store.get("history", [])) ? store.get("history", []) : [];
+        let pins = Array.isArray(store.get("pins", [])) ? store.get("pins", []) : [];
+        let lastResult = null; // {text, raw, eq}
 
-        examples[currentCategory].forEach(([val, from, to]) => {
-          let result;
-          if (currentCategory === "temperature") {
-            result = convertTemperature(val, from, to);
-          } else {
-            const fromIndex = data.units.indexOf(from);
-            const toIndex = data.units.indexOf(to);
-            const baseValue = val * data.toBase[fromIndex];
-            result = baseValue / data.toBase[toIndex];
+        const cat = () => CAT[state.cat];
+        const symIndex = (c, sym) => c.units.findIndex((x) => x.s === sym);
+        const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+        const unitLabel = (x) => `${cap(x.n)} (${x.s})`;
+
+        function defaultPair(c) {
+          const d = {
+            length: ["m", "ft"], mass: ["kg", "lb"], temperature: ["°C", "°F"], pressure: ["atm", "Pa"],
+            energy: ["kcal", "kJ"], molecular: ["eV", "kJ/mol"], concentration: ["mM", "μM"], density: ["g/mL", "kg/m³"],
+            volume: ["L", "mL"], time: ["h", "min"], speed: ["km/h", "mph"], power: ["kW", "hp"], force: ["N", "lbf"],
+            frequency: ["GHz", "MHz"], angle: ["°", "rad"], area: ["m²", "ft²"], data: ["GiB", "MB"],
+          }[c.id] || [c.units[0].s, c.units[1].s];
+          return [Math.max(0, symIndex(c, d[0])), Math.max(0, symIndex(c, d[1]))];
+        }
+
+        /* ---------- Small DOM helpers ---------- */
+        function el(tag, props, ...kids) {
+          const n = document.createElement(tag);
+          Object.entries(props || {}).forEach(([k, v]) => {
+            if (k === "class") n.className = v;
+            else if (k === "text") n.textContent = v;
+            else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+            else n.setAttribute(k, v);
+          });
+          kids.flat().forEach((c) => c != null && n.append(c));
+          return n;
+        }
+        const SVG_COPY =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+        const SVG_CHECK =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+        const SVG_X =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+        let toastTimer;
+        function toast(msg) {
+          const t = $("uc-toast");
+          t.textContent = msg;
+          t.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+        }
+
+        async function copyText(text, okMsg) {
+          try {
+            await navigator.clipboard.writeText(text);
+            toast(okMsg || "Copied");
+            return true;
+          } catch (e) {
+            const ta = el("textarea", { "aria-hidden": "true", style: "position:fixed;left:-9999px" });
+            ta.value = text;
+            document.body.append(ta);
+            ta.select();
+            let ok = false;
+            try {
+              ok = document.execCommand("copy");
+            } catch (e2) {}
+            ta.remove();
+            toast(ok ? okMsg || "Copied" : "Copy is blocked in this browser. Select the text and copy it by hand.");
+            return ok;
           }
+        }
 
-          container.innerHTML += `
-                    <div class="quick-item">
-                        <span class="from">${val} ${from}</span>
-                        <span class="equals">=</span>
-                        <span class="to">${formatNumber(result)} ${to}</span>
-                    </div>
-                `;
+        /* ---------- Rendering ---------- */
+        function buildRail() {
+          const rail = $("category-tabs");
+          rail.textContent = "";
+          GROUPS.forEach((g) => {
+            const group = el("div", { class: "uc-group", role: "presentation" }, el("p", { class: "uc-group-title", text: g, "aria-hidden": "true" }));
+            CATEGORIES.filter((c) => c.group === g).forEach((c) => {
+              group.append(
+                el("button", {
+                  type: "button",
+                  class: "tab",
+                  role: "tab",
+                  id: "tab-" + c.id,
+                  "data-category": c.id,
+                  "aria-controls": "converter-panel",
+                  text: c.name,
+                }),
+              );
+            });
+            rail.append(group);
+          });
+          rail.addEventListener("click", (e) => {
+            const b = e.target.closest(".tab");
+            if (b) setCategory(b.dataset.category);
+          });
+          rail.addEventListener("keydown", (e) => {
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+            const tabs = [...rail.querySelectorAll(".tab")];
+            let i = tabs.indexOf(document.activeElement);
+            if (i < 0) return;
+            if (e.key === "ArrowDown") i = (i + 1) % tabs.length;
+            if (e.key === "ArrowUp") i = (i - 1 + tabs.length) % tabs.length;
+            if (e.key === "Home") i = 0;
+            if (e.key === "End") i = tabs.length - 1;
+            e.preventDefault();
+            tabs[i].focus();
+            setCategory(tabs[i].dataset.category);
+          });
+
+          const sel = $("category-select");
+          sel.textContent = "";
+          GROUPS.forEach((g) => {
+            const og = el("optgroup", { label: g });
+            CATEGORIES.filter((c) => c.group === g).forEach((c) => og.append(el("option", { value: c.id, text: c.name })));
+            sel.append(og);
+          });
+          sel.addEventListener("change", () => setCategory(sel.value));
+        }
+
+        function fillUnitSelects() {
+          const c = cat();
+          ["from-unit", "to-unit"].forEach((id) => {
+            const s = $(id);
+            s.textContent = "";
+            c.units.forEach((x, i) => s.append(el("option", { value: String(i), text: unitLabel(x) })));
+          });
+          $("from-unit").value = String(state.fi);
+          $("to-unit").value = String(state.ti);
+        }
+
+        function setCategory(id, keepUnits) {
+          if (!CAT[id]) return;
+          const changed = id !== state.cat;
+          state.cat = id;
+          const c = cat();
+          if (!keepUnits || changed) {
+            const [a, b] = defaultPair(c);
+            if (!keepUnits) {
+              state.fi = a;
+              state.ti = b;
+            }
+          }
+          if (id !== "temperature") state.delta = false;
+          $("delta-check").checked = state.delta;
+          document.querySelectorAll("#category-tabs .tab").forEach((t) => {
+            const on = t.dataset.category === id;
+            t.setAttribute("aria-selected", String(on));
+            t.tabIndex = on ? 0 : -1;
+          });
+          $("category-select").value = id;
+          $("cat-title").textContent = c.name;
+          $("cat-note").textContent = c.note || "";
+          $("cat-note").hidden = !c.note;
+          $("delta-wrap").hidden = id !== "temperature";
+          $("mm-wrap").hidden = id !== "concentration";
+          fillUnitSelects();
+          renderRefs();
+          prefs.cat = id;
+          store.set("prefs", prefs);
+          render();
+        }
+
+        function opts() {
+          const mm = parseValue($("molar-mass").value);
+          return { delta: state.delta, mm: isNaN(mm) ? 0 : mm };
+        }
+
+        function render() {
+          const c = cat();
+          const fu = c.units[state.fi];
+          const tu = c.units[state.ti];
+          const input = $("from-value");
+          const out = $("to-value");
+          const eq = $("formula-display");
+          const warn = $("uc-warn");
+          const raw = state.value;
+          const o = opts();
+          warn.textContent = "";
+          input.removeAttribute("aria-invalid");
+          $("molar-mass").removeAttribute("aria-invalid");
+          lastResult = null;
+
+          if (!raw.trim()) {
+            out.value = "";
+            eq.textContent = "Enter a value to convert.";
+            renderTable(NaN, c, o);
+            updatePin();
+            syncHash();
+            return;
+          }
+          const v = parseValue(raw);
+          if (isNaN(v)) {
+            input.setAttribute("aria-invalid", "true");
+            out.value = "";
+            eq.textContent = "";
+            warn.textContent = "That is not a number. Try 12.5, 1e-3, 2.5×10^4 or 1/3.";
+            renderTable(NaN, c, o);
+            updatePin();
+            syncHash();
+            return;
+          }
+          const r = convert(c, v, fu, tu, o);
+          if (r.err) {
+            out.value = "";
+            eq.textContent = "";
+            warn.textContent = r.err;
+            if (r.needMM) $("molar-mass").setAttribute("aria-invalid", "true");
+          } else {
+            const text = fmt(r.v, state.sig, state.notation);
+            out.value = text;
+            const d = state.delta ? "Δ" : "";
+            const eqText = `${d}${fmt(v, state.sig, state.notation)} ${fu.s} = ${d}${text} ${tu.s}`;
+            eq.textContent = eqText;
+            lastResult = { text, raw: r.v, eq: eqText, v, r };
+            if (c.id === "temperature" && !state.delta) {
+              const k = convert(c, v, fu, c.units[symIndex(c, "K")], o).v;
+              if (k < -1e-9) warn.textContent = "That is below absolute zero (0 K), so it cannot be a real temperature.";
+            }
+          }
+          renderTable(v, c, o);
+          updatePin();
+          syncHash();
+        }
+
+        function renderTable(v, c, o) {
+          const body = $("all-body");
+          body.textContent = "";
+          const fu = c.units[state.fi];
+          $("all-caption").textContent = isNaN(v)
+            ? "The same value in every unit"
+            : `${state.delta ? "Δ" : ""}${fmt(v, state.sig, state.notation)} ${fu.s} in every unit`;
+          let needMM = false;
+          c.units.forEach((x, i) => {
+            let cell = "";
+            let ok = false;
+            if (!isNaN(v)) {
+              const r = convert(c, v, fu, x, o);
+              ok = !r.err;
+              cell = r.err ? "" : fmt(r.v, state.sig, state.notation);
+              if (r.needMM) needMM = true;
+            }
+            const tr = el("tr", { class: i === state.fi ? "is-from" : i === state.ti ? "is-to" : "" });
+            const nameBtn = el(
+              "button",
+              { type: "button", class: "uc-unit-btn", title: "Use as the target unit", "aria-label": `Convert to ${x.n}` },
+              x.s,
+              el("span", { class: "uc-unit-name", text: x.n }),
+            );
+            nameBtn.addEventListener("click", () => {
+              state.ti = i;
+              $("to-unit").value = String(i);
+              scheduleCommit();
+              render();
+            });
+            const copy = el("button", { type: "button", class: "uc-ico", title: `Copy ${x.s} value`, "aria-label": `Copy the value in ${x.n}` });
+            copy.innerHTML = SVG_COPY;
+            copy.addEventListener("click", () => (ok ? copyText(cell, `Copied ${cell} ${x.s}`) : toast("There is no value to copy for this unit.")));
+            tr.append(el("th", { scope: "row" }, nameBtn), el("td", { class: "num", text: cell || "-" }), el("td", { class: "act" }, copy));
+            body.append(tr);
+          });
+          if (needMM) $("all-caption").textContent += ". Enter a molar mass to fill in the rest.";
+        }
+
+        function renderRefs() {
+          const c = cat();
+          const box = $("quick-conversions");
+          box.textContent = "";
+          const o = { delta: false, mm: 0 };
+          (c.refs || []).forEach(([v, f, t]) => {
+            const fi = symIndex(c, f);
+            const ti = symIndex(c, t);
+            if (fi < 0 || ti < 0) return;
+            const r = convert(c, v, c.units[fi], c.units[ti], o);
+            if (r.err) return;
+            const b = el("button", { type: "button", class: "uc-chip", text: `${v} ${f} = ${fmt(r.v, 7, "auto")} ${t}` });
+            b.addEventListener("click", () => {
+              state.fi = fi;
+              state.ti = ti;
+              state.value = String(v);
+              syncInputs();
+              clearSmart();
+              scheduleCommit();
+              render();
+            });
+            box.append(b);
+          });
+          $("refs-section").hidden = !box.children.length;
+        }
+
+        function syncInputs() {
+          $("from-value").value = state.value;
+          $("from-unit").value = String(state.fi);
+          $("to-unit").value = String(state.ti);
+        }
+
+        function clearSmart() {
+          $("smart-input").value = "";
+          setHint("Or pick a category and units below.", false);
+        }
+        function setHint(t, bad) {
+          const h = $("smart-hint");
+          h.textContent = t;
+          h.classList.toggle("bad", !!bad);
+        }
+
+        /* ---------- Hash (shareable link) ---------- */
+        let hashTimer;
+        function syncHash() {
+          clearTimeout(hashTimer);
+          hashTimer = setTimeout(writeHash, 300);
+        }
+        function writeHash() {
+          const c = cat();
+          const p = new URLSearchParams({ c: c.id, v: state.value, f: c.units[state.fi].s, t: c.units[state.ti].s });
+          if (state.delta) p.set("d", "1");
+          if (c.id === "concentration" && $("molar-mass").value.trim()) p.set("m", $("molar-mass").value.trim());
+          try {
+            window.history.replaceState(null, "", "#" + p.toString());
+          } catch (e) {}
+        }
+        function applyHash() {
+          if (!location.hash || location.hash.length < 2) return false;
+          const p = new URLSearchParams(location.hash.slice(1));
+          const id = p.get("c");
+          if (!CAT[id]) return false;
+          const c = CAT[id];
+          const fi = symIndex(c, p.get("f") || "");
+          const ti = symIndex(c, p.get("t") || "");
+          state.cat = id;
+          state.fi = fi >= 0 ? fi : defaultPair(c)[0];
+          state.ti = ti >= 0 ? ti : defaultPair(c)[1];
+          if (p.has("v")) state.value = p.get("v").slice(0, 60);
+          state.delta = id === "temperature" && p.get("d") === "1";
+          if (p.has("m")) $("molar-mass").value = p.get("m").slice(0, 20);
+          return true;
+        }
+
+        /* ---------- History and saved pairs ---------- */
+        let commitTimer;
+        function scheduleCommit() {
+          clearTimeout(commitTimer);
+          commitTimer = setTimeout(commitHistory, 1200);
+        }
+        function commitHistory() {
+          clearTimeout(commitTimer);
+          if (!lastResult) return;
+          const c = cat();
+          const item = {
+            c: c.id,
+            f: c.units[state.fi].s,
+            t: c.units[state.ti].s,
+            v: state.value.trim(),
+            r: lastResult.text,
+            d: state.delta ? 1 : 0,
+            m: c.id === "concentration" ? $("molar-mass").value.trim() : "",
+          };
+          const same = history[0] && history[0].c === item.c && history[0].f === item.f && history[0].t === item.t && history[0].v === item.v;
+          if (same) return;
+          history = history.filter((h) => !(h.c === item.c && h.f === item.f && h.t === item.t && h.v === item.v));
+          history.unshift(item);
+          history = history.slice(0, 20);
+          store.set("history", history);
+          renderHistory();
+        }
+        function applyItem(it) {
+          if (!CAT[it.c]) return;
+          const c = CAT[it.c];
+          const fi = symIndex(c, it.f);
+          const ti = symIndex(c, it.t);
+          if (fi < 0 || ti < 0) return;
+          state.cat = it.c;
+          state.fi = fi;
+          state.ti = ti;
+          if (typeof it.v === "string") state.value = it.v;
+          state.delta = !!it.d && it.c === "temperature";
+          $("molar-mass").value = it.m || "";
+          setCategory(it.c, true);
+          syncInputs();
+          clearSmart();
+        }
+        function renderHistory() {
+          const box = $("history-list");
+          box.textContent = "";
+          if (!history.length) {
+            box.append(el("p", { class: "uc-empty", text: "Nothing yet. Conversions you pause on appear here." }));
+            return;
+          }
+          const ul = el("ul", { class: "uc-list" });
+          history.forEach((it) => {
+            if (!CAT[it.c]) return;
+            const b = el(
+              "button",
+              { type: "button", title: "Load this conversion" },
+              el("span", { text: `${it.d ? "Δ" : ""}${it.v} ${it.f} = ${it.r} ${it.t}` }),
+              el("span", { class: "cat", text: CAT[it.c].name }),
+            );
+            b.addEventListener("click", () => applyItem(it));
+            ul.append(el("li", {}, b));
+          });
+          box.append(ul);
+        }
+        function pinKey(p) {
+          return p.c + "|" + p.f + "|" + p.t;
+        }
+        function renderPins() {
+          const ul = $("pin-list");
+          ul.textContent = "";
+          if (!pins.length) {
+            ul.append(el("li", {}, el("p", { class: "uc-empty", style: "padding:.5rem 0", text: "Press the star next to the result to save the current pair of units." })));
+            return;
+          }
+          pins.forEach((p, i) => {
+            if (!CAT[p.c]) return;
+            const b = el("button", { type: "button", title: "Use this pair" }, el("span", { text: `${p.f} to ${p.t}` }), el("span", { class: "cat", text: CAT[p.c].name }));
+            b.addEventListener("click", () => {
+              const c = CAT[p.c];
+              state.fi = symIndex(c, p.f);
+              state.ti = symIndex(c, p.t);
+              setCategory(p.c, true);
+              syncInputs();
+              clearSmart();
+            });
+            const rm = el("button", { type: "button", class: "uc-ico", "aria-label": `Remove saved pair ${p.f} to ${p.t}`, title: "Remove" });
+            rm.innerHTML = SVG_X;
+            rm.addEventListener("click", () => {
+              pins.splice(i, 1);
+              store.set("pins", pins);
+              renderPins();
+              updatePin();
+            });
+            ul.append(el("li", {}, b, rm));
+          });
+        }
+        function currentPin() {
+          const c = cat();
+          return { c: c.id, f: c.units[state.fi].s, t: c.units[state.ti].s };
+        }
+        function updatePin() {
+          const k = pinKey(currentPin());
+          const on = pins.some((p) => pinKey(p) === k);
+          const b = $("pin-btn");
+          b.setAttribute("aria-pressed", String(on));
+          const label = on ? "Remove this pair from saved pairs" : "Save this pair of units";
+          b.title = label;
+          b.setAttribute("aria-label", label);
+        }
+
+        /* ---------- Events ---------- */
+        function swap() {
+          const raw = lastResult ? lastResult.raw : null;
+          const t = state.fi;
+          state.fi = state.ti;
+          state.ti = t;
+          if (raw !== null && isFinite(raw)) state.value = String(Number(raw.toPrecision(15)));
+          syncInputs();
+          clearSmart();
+          scheduleCommit();
+          render();
+        }
+        window.swapUnits = swap; // kept for the old inline handler name
+
+        function wire() {
+          $("from-value").addEventListener("input", (e) => {
+            state.value = e.target.value;
+            clearSmart();
+            scheduleCommit();
+            render();
+          });
+          $("from-value").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") commitHistory();
+            if (e.key === "Escape") {
+              state.value = "";
+              $("from-value").value = "";
+              render();
+            }
+          });
+          $("from-value").addEventListener("blur", commitHistory);
+          $("from-unit").addEventListener("change", (e) => {
+            state.fi = Number(e.target.value);
+            clearSmart();
+            scheduleCommit();
+            render();
+          });
+          $("to-unit").addEventListener("change", (e) => {
+            state.ti = Number(e.target.value);
+            clearSmart();
+            scheduleCommit();
+            render();
+          });
+          $("swap-btn").addEventListener("click", swap);
+          $("copy-btn").addEventListener("click", async () => {
+            if (!lastResult) return toast("Nothing to copy yet.");
+            if (await copyText(lastResult.text, `Copied ${lastResult.text}`)) {
+              const b = $("copy-btn");
+              b.innerHTML = SVG_CHECK;
+              setTimeout(() => (b.innerHTML = SVG_COPY), 1200);
+            }
+            commitHistory();
+          });
+          $("copy-eq-btn").addEventListener("click", () => {
+            if (!lastResult) return toast("Nothing to copy yet.");
+            copyText(lastResult.eq, "Copied the equation");
+            commitHistory();
+          });
+          $("reset-btn").addEventListener("click", () => {
+            state.value = "";
+            syncInputs();
+            clearSmart();
+            render();
+            $("from-value").focus();
+          });
+          $("pin-btn").addEventListener("click", () => {
+            const p = currentPin();
+            const k = pinKey(p);
+            const at = pins.findIndex((x) => pinKey(x) === k);
+            if (at >= 0) pins.splice(at, 1);
+            else pins.unshift(p);
+            pins = pins.slice(0, 12);
+            store.set("pins", pins);
+            renderPins();
+            updatePin();
+            toast(at >= 0 ? "Removed from saved pairs" : "Saved this pair");
+          });
+          $("sig-select").addEventListener("change", (e) => {
+            state.sig = Number(e.target.value);
+            prefs.sig = state.sig;
+            store.set("prefs", prefs);
+            renderRefs();
+            render();
+          });
+          $("notation-select").addEventListener("change", (e) => {
+            state.notation = e.target.value;
+            prefs.notation = state.notation;
+            store.set("prefs", prefs);
+            render();
+          });
+          $("delta-check").addEventListener("change", (e) => {
+            state.delta = e.target.checked;
+            render();
+          });
+          $("molar-mass").addEventListener("input", () => {
+            scheduleCommit();
+            render();
+          });
+          const mp = $("mm-preset");
+          SOLUTES.forEach(([label, value]) => mp.append(el("option", { value, text: label })));
+          mp.addEventListener("change", () => {
+            if (mp.value) {
+              $("molar-mass").value = mp.value;
+              render();
+            }
+            mp.selectedIndex = 0;
+          });
+          $("clear-history-btn").addEventListener("click", () => {
+            history = [];
+            store.set("history", history);
+            renderHistory();
+            toast("History cleared");
+          });
+          let smartTimer;
+          let smartErrTimer;
+          $("smart-input").addEventListener("input", () => {
+            clearTimeout(smartTimer);
+            clearTimeout(smartErrTimer);
+            smartTimer = setTimeout(() => {
+              const r = parseSmart($("smart-input").value);
+              if (r.empty) return setHint("Or pick a category and units below.", false);
+              if (r.error) {
+                setHint("Reading what you typed...", false);
+                smartErrTimer = setTimeout(() => setHint(r.error, true), 600);
+                return;
+              }
+              if (r.f) {
+                const changed = r.f.cat.id !== state.cat;
+                state.cat = r.f.cat.id;
+                state.fi = r.f.idx;
+                if (r.t) state.ti = r.t.idx;
+                else if (changed || state.ti === state.fi) {
+                  state.ti = defaultPair(cat())[1];
+                  if (state.ti === state.fi) state.ti = (state.fi + 1) % cat().units.length;
+                }
+              } else if (r.t) {
+                if (r.t.cat.id !== state.cat) {
+                  state.cat = r.t.cat.id;
+                  state.fi = defaultPair(r.t.cat)[0];
+                }
+                state.ti = r.t.idx;
+              }
+              if (r.value !== null && r.value !== undefined) state.value = String(r.value);
+              state.delta = state.delta && state.cat === "temperature";
+              setCategory(state.cat, true);
+              syncInputs();
+              const c = cat();
+              setHint(`Read as ${state.value} ${c.units[state.fi].s} to ${c.units[state.ti].s} (${c.name}).`, false);
+              scheduleCommit();
+            }, 250);
+          });
+          window.addEventListener("hashchange", () => {
+            if (applyHash()) {
+              setCategory(state.cat, true);
+              syncInputs();
+            }
+          });
+        }
+
+        /* ---------- Start ---------- */
+        buildRail();
+        wire();
+        $("sig-select").value = String(state.sig);
+        $("notation-select").value = state.notation;
+        const [d0, d1] = defaultPair(cat());
+        state.fi = d0;
+        state.ti = d1;
+        applyHash();
+        setCategory(state.cat, true);
+        syncInputs();
+        renderHistory();
+        renderPins();
+        document.addEventListener("DOMContentLoaded", () => {
+          if (typeof lucide !== "undefined") lucide.createIcons();
         });
-      }
+      })();
     </script>
     <footer>
       <div class="footer-social">
