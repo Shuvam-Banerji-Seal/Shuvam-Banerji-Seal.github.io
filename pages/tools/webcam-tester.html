@@ -74,6 +74,17 @@
     <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
     <link rel="stylesheet" href="../../assets/css/tool-page.css" />
     <style>
+      .wc-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
       .wc-wrap {
         max-width: 1080px;
         margin: 0 auto;
@@ -82,7 +93,7 @@
       }
       .wc-head {
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 1rem;
@@ -92,21 +103,31 @@
         font-family: var(--font-display);
         font-stretch: 68%;
         font-weight: 780;
-        font-size: 2.125rem;
-        line-height: 1.05;
+        font-size: clamp(2.25rem, 4.5vw, 3.25rem);
+        line-height: 1;
+        letter-spacing: -0.01em;
+        margin: 0 0 0.4rem;
         display: flex;
         align-items: center;
         gap: 0.6rem;
       }
       .wc-title .cam-dot {
+        flex: none;
         width: 10px;
         height: 10px;
         border-radius: 50%;
         background: var(--rule-strong);
-        transition: background 0.2s ease;
       }
       .wc-title .cam-dot.live {
+        background: var(--nitrogen);
+      }
+      .wc-title .cam-dot.rec {
         background: var(--oxygen);
+      }
+      .wc-state {
+        margin: 0;
+        color: var(--graphite);
+        font-size: 1rem;
       }
       .wc-modes {
         display: flex;
@@ -120,7 +141,8 @@
         font-family: var(--font-body);
         font-size: 0.9375rem;
         font-weight: 600;
-        padding: 0.45rem 1rem;
+        min-height: 36px;
+        padding: 0.4rem 1rem;
         border: none;
         background: transparent;
         color: var(--graphite);
@@ -131,16 +153,22 @@
       .wc-mode-btn:hover {
         color: var(--ink);
       }
-      .wc-mode-btn.active {
+      .wc-mode-btn.active,
+      .wc-mode-btn[aria-selected="true"] {
         background: var(--nitrogen);
         color: var(--on-nitrogen);
       }
+      /* The stage takes the camera's own aspect ratio (set from JS), so
+         nothing is cropped and the air-guitar overlay lines up exactly. */
       .wc-stage {
+        --wc-ratio: 1.7778;
         position: relative;
+        width: min(100%, calc(72vh * var(--wc-ratio)));
+        margin-inline: auto;
         background: var(--surface-2);
         border-radius: var(--r-l);
         overflow: hidden;
-        aspect-ratio: 16 / 9;
+        aspect-ratio: var(--wc-ratio);
         border: 1px solid var(--rule);
       }
       .wc-stage video,
@@ -149,11 +177,47 @@
         inset: 0;
         width: 100%;
         height: 100%;
-        object-fit: cover;
+        object-fit: fill;
       }
       .wc-stage.mirrored video,
       .wc-stage.mirrored canvas.overlay {
         transform: scaleX(-1);
+      }
+      .wc-stage:fullscreen {
+        width: 100vw;
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+        aspect-ratio: auto;
+        background: var(--paper);
+      }
+      .wc-stage:fullscreen video,
+      .wc-stage:fullscreen canvas.overlay {
+        object-fit: contain;
+      }
+      .wc-empty {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: clamp(1rem, 5vw, 3rem);
+        background: var(--surface-2);
+      }
+      .wc-empty[hidden] {
+        display: none;
+      }
+      .wc-empty h2 {
+        margin: 0;
+        font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+      }
+      .wc-empty p {
+        margin: 0;
+        max-width: 46ch;
+        color: var(--graphite);
       }
       .wc-hud {
         position: absolute;
@@ -175,8 +239,27 @@
         border: 1px solid var(--rule);
       }
       .hud-chip.rec {
-        color: var(--oxygen);
+        color: var(--oxygen-text);
         border-color: var(--oxygen);
+      }
+      .wc-flash {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        background: var(--surface);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .wc-flash.go {
+        animation: wc-flash 0.25s ease-out 1;
+      }
+      @keyframes wc-flash {
+        0% {
+          opacity: 0.7;
+        }
+        100% {
+          opacity: 0;
+        }
       }
       .wc-controls {
         display: flex;
@@ -188,12 +271,14 @@
       .wc-select {
         font-family: var(--font-body);
         font-size: 0.9375rem;
-        padding: 0.5rem 0.8rem;
+        min-height: 40px;
+        padding: 0.4rem 0.8rem;
         background: var(--surface);
         color: var(--ink);
         border: 1px solid var(--rule-strong);
         border-radius: var(--r-m);
-        max-width: 280px;
+        max-width: 100%;
+        min-width: 0;
       }
       .wc-btn {
         display: inline-flex;
@@ -209,58 +294,223 @@
         border: 1px solid var(--rule-strong);
         border-radius: var(--r-m);
         cursor: pointer;
+        white-space: nowrap;
         transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
       }
-      .wc-btn:hover {
+      .wc-btn:hover:not(:disabled) {
         border-color: var(--ink);
+      }
+      .wc-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
       }
       .wc-btn.primary {
         background: var(--nitrogen);
         color: var(--on-nitrogen);
         border-color: var(--nitrogen);
       }
-      .wc-btn.primary:hover {
+      .wc-btn.primary:hover:not(:disabled) {
         background: var(--nitrogen-hover);
         border-color: var(--nitrogen-hover);
       }
-      .wc-btn.toggled {
+      .wc-btn.toggled,
+      .wc-btn[aria-pressed="true"]:not(.primary) {
         border-color: var(--nitrogen);
         color: var(--nitrogen);
+      }
+      .wc-btn.recording {
+        border-color: var(--oxygen);
+        color: var(--oxygen-text);
       }
       .wc-btn svg {
         width: 16px;
         height: 16px;
+        flex: none;
       }
-      .wc-stats {
+      .wc-check {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.9375rem;
+        color: var(--ink);
+      }
+      .wc-check input {
+        accent-color: var(--nitrogen);
+      }
+      .wc-section {
+        margin-top: 3rem;
+      }
+      .wc-section h2 {
+        margin: 0 0 0.5rem;
+        font-family: var(--font-body);
+        font-stretch: 100%;
+        font-size: 1.1875rem;
+        font-weight: 650;
+        letter-spacing: 0;
+      }
+      .wc-hint {
+        margin: 0.4rem 0 0;
+        font-size: 0.9375rem;
+        color: var(--graphite);
+        line-height: 1.55;
+        max-width: 68ch;
+      }
+      .wc-hint kbd {
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        padding: 0.05rem 0.35rem;
+        border: 1px solid var(--rule);
+        border-radius: var(--r-s);
+        background: var(--surface);
+        color: var(--ink);
+      }
+      /* Report: a definition table, rows separated by hairlines */
+      .wc-report {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-        gap: 0.6rem;
-        margin: 1rem 0;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+        column-gap: 2rem;
+        margin: 0.5rem 0 0;
+        border-top: 1px solid var(--rule);
       }
-      .stat-box {
+      .wc-report > div {
+        display: grid;
+        grid-template-columns: minmax(7.5rem, 11rem) minmax(0, 1fr);
+        gap: 0.75rem;
+        padding: 0.55rem 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .wc-report dt {
+        color: var(--graphite);
+        font-size: 0.9375rem;
+      }
+      .wc-report dd {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+      .wc-probe {
+        width: 100%;
+        margin-top: 0.75rem;
+        border-collapse: collapse;
+        font-size: 0.9375rem;
+      }
+      .wc-probe[hidden] {
+        display: none;
+      }
+      .wc-probe th,
+      .wc-probe td {
+        padding: 0.45rem 0.5rem;
+        text-align: left;
+        border-bottom: 1px solid var(--rule);
+        font-weight: 400;
+      }
+      .wc-probe thead th {
+        color: var(--graphite);
+        font-weight: 500;
+      }
+      .wc-probe td.num {
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+      }
+      .wc-probe .ok {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .wc-probe .no {
+        color: var(--graphite);
+      }
+      .wc-image {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem 2rem;
+        align-items: center;
+        margin-top: 0.75rem;
+      }
+      #hist-canvas {
+        width: 256px;
+        max-width: 100%;
+        height: 72px;
         background: var(--surface);
         border: 1px solid var(--rule);
         border-radius: var(--r-m);
-        padding: 0.7rem 0.9rem;
       }
-      .stat-box .k {
+      .wc-image p {
+        margin: 0;
+      }
+      .wc-sliders {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+        gap: 0.75rem 2rem;
+        margin-top: 1rem;
+      }
+      .wc-sliders[hidden] {
+        display: none;
+      }
+      .wc-sliders > .wc-btn {
+        justify-self: start;
+        align-self: end;
+      }
+      .wc-slider {
+        display: grid;
+        gap: 0.2rem;
+        font-size: 0.9375rem;
+      }
+      .wc-slider output {
+        font-family: var(--font-mono);
         font-size: 0.8125rem;
         color: var(--graphite);
       }
-      .stat-box .v {
+      .wc-slider input {
+        width: 100%;
+        accent-color: var(--nitrogen);
+      }
+      .wc-meter {
+        position: relative;
+        height: 14px;
+        margin-top: 0.5rem;
+        background: var(--surface-2);
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-s);
+        overflow: hidden;
+      }
+      .wc-meter-fill {
+        height: 100%;
+        width: 0;
+        background: var(--nitrogen);
+      }
+      .wc-meter-fill.hot {
+        background: var(--oxygen);
+      }
+      .wc-meter-peak {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        left: 0;
+        background: var(--ink);
+      }
+      .wc-readout {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.5rem;
+        margin: 0.4rem 0 0;
+        font-size: 0.9375rem;
+        color: var(--graphite);
+      }
+      .wc-readout span span {
         font-family: var(--font-mono);
-        font-size: 1.05rem;
-        font-weight: 500;
+        font-size: 0.875rem;
         color: var(--ink);
-        margin-top: 0.2rem;
       }
       .wc-error {
         display: none;
         background: var(--surface);
         border: 1px solid var(--oxygen);
         color: var(--ink);
-        border-radius: var(--r-l);
-        padding: 1.2rem 1.4rem;
+        border-radius: var(--r-m);
+        padding: 1rem 1.2rem;
         margin: 1rem 0;
         line-height: 1.6;
       }
@@ -268,21 +518,18 @@
         display: block;
       }
       .wc-error strong {
-        color: var(--oxygen);
+        color: var(--oxygen-text);
       }
       /* guitar */
       .guitar-bar {
-        display: none;
+        display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
         align-items: center;
         margin: 1rem 0;
       }
-      .guitar-bar.show {
-        display: flex;
-      }
       .guitar-label {
-        font-size: 0.8125rem;
+        font-size: 0.9375rem;
         color: var(--graphite);
       }
       .chord-btn {
@@ -310,60 +557,115 @@
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        font-size: 0.8125rem;
+        font-size: 0.9375rem;
         color: var(--graphite);
       }
+      .guitar-slider input {
+        accent-color: var(--nitrogen);
+      }
       .guitar-status {
-        font-size: 0.9375rem;
+        font-size: 1rem;
         color: var(--ink);
         min-height: 1.2em;
         margin: 0.4rem 0;
       }
       .guitar-status small {
-        font-size: 0.8125rem;
+        font-size: 0.9375rem;
         color: var(--graphite);
         line-height: 1.5;
       }
+      .wc-num {
+        width: 74px;
+        min-height: 40px;
+        padding: 0.4rem 0.6rem;
+      }
       .snaps {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-        gap: 0.6rem;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+        gap: 1rem;
         margin-top: 1rem;
       }
-      .snap-item {
-        position: relative;
-        border-radius: var(--r-m);
-        overflow: hidden;
-        border: 1px solid var(--rule);
+      .snaps:empty {
+        display: none;
       }
-      .snap-item img {
+      .snap-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        min-width: 0;
+      }
+      .snap-item img,
+      .snap-item video {
         width: 100%;
         display: block;
+        border-radius: var(--r-m);
+        border: 1px solid var(--rule);
+        background: var(--surface-2);
       }
-      .snap-item a {
-        position: absolute;
-        right: 4px;
-        bottom: 4px;
-        font-size: 0.8125rem;
-        background: var(--surface);
-        color: var(--nitrogen);
-        padding: 0.2rem 0.45rem;
-        border-radius: var(--r-s);
-        text-decoration: underline;
-        text-underline-offset: 0.18em;
-      }
-      .wc-note {
+      .snap-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
         font-size: 0.875rem;
         color: var(--graphite);
+      }
+      .snap-meta a,
+      .snap-meta button {
+        padding: 0;
+        font: inherit;
+        color: var(--nitrogen);
+        background: none;
+        border: 0;
+        cursor: pointer;
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.18em;
+      }
+      .snap-meta a:hover,
+      .snap-meta button:hover {
+        text-decoration-thickness: 2px;
+      }
+      .wc-note {
+        font-size: 0.9375rem;
+        color: var(--graphite);
         line-height: 1.6;
-        margin-top: 1.4rem;
+        margin-top: 3rem;
+        max-width: 68ch;
+      }
+      .wc-toast {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 9000;
+        max-width: min(92vw, 28rem);
+        padding: 0.6rem 1rem;
+        background: var(--surface);
+        color: var(--ink);
+        border: 1px solid var(--rule);
+        border-radius: var(--r-m);
+        box-shadow: var(--lift);
+        font-size: 0.9375rem;
+      }
+      .wc-toast[hidden] {
+        display: none;
       }
       @media (max-width: 640px) {
         .wc-wrap {
           padding: 5rem 1rem 2rem;
         }
-        .wc-stats {
-          grid-template-columns: repeat(2, 1fr);
+        .wc-select {
+          flex: 1 1 100%;
+        }
+        .wc-report > div {
+          grid-template-columns: minmax(6.5rem, 8rem) minmax(0, 1fr);
+        }
+        .wc-modes {
+          width: 100%;
+        }
+        .wc-mode-btn {
+          flex: 1;
         }
       }
     </style>
@@ -376,15 +678,33 @@
     <main class="tool-page">
       <div class="wc-wrap">
         <div class="wc-head">
-          <h1 class="wc-title">
-            <span class="cam-dot" id="live-dot"></span>
-            Webcam tester
-          </h1>
-          <div class="wc-modes" role="tablist">
-            <button class="wc-mode-btn active" data-wcmode="tester" role="tab">
+          <div>
+            <h1 class="wc-title">
+              <span class="cam-dot" id="live-dot" aria-hidden="true"></span>
+              Webcam tester
+            </h1>
+            <p class="wc-state" id="wc-state" role="status">Camera off</p>
+          </div>
+          <div class="wc-modes" role="tablist" aria-label="Mode">
+            <button
+              class="wc-mode-btn active"
+              data-wcmode="tester"
+              role="tab"
+              id="tab-tester"
+              aria-selected="true"
+              aria-controls="tester-controls"
+            >
               Camera test
             </button>
-            <button class="wc-mode-btn" data-wcmode="guitar" role="tab">
+            <button
+              class="wc-mode-btn"
+              data-wcmode="guitar"
+              role="tab"
+              id="tab-guitar"
+              aria-selected="false"
+              aria-controls="guitar-controls"
+              tabindex="-1"
+            >
               Air guitar
             </button>
           </div>
@@ -393,86 +713,299 @@
         <div class="wc-stage mirrored" id="stage">
           <video id="cam" autoplay playsinline muted></video>
           <canvas class="overlay" id="overlay"></canvas>
-          <div class="wc-hud" id="hud"></div>
+          <div class="wc-hud" id="hud" aria-hidden="true"></div>
+          <div class="wc-flash" id="wc-flash" aria-hidden="true"></div>
+          <div class="wc-empty" id="stage-empty">
+            <h2 id="stage-empty-title">The camera is off</h2>
+            <p id="stage-empty-text">
+              Start the camera to see the live picture, its real resolution
+              and frame rate. Your browser asks for permission first. The
+              video stays on this device.
+            </p>
+            <button class="wc-btn primary" id="stage-start-btn" type="button">
+              <i data-lucide="video" aria-hidden="true"></i> Start camera
+            </button>
+          </div>
         </div>
 
+        <!-- camera bar: shared by both modes -->
+        <div class="wc-controls" id="cam-bar">
+          <label class="wc-sr" for="device-select">Camera device</label>
+          <select class="wc-select" id="device-select">
+            <option value="">Default camera</option>
+          </select>
+          <label class="wc-sr" for="res-select">Requested resolution</label>
+          <select class="wc-select" id="res-select">
+            <option value="3840x2160">Request 4K (2160p)</option>
+            <option value="2560x1440">Request 1440p</option>
+            <option value="1920x1080">Request 1080p</option>
+            <option value="1280x720" selected>Request 720p</option>
+            <option value="640x480">Request 480p</option>
+            <option value="640x360">Request 360p</option>
+          </select>
+          <label class="wc-sr" for="fps-select">Requested frame rate</label>
+          <select class="wc-select" id="fps-select">
+            <option value="" selected>Any frame rate</option>
+            <option value="15">Request 15 fps</option>
+            <option value="24">Request 24 fps</option>
+            <option value="30">Request 30 fps</option>
+            <option value="60">Request 60 fps</option>
+          </select>
+          <button class="wc-btn primary" id="start-btn" type="button">
+            <i data-lucide="play" aria-hidden="true"></i>
+            <span id="start-btn-label">Start camera</span>
+          </button>
+        </div>
+
+        <div class="wc-error" id="err-box" role="alert"></div>
+
         <!-- tester controls -->
-        <div id="tester-controls">
+        <div id="tester-controls" role="tabpanel" aria-labelledby="tab-tester">
           <div class="wc-controls">
-            <select
-              class="wc-select"
-              id="device-select"
-              aria-label="Camera device"
-            >
-              <option value="">Default camera</option>
-            </select>
-            <select
-              class="wc-select"
-              id="res-select"
-              aria-label="Requested resolution"
-            >
-              <option value="1920">Request 1080p</option>
-              <option value="1280" selected>Request 720p</option>
-              <option value="640">Request 480p</option>
-            </select>
-            <button class="wc-btn primary" id="start-btn">
-              <i data-lucide="play"></i> Start
+            <button class="wc-btn" id="snapshot-btn" type="button" disabled>
+              <i data-lucide="camera" aria-hidden="true"></i> Snapshot
             </button>
+            <button class="wc-btn" id="record-btn" type="button" disabled>
+              <i data-lucide="circle" aria-hidden="true"></i>
+              <span id="record-btn-label">Record video</span>
+            </button>
+            <label class="wc-check" for="rec-audio">
+              <input type="checkbox" id="rec-audio" /> With microphone
+            </label>
             <button
               class="wc-btn toggled"
               id="mirror-btn"
-              title="Mirror preview"
+              type="button"
+              aria-pressed="true"
+              title="Mirror preview (M)"
             >
-              <i data-lucide="flip-horizontal-2"></i> Mirror
+              <i data-lucide="flip-horizontal-2" aria-hidden="true"></i> Mirror
             </button>
-            <button class="wc-btn" id="grid-btn" title="Rule-of-thirds grid">
-              <i data-lucide="grid-3x3"></i> Grid
+            <button
+              class="wc-btn"
+              id="grid-btn"
+              type="button"
+              aria-pressed="false"
+              title="Rule-of-thirds grid (G)"
+            >
+              <i data-lucide="grid-3x3" aria-hidden="true"></i> Grid
             </button>
-            <button class="wc-btn" id="snapshot-btn">
-              <i data-lucide="camera"></i> Snapshot
+            <button
+              class="wc-btn"
+              id="freeze-btn"
+              type="button"
+              aria-pressed="false"
+              title="Freeze the preview (P)"
+              disabled
+            >
+              <i data-lucide="pause" aria-hidden="true"></i> Freeze
             </button>
-            <button class="wc-btn" id="fs-btn" title="Fullscreen">
-              <i data-lucide="maximize"></i>
+            <button
+              class="wc-btn"
+              id="fs-btn"
+              type="button"
+              title="Fullscreen (F)"
+              aria-label="Fullscreen"
+            >
+              <i data-lucide="maximize" aria-hidden="true"></i>
             </button>
           </div>
+          <p class="wc-hint">
+            Shortcuts: <kbd>S</kbd> snapshot, <kbd>R</kbd> record,
+            <kbd>M</kbd> mirror, <kbd>G</kbd> grid, <kbd>P</kbd> freeze,
+            <kbd>F</kbd> fullscreen. Snapshots are saved as the picture you
+            see, including the mirror setting.
+          </p>
 
-          <div class="wc-stats">
-            <div class="stat-box">
-              <div class="k">Resolution</div>
-              <div class="v" id="stat-res">&ndash;</div>
+          <section class="wc-section" aria-labelledby="wc-report-h">
+            <h2 id="wc-report-h">Camera report</h2>
+            <dl class="wc-report" id="wc-report">
+              <div>
+                <dt>Resolution</dt>
+                <dd id="stat-res">&ndash;</dd>
+              </div>
+              <div>
+                <dt>Frame rate</dt>
+                <dd id="stat-fps">&ndash;</dd>
+              </div>
+              <div>
+                <dt>Aspect</dt>
+                <dd id="stat-aspect">&ndash;</dd>
+              </div>
+              <div>
+                <dt>Device</dt>
+                <dd id="stat-device">&ndash;</dd>
+              </div>
+              <div>
+                <dt>Requested</dt>
+                <dd id="stat-req">&ndash;</dd>
+              </div>
+              <div>
+                <dt>Dropped frames</dt>
+                <dd id="stat-drop">&ndash;</dd>
+              </div>
+              <div>
+                <dt>Camera facing</dt>
+                <dd id="stat-facing">&ndash;</dd>
+              </div>
+              <div>
+                <dt>Permission</dt>
+                <dd id="stat-perm">&ndash;</dd>
+              </div>
+              <div>
+                <dt>Reported range</dt>
+                <dd id="stat-caps">&ndash;</dd>
+              </div>
+            </dl>
+            <div class="wc-controls">
+              <button class="wc-btn" id="probe-btn" type="button" disabled>
+                <i data-lucide="scan-search" aria-hidden="true"></i> Probe
+                resolutions
+              </button>
+              <button class="wc-btn" id="copy-report-btn" type="button">
+                <i data-lucide="clipboard-copy" aria-hidden="true"></i> Copy
+                report
+              </button>
             </div>
-            <div class="stat-box">
-              <div class="k">Frame rate</div>
-              <div class="v" id="stat-fps">&ndash;</div>
-            </div>
-            <div class="stat-box">
-              <div class="k">Aspect</div>
-              <div class="v" id="stat-aspect">&ndash;</div>
-            </div>
-            <div class="stat-box">
-              <div class="k">Device</div>
-              <div class="v" id="stat-device">&ndash;</div>
-            </div>
-          </div>
+            <p class="wc-hint" id="probe-msg" role="status">
+              Probing asks the camera for each common size in turn and lists
+              the ones it accepts. Some browsers scale video in software, so
+              an accepted size is not always the sensor's native mode.
+            </p>
+            <table class="wc-probe" id="probe-table" hidden>
+              <thead>
+                <tr>
+                  <th scope="col">Size</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Delivered</th>
+                </tr>
+              </thead>
+              <tbody id="probe-body"></tbody>
+            </table>
+          </section>
 
-          <div class="wc-error" id="err-box"></div>
+          <section class="wc-section" aria-labelledby="wc-image-h">
+            <h2 id="wc-image-h">Image check</h2>
+            <div class="wc-image">
+              <canvas
+                id="hist-canvas"
+                width="256"
+                height="72"
+                role="img"
+                aria-label="Brightness histogram of the live picture"
+              ></canvas>
+              <div>
+                <p id="img-summary">Start the camera to measure exposure.</p>
+                <p class="wc-hint" id="img-detail"></p>
+              </div>
+            </div>
+            <div class="wc-sliders" id="cam-controls" hidden></div>
+          </section>
 
-          <div class="snaps" id="snaps"></div>
+          <section class="wc-section" aria-labelledby="wc-mic-h">
+            <h2 id="wc-mic-h">Microphone</h2>
+            <div class="wc-controls">
+              <label class="wc-sr" for="mic-select">Microphone device</label>
+              <select class="wc-select" id="mic-select">
+                <option value="">Default microphone</option>
+              </select>
+              <button class="wc-btn" id="mic-btn" type="button">
+                <i data-lucide="mic" aria-hidden="true"></i>
+                <span id="mic-btn-label">Start microphone test</span>
+              </button>
+              <label class="wc-check" for="mic-processing">
+                <input type="checkbox" id="mic-processing" /> Voice processing
+              </label>
+            </div>
+            <div
+              class="wc-meter"
+              id="mic-meter"
+              role="meter"
+              aria-label="Microphone level in decibels"
+              aria-valuemin="-80"
+              aria-valuemax="0"
+              aria-valuenow="-80"
+              aria-valuetext="Microphone off"
+            >
+              <div class="wc-meter-fill" id="mic-fill"></div>
+              <div class="wc-meter-peak" id="mic-peak"></div>
+            </div>
+            <p class="wc-readout" aria-hidden="true">
+              <span>Level <span id="mic-db">&ndash;</span></span>
+              <span>Peak <span id="mic-peak-db">&ndash;</span></span>
+            </p>
+            <div class="wc-controls">
+              <button class="wc-btn" id="mic-rec-btn" type="button" disabled>
+                <i data-lucide="disc-3" aria-hidden="true"></i> Record 5
+                seconds and play back
+              </button>
+              <audio id="mic-audio" controls hidden></audio>
+            </div>
+            <p class="wc-hint" id="mic-msg" role="status">
+              Voice processing applies echo cancellation, noise suppression
+              and automatic gain. Leave it off to see the raw microphone
+              level.
+            </p>
+          </section>
+
+          <section class="wc-section" aria-labelledby="wc-spk-h">
+            <h2 id="wc-spk-h">Speakers</h2>
+            <div class="wc-controls">
+              <label class="wc-sr" for="speaker-select">Output device</label>
+              <select class="wc-select" id="speaker-select">
+                <option value="">Default output</option>
+              </select>
+              <button class="wc-btn" id="spk-left-btn" type="button">
+                Left
+              </button>
+              <button class="wc-btn" id="spk-right-btn" type="button">
+                Right
+              </button>
+              <button class="wc-btn" id="spk-both-btn" type="button">
+                Both
+              </button>
+              <button class="wc-btn" id="spk-sweep-btn" type="button">
+                Sweep 100 Hz to 10 kHz
+              </button>
+            </div>
+            <p class="wc-hint" id="spk-msg" role="status">
+              Plays a 440 Hz tone on one side or both, so you can check that
+              left and right are not swapped. Keep the volume low first.
+            </p>
+          </section>
+
+          <section class="wc-section" aria-labelledby="wc-caps-h">
+            <h2 id="wc-caps-h">Snapshots and recordings</h2>
+            <p class="wc-hint" id="snaps-empty">
+              Nothing captured yet. Snapshots and recordings stay in this tab
+              until you save or remove them.
+            </p>
+            <div class="snaps" id="snaps"></div>
+          </section>
         </div>
 
         <!-- guitar controls -->
-        <div id="guitar-controls" style="display: none">
-          <div class="guitar-bar show">
-            <span class="guitar-label">Chord</span>
-            <button class="chord-btn" data-chord="Em">Em</button>
-            <button class="chord-btn active" data-chord="G">G</button>
-            <button class="chord-btn" data-chord="C">C</button>
-            <button class="chord-btn" data-chord="D">D</button>
-            <button class="chord-btn" data-chord="Am">Am</button>
-            <button class="chord-btn" data-chord="E">E</button>
-            <button class="chord-btn" data-chord="Dm">Dm</button>
-            <button class="chord-btn" data-chord="Em7">Em7</button>
-            <div class="guitar-slider">
+        <div
+          id="guitar-controls"
+          role="tabpanel"
+          aria-labelledby="tab-guitar"
+          style="display: none"
+        >
+          <div class="guitar-bar">
+            <span class="guitar-label" id="chord-label">Chord</span>
+            <button class="chord-btn" data-chord="Em" type="button">Em</button>
+            <button class="chord-btn active" data-chord="G" type="button">
+              G
+            </button>
+            <button class="chord-btn" data-chord="C" type="button">C</button>
+            <button class="chord-btn" data-chord="D" type="button">D</button>
+            <button class="chord-btn" data-chord="Am" type="button">Am</button>
+            <button class="chord-btn" data-chord="E" type="button">E</button>
+            <button class="chord-btn" data-chord="Dm" type="button">Dm</button>
+            <button class="chord-btn" data-chord="Em7" type="button">
+              Em7
+            </button>
+            <label class="guitar-slider" for="guitar-vol">
               Volume
               <input
                 type="range"
@@ -481,8 +1014,8 @@
                 max="100"
                 value="70"
               />
-            </div>
-            <div class="guitar-slider">
+            </label>
+            <label class="guitar-slider" for="guitar-sens">
               Sensitivity
               <input
                 type="range"
@@ -491,54 +1024,63 @@
                 max="100"
                 value="50"
               />
-            </div>
+            </label>
           </div>
           <div class="wc-controls">
-            <button class="wc-btn primary" id="guitar-enable-btn">
-              <i data-lucide="hand"></i> Enable hand tracking
+            <button class="wc-btn primary" id="guitar-enable-btn" type="button">
+              <i data-lucide="hand" aria-hidden="true"></i> Enable hand tracking
             </button>
             <button
               class="wc-btn"
               id="metro-btn"
+              type="button"
               aria-pressed="false"
               title="Metronome"
             >
-              <i data-lucide="timer"></i> Metronome
+              <i data-lucide="timer" aria-hidden="true"></i> Metronome
             </button>
             <input
               type="number"
               id="metro-bpm"
+              class="wc-num"
               value="90"
               min="30"
               max="240"
               title="Metronome BPM"
               aria-label="Metronome BPM"
-              style="width: 74px"
             />
             <button
               class="wc-btn"
               id="record-session-btn"
+              type="button"
               title="Record your session to a WAV file"
             >
-              <i data-lucide="disc-3"></i> Record session
+              <i data-lucide="disc-3" aria-hidden="true"></i> Record session
             </button>
           </div>
-          <div class="guitar-status" id="guitar-status">
+          <div
+            class="guitar-status"
+            id="guitar-status"
+            role="status"
+            aria-live="polite"
+          >
             Point your hand at the camera and strum through the strings.
-            <br /><small
-              >v3 gestures: strum to play &middot; tap a string to pick it
-              &middot; flat palm = palm mute &middot; hold a note &amp; wiggle =
-              vibrato &middot; raise 2&ndash;5 fingers = switch chord</small
-            >
           </div>
+          <p class="wc-hint">
+            Gestures: strum to play, tap a string to pick it, a flat palm
+            mutes, hold a note and wiggle for vibrato, raise two to five
+            fingers near the top of the frame to switch chord.
+          </p>
         </div>
 
         <p class="wc-note">
-          Everything runs locally in your browser. No video ever leaves
-          this page. The air-guitar mode loads Google's MediaPipe Hands model
-          from a CDN only when you enable it. Camera access requires HTTPS.
+          Everything runs in your browser and no video or audio leaves this
+          page. The air guitar loads Google's MediaPipe Hands model from a CDN
+          only when you enable it. Camera and microphone access need HTTPS (or
+          localhost).
         </p>
       </div>
+      <div class="wc-toast" id="wc-toast" role="status" aria-live="polite" hidden></div>
     </main>
 
     <footer>

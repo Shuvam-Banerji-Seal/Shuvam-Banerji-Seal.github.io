@@ -28,10 +28,11 @@ class StudioDock {
     this._zTop = 100;
     this._menu = null;
 
+    this.mobile = false;
     this.tree = this._load() || this._defaultTree();
     this._buildChrome();
-    this.render();
     this._enableResponsive();
+    this.render();
   }
 
   // ── layout tree ────────────────────────────────────────────────────────
@@ -252,6 +253,7 @@ class StudioDock {
 .dock-split.h{flex-direction:row}
 .dock-split.v{flex-direction:column}
 .dock-split>div{min-width:0;min-height:0;display:flex}
+.dock-split>div>*{flex:1 1 0;min-width:0;min-height:0}
 .dock-sizer{flex:0 0 6px;z-index:5}
 .dock-sizer.h{cursor:col-resize;margin:0 3px;width:6px}
 .dock-sizer.v{cursor:row-resize;margin:3px 0;height:6px}
@@ -276,6 +278,7 @@ class StudioDock {
 .dock-panel-header .dock-actions{display:flex;gap:2px}
 .dock-btn{display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:var(--r-s);background:transparent;color:var(--graphite);cursor:pointer}
 .dock-btn:hover{background:var(--surface-2);color:var(--ink)}
+.dock-btn:focus-visible,.dock-tab:focus-visible{outline:2px solid var(--nitrogen);outline-offset:-2px}
 .dock-btn svg{width:12px;height:12px}
 .dock-panel-body{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
 .dock-panel.collapsed .dock-panel-body{display:none}
@@ -293,14 +296,13 @@ class StudioDock {
 .dock-context-menu button.danger{color:var(--oxygen)}
 .dock-context-menu button.danger:hover{background:var(--oxygen-wash)}
 .dock-context-menu svg{width:13px;height:13px;opacity:.75}
-@media (max-width: 900px){
-  .dock-root{display:flex !important;flex-direction:column;overflow:visible}
-  .dock-split{display:flex !important;flex-direction:column !important}
-  .dock-split>div{display:flex !important}
-  .dock-sizer{display:none !important}
-  .dock-float-layer{display:none !important}
-  .dock-panel{min-height:0}
-}
+.dock-root.dock-mobile{display:block;overflow:visible}
+.dock-mobile .dock-split{display:flex;flex-direction:column;gap:8px}
+.dock-mobile .dock-split>div{flex:none !important;display:flex}
+.dock-mobile .dock-sizer,.dock-mobile .dock-float-layer{display:none !important}
+.dock-mobile .dock-panel{min-width:0;min-height:0}
+.dock-mobile .dock-panel-header{cursor:default}
+.dock-mobile .dock-btn{width:30px;height:30px}
 `;
       document.head.appendChild(style);
     }
@@ -319,17 +321,30 @@ class StudioDock {
     this.root.classList.add("dock-root");
     this.root.innerHTML = "";
     this.floatLayer.innerHTML = "";
+    this.root.classList.toggle("dock-mobile", this.mobile);
     if (this.maximized) {
       this.root.appendChild(this._renderPanel(this.maximized));
     } else {
-      this.root.appendChild(this._renderNode(this.tree));
+      this.root.appendChild(this._renderNode(this.mobile ? this._mobileTree() : this.tree));
     }
-    this.floats.forEach((geo, id) => this._renderFloat(id, geo));
+    if (!this.mobile) this.floats.forEach((geo, id) => this._renderFloat(id, geo));
     if (typeof lucide !== "undefined") lucide.createIcons();
     this.save();
     this.root.dispatchEvent(
       new CustomEvent("docklayout", { bubbles: true, detail: { dock: this } }),
     );
+  }
+
+  // Narrow screens: tracks first, then tools and the analyser, then the
+  // mixer / effects / export tabs. Floating panels join the stack.
+  _mobileTree() {
+    const order = ["tracks", "edit-tools", "visualizer"].filter((id) => this.panels[id]);
+    const tabIds = ["mixer", "effects", "export"].filter((id) => this.panels[id]);
+    const rest = Object.keys(this.panels).filter((id) => !order.includes(id) && !tabIds.includes(id));
+    const children = [...order, ...rest].map((id) => ({ type: "panel", panel: id }));
+    if (tabIds.length)
+      children.push({ type: "tabs", active: tabIds.includes(this._mobileActive) ? this._mobileActive : tabIds[0], panels: tabIds });
+    return { type: "split", dir: "v", sizes: children.map(() => 100 / children.length), children };
   }
 
   _renderNode(node) {
@@ -408,17 +423,23 @@ class StudioDock {
     el.className = "dock-tabs";
     const bar = document.createElement("div");
     bar.className = "dock-tabbar";
+    bar.setAttribute("role", "tablist");
     const content = document.createElement("div");
     content.className = "dock-tab-content";
     if (!node.panels.includes(node.active)) node.active = node.panels[0];
     node.panels.forEach((id) => {
       const meta = this.panels[id];
       const tab = document.createElement("button");
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(node.active === id));
       tab.className = "dock-tab" + (node.active === id ? " active" : "");
       tab.innerHTML = `${meta.icon ? `<i data-lucide="${meta.icon}"></i>` : ""}<span>${meta.title}</span>`;
       tab.addEventListener("click", () => {
         node.active = id;
+        if (this.mobile) this._mobileActive = id;
         this.render();
+        // render() rebuilds the tab bar: keep keyboard focus on the active tab
+        this.root.querySelector('.dock-tab[aria-selected="true"]')?.focus();
       });
       bar.appendChild(tab);
     });
@@ -483,7 +504,7 @@ class StudioDock {
         this.collapsed.has(id) ? "Expand panel" : "Collapse panel",
       );
       btn("maximize", "maximize-2", "Maximize (or double-click header)");
-      btn("float", "picture-in-picture-2", "Float panel");
+      if (!this.mobile) btn("float", "picture-in-picture-2", "Float panel");
     } else {
       btn("dockback", "pin", "Dock panel back");
     }
@@ -575,7 +596,7 @@ class StudioDock {
 
   // ── header drag → re-dock / float ──────────────────────────────────────
   _headerPointerDown(e, id) {
-    if (e.button !== 0) return;
+    if (this.mobile || e.button !== 0) return;
     if (e.target.closest(".dock-btn")) return;
     e.preventDefault();
     const start = { x: e.clientX, y: e.clientY };
@@ -873,9 +894,12 @@ class StudioDock {
 
   _enableResponsive() {
     const mq = window.matchMedia("(max-width: 900px)");
-    const apply = () => this.root.classList.toggle("dock-mobile", mq.matches);
-    mq.addEventListener("change", apply);
-    apply();
+    this.mobile = mq.matches;
+    mq.addEventListener("change", () => {
+      this.mobile = mq.matches;
+      this.maximized = null;
+      this.render();
+    });
   }
 }
 

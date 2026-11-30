@@ -156,10 +156,30 @@ class AirGuitar {
 
   hide() {
     this.visible = false;
+    // The overlay is shared with the camera view: wipe the strings and hands.
+    if (this.canvas && this.ctx2d) {
+      this.ctx2d.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
     const el = document.getElementById("guitar-status");
     if (el)
       el.textContent =
         "Point your hand at the camera and strum through the strings.";
+  }
+
+  // Release audio, timers and the model when the page goes away.
+  dispose() {
+    this.visible = false;
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.rafId = null;
+    this.stopMetronome();
+    if (this.recording) this.stopRecording();
+    try {
+      this.hands?.close?.();
+    } catch (e) {
+      /* already closed */
+    }
+    if (this.audioCtx) this.audioCtx.close().catch(() => {});
+    this.audioCtx = null;
   }
 
   setVolume(v) {
@@ -378,7 +398,7 @@ class AirGuitar {
           a.click();
           setTimeout(() => URL.revokeObjectURL(url), 4000);
           const st = document.getElementById("guitar-status");
-          if (st) st.textContent = "Session saved as WAV ✓";
+          if (st) st.textContent = "Session saved as a WAV file.";
         } catch (e) {
           const st = document.getElementById("guitar-status");
           if (st) st.textContent = "Recording save failed: " + e.message;
@@ -460,7 +480,9 @@ class AirGuitar {
     this.active = true;
     const status = document.getElementById("guitar-status");
     try {
-      status.textContent = "Loading hand-tracking model\u2026";
+      status.textContent = this.stream
+        ? "Loading hand-tracking model\u2026"
+        : "Loading hand-tracking model. Start the camera so it has a picture to track.";
       // MediaPipe surfaces some WASM/GL failures via window.alert, which
       // would block the page — route them into the status line instead.
       this._origAlert = window.alert;
@@ -490,7 +512,7 @@ class AirGuitar {
       }
       this.handsReady = true;
       status.textContent =
-        "Tracking armed \u2014 sweep your fingertips across the strings!";
+        "Tracking is ready. Sweep your fingertips across the strings.";
       const btn = document.getElementById("guitar-enable-btn");
       btn.innerHTML = '<i data-lucide="check"></i> Hand tracking active';
       btn.disabled = true;
@@ -525,8 +547,12 @@ class AirGuitar {
 
   // ── main loop: send frames, detect plucks, draw ───────────────────────
   loop() {
+    // Idle while the camera view is showing; show() starts the loop again.
+    if (!this.visible) {
+      this.rafId = null;
+      return;
+    }
     this.rafId = requestAnimationFrame(() => this.loop());
-    if (!this.visible) return;
 
     const canvas = this.canvas || document.getElementById("overlay");
     if (!canvas) return;
@@ -697,7 +723,7 @@ class AirGuitar {
       this.palmMute = true;
       this.chokeAll();
       const st = document.getElementById("guitar-status");
-      if (st) st.textContent = "Palm mute on. Chug away 🤘";
+      if (st) st.textContent = "Palm mute on.";
     } else if (!muteNow && this.palmMute) {
       this.palmMute = false;
       const st = document.getElementById("guitar-status");

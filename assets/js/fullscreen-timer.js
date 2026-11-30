@@ -1,14 +1,24 @@
 /* ================================================================
-   FULLSCREEN TIMER — presenter timer engine
+   FULLSCREEN TIMER: presenter timer engine
    Spec: plans/08-fullscreen-timer.md
    - countdown that keeps going negative (overtime) and counts up
    - Web-Audio buzzer at time-up (no asset files), final-10s ticks
-   - labelled segment sequences: "Talk 15" -> "Q&A 5"
-   - countdown | stopwatch, fullscreen, wake lock, keyboard map
+   - labelled segment sequences: "Talk 15" -> "Q&A 5", optional repeat
+   - countdown | stopwatch, laps, +/- minute adjust while running
+   - saved presets, a resumable session (survives a reload), wake lock
+   - fullscreen, keyboard map, screen-reader announcements
    ================================================================ */
 
 const STORAGE_KEY = "ft:v1";
+const PRESETS_KEY = "ft:presets";
+const SESSION_KEY = "ft:session";
 const MAX_SECONDS = 99 * 3600;
+const MAX_SEGMENTS = 24;
+const MAX_USER_PRESETS = 12;
+const SESSION_MAX_AGE_MS = 12 * 3600 * 1000;
+const WARN_CHOICES = [10, 30, 60, 120, 300];
+/* Screen readers hear the remaining time at these marks only. */
+const ANNOUNCE_MARKS = [300, 60, 30, 10];
 
 const PRESETS = [
   {
@@ -58,6 +68,34 @@ const PRESETS = [
     name: "Poster 3",
     segments: [{ label: "Poster pitch", seconds: 180 }],
   },
+  {
+    id: "pomodoro25",
+    name: "Pomodoro 25 + 5",
+    segments: [
+      { label: "Focus", seconds: 1500 },
+      { label: "Break", seconds: 300 },
+    ],
+    opts: { autoAdvance: true, loop: true },
+  },
+  {
+    id: "pomodoro50",
+    name: "Pomodoro 50 + 10",
+    segments: [
+      { label: "Focus", seconds: 3000 },
+      { label: "Break", seconds: 600 },
+    ],
+    opts: { autoAdvance: true, loop: true },
+  },
+  {
+    id: "standup15",
+    name: "Stand-up 15",
+    segments: [{ label: "Stand-up", seconds: 900 }],
+  },
+  {
+    id: "exam3h",
+    name: "Exam 3 h",
+    segments: [{ label: "Exam", seconds: 10800 }],
+  },
 ];
 
 const DEFAULT_CONFIG = {
@@ -65,6 +103,9 @@ const DEFAULT_CONFIG = {
   sound: true,
   ticks: true,
   autoAdvance: false,
+  loop: false,
+  warnAt: 10,
+  volume: 90,
   mode: "countdown",
 };
 
@@ -106,7 +147,7 @@ export function formatClock(seconds) {
 }
 
 /** Clock text plus overtime/warning flags for a countdown or stopwatch. */
-export function computeDisplay(mode, segmentSeconds, elapsed) {
+export function computeDisplay(mode, segmentSeconds, elapsed, warnAt = 10) {
   if (mode === "stopwatch") {
     return { text: formatClock(elapsed), overtime: false, warning: false };
   }
@@ -115,7 +156,7 @@ export function computeDisplay(mode, segmentSeconds, elapsed) {
     return {
       text: formatClock(Math.ceil(remaining)),
       overtime: false,
-      warning: remaining <= 10,
+      warning: remaining <= warnAt,
     };
   }
   return {
@@ -123,6 +164,30 @@ export function computeDisplay(mode, segmentSeconds, elapsed) {
     overtime: true,
     warning: false,
   };
+}
+
+/** Wall-clock time of day, locale style ("14:35" or "2:35 PM"). */
+function clockTime(epochMs) {
+  try {
+    return new Date(epochMs).toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch (error) {
+    const d = new Date(epochMs);
+    return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+}
+
+/** Spoken form of a duration: "5 minutes", "30 seconds", "1 minute 30 seconds". */
+function spokenDuration(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  const parts = [];
+  if (m) parts.push(`${m} minute${m === 1 ? "" : "s"}`);
+  if (r || !m) parts.push(`${r} second${r === 1 ? "" : "s"}`);
+  return parts.join(" ");
 }
 
 /* ---------------------------------------------------------------- */
@@ -133,6 +198,7 @@ class Buzzer {
   constructor() {
     this.ctx = null;
     this.master = null;
+    this.volume = 0.9;
   }
 
   /** Must be called from a user gesture; safe to call repeatedly. */
@@ -143,7 +209,7 @@ class Buzzer {
       try {
         this.ctx = new Ctor();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.9;
+        this.master.gain.value = this.volume;
         this.master.connect(this.ctx.destination);
       } catch (error) {
         this.ctx = null;
@@ -154,6 +220,20 @@ class Buzzer {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  setVolume(value) {
+    this.volume = Math.min(Math.max(value, 0), 1);
+    if (this.master) this.master.gain.value = this.volume;
+  }
+
+  /** Release the audio device (page is closing). */
+  dispose() {
+    if (this.ctx) {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+      this.master = null;
+    }
   }
 
   /** One enveloped tone. `at` is a small offset from "now" (never negative). */
@@ -172,6 +252,10 @@ class Buzzer {
     envelope.connect(this.master);
     osc.start(start);
     osc.stop(start + duration + 0.03);
+    osc.onended = () => {
+      osc.disconnect();
+      envelope.disconnect();
+    };
   }
 
   /** Three-beep "time is up" alarm. */
@@ -223,37 +307,99 @@ class Buzzer {
 }
 
 /* ---------------------------------------------------------------- */
+/* Storage helpers (every call survives disabled storage)            */
+/* ---------------------------------------------------------------- */
+
+function readJson(key) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function writeJson(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    /* storage disabled or full: the timer keeps working without saving */
+  }
+}
+
+function removeKey(key) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch (error) {
+    /* ignore */
+  }
+}
+
+/** Keep only well-formed segments from untrusted stored data. */
+function cleanSegments(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((s) => s && typeof s.label === "string")
+    .map((s) => ({
+      label: String(s.label).slice(0, 60),
+      seconds: Number.isFinite(s.seconds)
+        ? Math.min(Math.max(Math.round(s.seconds), 1), MAX_SECONDS)
+        : 300,
+    }))
+    .slice(0, MAX_SEGMENTS);
+}
+
+/* ---------------------------------------------------------------- */
 /* Engine                                                            */
 /* ---------------------------------------------------------------- */
 
 class FullscreenTimer {
   constructor() {
+    const $ = (id) => document.getElementById(id);
     this.el = {
-      setup: document.getElementById("ft-setup"),
-      segList: document.getElementById("ft-seg-list"),
-      presets: document.getElementById("ft-presets"),
-      add: document.getElementById("ft-add-seg"),
-      start: document.getElementById("ft-start"),
-      status: document.getElementById("ft-status"),
-      summary: document.getElementById("ft-summary"),
-      optSound: document.getElementById("ft-opt-sound"),
-      optTicks: document.getElementById("ft-opt-ticks"),
-      optAuto: document.getElementById("ft-opt-auto"),
-      stage: document.getElementById("ft-stage"),
-      segName: document.getElementById("ft-seg-name"),
-      segIndex: document.getElementById("ft-seg-index"),
-      clock: document.getElementById("ft-clock"),
-      progress: document.getElementById("ft-progress-bar"),
-      nextLabel: document.getElementById("ft-next-label"),
-      live: document.getElementById("ft-live"),
-      playpause: document.getElementById("ft-playpause"),
-      next: document.getElementById("ft-next-btn"),
-      prev: document.getElementById("ft-prev-btn"),
-      reset: document.getElementById("ft-reset-btn"),
-      mode: document.getElementById("ft-mode-btn"),
-      fullscreen: document.getElementById("ft-fs-btn"),
-      mute: document.getElementById("ft-mute-btn"),
-      exit: document.getElementById("ft-exit-btn"),
+      main: $("ft-main"),
+      setup: $("ft-setup"),
+      segList: $("ft-seg-list"),
+      presets: $("ft-presets"),
+      add: $("ft-add-seg"),
+      start: $("ft-start"),
+      status: $("ft-status"),
+      summary: $("ft-summary"),
+      optSound: $("ft-opt-sound"),
+      optTicks: $("ft-opt-ticks"),
+      optAuto: $("ft-opt-auto"),
+      optLoop: $("ft-opt-loop"),
+      optWarn: $("ft-opt-warn"),
+      optVolume: $("ft-opt-volume"),
+      testSound: $("ft-test-sound"),
+      saveForm: $("ft-save-form"),
+      presetName: $("ft-preset-name"),
+      resume: $("ft-resume"),
+      resumeText: $("ft-resume-text"),
+      resumeBtn: $("ft-resume-btn"),
+      discardBtn: $("ft-discard-btn"),
+      stage: $("ft-stage"),
+      segName: $("ft-seg-name"),
+      segIndex: $("ft-seg-index"),
+      clock: $("ft-clock"),
+      progress: $("ft-progress-bar"),
+      ends: $("ft-ends"),
+      nextLabel: $("ft-next-label"),
+      laps: $("ft-laps"),
+      lapList: $("ft-lap-list"),
+      copyLaps: $("ft-copy-laps"),
+      live: $("ft-live"),
+      playpause: $("ft-playpause"),
+      next: $("ft-next-btn"),
+      prev: $("ft-prev-btn"),
+      reset: $("ft-reset-btn"),
+      minus: $("ft-minus-btn"),
+      plus: $("ft-plus-btn"),
+      lap: $("ft-lap-btn"),
+      mode: $("ft-mode-btn"),
+      fullscreen: $("ft-fs-btn"),
+      mute: $("ft-mute-btn"),
+      exit: $("ft-exit-btn"),
     };
 
     this.config = this.loadConfig();
@@ -262,27 +408,41 @@ class FullscreenTimer {
       sound: this.config.sound,
       ticks: this.config.ticks,
       autoAdvance: this.config.autoAdvance,
+      loop: this.config.loop,
+      warnAt: this.config.warnAt,
+      volume: this.config.volume,
     };
     this.mode = this.config.mode;
+    this.userPresets = this.loadUserPresets();
 
-    this.index = 0;
+    this.index = 0; // selected row in setup, current segment while running
     this.phase = "idle"; // idle | running | paused
     this.elapsedBefore = 0;
     this.startedAt = 0;
+    this.adjust = []; // per-segment seconds added with the +/- buttons
+    this.laps = [];
     this.buzzed = new Set();
+    this.announced = new Set();
     this.lastTickSecond = null;
     this.rafId = null;
     this.watchdogId = null;
     this.hideChromeId = null;
+    this.flashId = null;
+    this.announceId = null;
     this.wakeLock = null;
     this.lastClockText = "";
     this.lastProgressPercent = -1;
+    this.lastStageSignature = "";
+    this.lastEndsText = "";
+    this.returnFocus = null;
     this.baseTitle = document.title;
 
     this.audio = new Buzzer();
+    this.audio.setVolume(this.opts.volume / 100);
 
     this.loopFrame = this.loopFrame.bind(this);
     this.onKeyDown = this.onKeyDown.bind(this);
+    this.onKeyUp = this.onKeyUp.bind(this);
     this.onPointerMove = this.onPointerMove.bind(this);
 
     this.buildPresets();
@@ -292,78 +452,162 @@ class FullscreenTimer {
     this.syncModeButton();
     this.syncMuteButton();
     this.syncTransport();
+    this.renderResume();
     this.bindEvents();
   }
 
   /* ── config ─────────────────────────────────────────────────── */
 
   loadConfig() {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return structuredClone(DEFAULT_CONFIG);
-      const parsed = JSON.parse(raw);
-      const segments = Array.isArray(parsed.segments)
-        ? parsed.segments
-            .filter((s) => s && typeof s.label === "string")
-            .map((s) => ({
-              label: String(s.label).slice(0, 60),
-              seconds: Number.isFinite(s.seconds)
-                ? Math.min(Math.max(Math.round(s.seconds), 1), MAX_SECONDS)
-                : 300,
-            }))
-            .slice(0, 24)
-        : [];
-      return {
-        segments: segments.length
-          ? segments
-          : structuredClone(DEFAULT_CONFIG.segments),
-        sound: parsed.sound !== false,
-        ticks: parsed.ticks !== false,
-        autoAdvance: parsed.autoAdvance === true,
-        mode: parsed.mode === "stopwatch" ? "stopwatch" : "countdown",
-      };
-    } catch (error) {
+    const parsed = readJson(STORAGE_KEY);
+    if (!parsed || typeof parsed !== "object") {
       return structuredClone(DEFAULT_CONFIG);
     }
+    const segments = cleanSegments(parsed.segments);
+    return {
+      segments: segments.length
+        ? segments
+        : structuredClone(DEFAULT_CONFIG.segments),
+      sound: parsed.sound !== false,
+      ticks: parsed.ticks !== false,
+      autoAdvance: parsed.autoAdvance === true,
+      loop: parsed.loop === true,
+      warnAt: WARN_CHOICES.includes(parsed.warnAt)
+        ? parsed.warnAt
+        : DEFAULT_CONFIG.warnAt,
+      volume: Number.isFinite(parsed.volume)
+        ? Math.min(Math.max(Math.round(parsed.volume), 0), 100)
+        : DEFAULT_CONFIG.volume,
+      mode: parsed.mode === "stopwatch" ? "stopwatch" : "countdown",
+    };
   }
 
   saveConfig() {
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          segments: this.segments,
-          sound: this.opts.sound,
-          ticks: this.opts.ticks,
-          autoAdvance: this.opts.autoAdvance,
-          mode: this.mode,
-        }),
-      );
-    } catch (error) {
-      /* storage disabled — runtime keeps working */
-    }
+    writeJson(STORAGE_KEY, {
+      segments: this.segments,
+      sound: this.opts.sound,
+      ticks: this.opts.ticks,
+      autoAdvance: this.opts.autoAdvance,
+      loop: this.opts.loop,
+      warnAt: this.opts.warnAt,
+      volume: this.opts.volume,
+      mode: this.mode,
+    });
   }
 
-  /* ── setup rendering ────────────────────────────────────────── */
+  loadUserPresets() {
+    const raw = readJson(PRESETS_KEY);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((p) => p && typeof p.name === "string")
+      .map((p) => ({
+        id: String(p.id || p.name),
+        name: p.name.slice(0, 40),
+        segments: cleanSegments(p.segments),
+        opts: {
+          autoAdvance: p.opts?.autoAdvance === true,
+          loop: p.opts?.loop === true,
+        },
+      }))
+      .filter((p) => p.segments.length)
+      .slice(0, MAX_USER_PRESETS);
+  }
+
+  saveUserPresets() {
+    writeJson(PRESETS_KEY, this.userPresets);
+  }
+
+  /* ── presets ────────────────────────────────────────────────── */
 
   buildPresets() {
+    this.el.presets.textContent = "";
     for (const preset of PRESETS) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "ft-preset";
       button.dataset.preset = preset.id;
       button.textContent = preset.name;
-      button.addEventListener("click", () => {
-        this.segments = preset.segments.map((s) => ({ ...s }));
-        this.index = 0;
-        this.renderSegments();
-        this.renderSummary();
-        this.saveConfig();
-        this.setStatus(`Preset loaded: ${preset.name}`);
-      });
+      button.addEventListener("click", () => this.applyPreset(preset));
       this.el.presets.appendChild(button);
     }
+    for (const preset of this.userPresets) {
+      const wrap = document.createElement("span");
+      wrap.className = "ft-preset-own";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ft-preset";
+      button.dataset.preset = preset.id;
+      button.textContent = preset.name;
+      button.addEventListener("click", () => this.applyPreset(preset));
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "ft-preset-del";
+      del.setAttribute("aria-label", `Delete preset ${preset.name}`);
+      del.title = `Delete preset ${preset.name}`;
+      del.innerHTML = `<i data-lucide="x" aria-hidden="true"></i>`;
+      del.addEventListener("click", () => this.deleteUserPreset(preset.id));
+      wrap.append(button, del);
+      this.el.presets.appendChild(wrap);
+    }
+    this.refreshIcons();
   }
+
+  applyPreset(preset) {
+    this.segments = preset.segments.map((s) => ({ ...s }));
+    this.index = 0;
+    let note = "";
+    if (preset.opts) {
+      this.opts.autoAdvance = preset.opts.autoAdvance === true;
+      this.opts.loop = preset.opts.loop === true;
+      this.syncOptions();
+      if (this.opts.autoAdvance) note = " (auto-advance on)";
+      if (this.opts.loop) note = " (auto-advance and repeat on)";
+    }
+    this.renderSegments();
+    this.renderSummary();
+    this.saveConfig();
+    this.setStatus(`Preset loaded: ${preset.name}${note}`);
+  }
+
+  saveCurrentAsPreset(name) {
+    const clean = name.trim().slice(0, 40);
+    if (!clean) {
+      this.setStatus("Type a name for the preset first.");
+      this.el.presetName.focus();
+      return;
+    }
+    if (this.userPresets.length >= MAX_USER_PRESETS) {
+      this.setStatus(
+        `You can keep ${MAX_USER_PRESETS} presets. Delete one to save another.`,
+      );
+      return;
+    }
+    const entry = {
+      id: `u-${Date.now().toString(36)}`,
+      name: clean,
+      segments: this.segments.map((s) => ({ ...s })),
+      opts: { autoAdvance: this.opts.autoAdvance, loop: this.opts.loop },
+    };
+    // Same name replaces the older preset instead of duplicating it.
+    this.userPresets = this.userPresets.filter(
+      (p) => p.name.toLowerCase() !== clean.toLowerCase(),
+    );
+    this.userPresets.push(entry);
+    this.saveUserPresets();
+    this.buildPresets();
+    this.el.presetName.value = "";
+    this.setStatus(`Saved preset: ${clean}`);
+  }
+
+  deleteUserPreset(id) {
+    const gone = this.userPresets.find((p) => p.id === id);
+    this.userPresets = this.userPresets.filter((p) => p.id !== id);
+    this.saveUserPresets();
+    this.buildPresets();
+    this.setStatus(gone ? `Deleted preset: ${gone.name}` : "Preset deleted");
+  }
+
+  /* ── setup rendering ────────────────────────────────────────── */
 
   renderSegments() {
     this.el.segList.textContent = "";
@@ -374,7 +618,7 @@ class FullscreenTimer {
 
       const chip = document.createElement("span");
       chip.className = "ft-seg-chip";
-      chip.textContent = String(i + 1).padStart(2, "0");
+      chip.textContent = String(i + 1);
 
       const label = document.createElement("input");
       label.type = "text";
@@ -399,11 +643,28 @@ class FullscreenTimer {
         const parsed = parseTime(time.value);
         const valid = parsed !== null && parsed >= 1;
         time.classList.toggle("is-invalid", !valid);
+        time.setAttribute("aria-invalid", String(!valid));
         if (valid) {
           segment.seconds = parsed;
           this.renderSummary();
           this.saveConfig();
         }
+      });
+      time.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        const step = event.shiftKey ? 10 : 60;
+        const delta = event.key === "ArrowUp" ? step : -step;
+        segment.seconds = Math.min(
+          Math.max(segment.seconds + delta, 1),
+          MAX_SECONDS,
+        );
+        time.value = formatClock(segment.seconds);
+        time.classList.remove("is-invalid");
+        time.removeAttribute("aria-invalid");
+        time.select();
+        this.renderSummary();
+        this.saveConfig();
       });
       time.addEventListener("focus", () => {
         this.selectRow(i);
@@ -411,11 +672,19 @@ class FullscreenTimer {
       });
       time.addEventListener("blur", () => {
         time.classList.remove("is-invalid");
+        time.removeAttribute("aria-invalid");
         time.value = formatClock(segment.seconds);
       });
 
       const actions = document.createElement("div");
       actions.className = "ft-seg-actions";
+      actions.appendChild(
+        this.makeIconButton(
+          "play",
+          `Start the timer at segment ${i + 1}`,
+          () => this.startSession(i),
+        ),
+      );
       actions.appendChild(
         this.makeIconButton(
           "chevron-up",
@@ -434,6 +703,14 @@ class FullscreenTimer {
       );
       actions.appendChild(
         this.makeIconButton(
+          "copy",
+          `Duplicate segment ${i + 1}`,
+          () => this.duplicateSegment(i),
+          this.segments.length >= MAX_SEGMENTS,
+        ),
+      );
+      actions.appendChild(
+        this.makeIconButton(
           "trash-2",
           `Delete segment ${i + 1}`,
           () => this.removeSegment(i),
@@ -446,6 +723,11 @@ class FullscreenTimer {
       row.addEventListener("click", () => this.selectRow(i));
       this.el.segList.appendChild(row);
     });
+    this.el.add.disabled = this.segments.length >= MAX_SEGMENTS;
+    this.refreshIcons();
+  }
+
+  refreshIcons() {
     if (window.lucide && typeof window.lucide.createIcons === "function") {
       window.lucide.createIcons();
     }
@@ -458,7 +740,7 @@ class FullscreenTimer {
     button.title = label;
     button.setAttribute("aria-label", label);
     button.disabled = disabled;
-    button.innerHTML = `<i data-lucide="${icon}"></i>`;
+    button.innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i>`;
     button.addEventListener("click", (event) => {
       event.stopPropagation();
       onClick();
@@ -468,11 +750,13 @@ class FullscreenTimer {
 
   selectRow(i) {
     if (i < 0 || i >= this.segments.length) return;
+    if (i === this.index && this.el.segList.children[i]?.classList.contains("is-selected")) {
+      return;
+    }
     this.index = i;
     [...this.el.segList.children].forEach((row, rowIndex) => {
       row.classList.toggle("is-selected", rowIndex === i);
     });
-    this.renderSummary();
   }
 
   moveSegment(i, delta) {
@@ -480,9 +764,32 @@ class FullscreenTimer {
     if (target < 0 || target >= this.segments.length) return;
     const [moved] = this.segments.splice(i, 1);
     this.segments.splice(target, 0, moved);
-    this.selectRow(target);
+    this.index = target;
     this.renderSegments();
+    this.renderSummary();
     this.saveConfig();
+    this.focusRowButton(target, `Move segment ${target + 1} ${delta < 0 ? "up" : "down"}`);
+  }
+
+  /** Keep keyboard focus on the moved row so repeated moves keep working. */
+  focusRowButton(rowIndex, label) {
+    const row = this.el.segList.children[rowIndex];
+    if (!row) return;
+    const button =
+      row.querySelector(`.ft-icon-btn[aria-label="${label}"]:not(:disabled)`) ||
+      row.querySelector(".ft-icon-btn:not(:disabled)");
+    if (button) button.focus();
+  }
+
+  duplicateSegment(i) {
+    if (this.segments.length >= MAX_SEGMENTS) return;
+    const source = this.segments[i];
+    this.segments.splice(i + 1, 0, { ...source });
+    this.index = i + 1;
+    this.renderSegments();
+    this.renderSummary();
+    this.saveConfig();
+    this.setStatus(`Duplicated segment ${i + 1}`);
   }
 
   removeSegment(i) {
@@ -492,9 +799,14 @@ class FullscreenTimer {
     this.renderSegments();
     this.renderSummary();
     this.saveConfig();
+    this.setStatus(`Deleted segment ${i + 1}`);
+    const row = this.el.segList.children[this.index];
+    const target = row && row.querySelector(".ft-seg-label");
+    if (target) target.focus();
   }
 
   addSegment() {
+    if (this.segments.length >= MAX_SEGMENTS) return;
     this.segments.push({
       label: `Segment ${this.segments.length + 1}`,
       seconds: 300,
@@ -506,7 +818,10 @@ class FullscreenTimer {
     const lastRow = this.el.segList.querySelector(
       ".ft-seg-row:last-child .ft-seg-label",
     );
-    if (lastRow) lastRow.focus();
+    if (lastRow) {
+      lastRow.focus();
+      lastRow.select();
+    }
   }
 
   totalSeconds() {
@@ -519,16 +834,21 @@ class FullscreenTimer {
       (segment) =>
         `${segment.label || "Untitled"} ${formatClock(segment.seconds)}`,
     );
-    this.el.summary.innerHTML = "";
+    this.el.summary.textContent = "";
     const line = document.createElement("div");
     line.textContent = parts.join("  →  ");
     const total = document.createElement("div");
-    total.style.marginTop = "0.4rem";
+    total.className = "ft-summary-total";
     const strong = document.createElement("strong");
     strong.textContent = `Total ${formatClock(this.totalSeconds())}`;
+    const tail = this.totalSeconds() > 0 && this.opts.loop && this.opts.autoAdvance
+      ? ", repeats"
+      : "";
     total.append(
       strong,
-      document.createTextNode(` · ${count} segment${count === 1 ? "" : "s"}`),
+      document.createTextNode(
+        ` · ${count} segment${count === 1 ? "" : "s"}${tail}`,
+      ),
     );
     this.el.summary.append(line, total);
   }
@@ -537,6 +857,11 @@ class FullscreenTimer {
     this.el.optSound.checked = this.opts.sound;
     this.el.optTicks.checked = this.opts.ticks;
     this.el.optAuto.checked = this.opts.autoAdvance;
+    this.el.optLoop.checked = this.opts.loop;
+    this.el.optWarn.value = String(this.opts.warnAt);
+    this.el.optVolume.value = String(this.opts.volume);
+    this.el.optVolume.setAttribute("aria-valuetext", `${this.opts.volume} percent`);
+    this.renderSummary();
   }
 
   setStatus(text) {
@@ -548,6 +873,10 @@ class FullscreenTimer {
   bindEvents() {
     this.el.add.addEventListener("click", () => this.addSegment());
     this.el.start.addEventListener("click", () => this.startSession());
+    this.el.saveForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.saveCurrentAsPreset(this.el.presetName.value);
+    });
     this.el.optSound.addEventListener("change", () => {
       this.opts.sound = this.el.optSound.checked;
       if (this.opts.sound) this.audio.unlock();
@@ -560,7 +889,53 @@ class FullscreenTimer {
     });
     this.el.optAuto.addEventListener("change", () => {
       this.opts.autoAdvance = this.el.optAuto.checked;
+      this.renderSummary();
       this.saveConfig();
+    });
+    this.el.optLoop.addEventListener("change", () => {
+      this.opts.loop = this.el.optLoop.checked;
+      if (this.opts.loop && !this.opts.autoAdvance) {
+        this.opts.autoAdvance = true;
+        this.el.optAuto.checked = true;
+        this.setStatus("Auto-advance turned on, because repeating needs it.");
+      }
+      this.renderSummary();
+      this.saveConfig();
+    });
+    this.el.optWarn.addEventListener("change", () => {
+      const value = Number(this.el.optWarn.value);
+      this.opts.warnAt = WARN_CHOICES.includes(value) ? value : 10;
+      this.lastClockText = "";
+      this.saveConfig();
+    });
+    this.el.optVolume.addEventListener("input", () => {
+      this.opts.volume = Number(this.el.optVolume.value);
+      this.audio.setVolume(this.opts.volume / 100);
+      this.el.optVolume.setAttribute("aria-valuetext", `${this.opts.volume} percent`);
+      this.saveConfig();
+    });
+    this.el.testSound.addEventListener("click", () => {
+      if (!this.audio.unlock()) {
+        this.setStatus("This browser cannot play the buzzer.");
+        return;
+      }
+      if (this.opts.volume === 0) {
+        this.setStatus("The buzzer volume is at zero.");
+        return;
+      }
+      this.audio.timeUp();
+      this.setStatus(
+        this.opts.sound
+          ? "Playing test beeps."
+          : "Playing test beeps. The buzzer option is off, so the timer will stay silent.",
+      );
+    });
+
+    this.el.resumeBtn.addEventListener("click", () => this.resumeSession());
+    this.el.discardBtn.addEventListener("click", () => {
+      this.clearSession();
+      this.renderResume();
+      this.el.start.focus();
     });
 
     this.el.playpause.addEventListener("click", () => this.togglePlay());
@@ -571,21 +946,36 @@ class FullscreenTimer {
       this.advance(-1, { manual: true }),
     );
     this.el.reset.addEventListener("click", () => this.resetSegment());
+    this.el.minus.addEventListener("click", () => this.adjustTime(-60));
+    this.el.plus.addEventListener("click", () => this.adjustTime(60));
+    this.el.lap.addEventListener("click", () => this.addLap());
+    this.el.copyLaps.addEventListener("click", () => this.copyLaps());
     this.el.mode.addEventListener("click", () => this.toggleMode());
     this.el.fullscreen.addEventListener("click", () => this.toggleFullscreen());
     this.el.mute.addEventListener("click", () => this.toggleMute());
     this.el.exit.addEventListener("click", () => this.exitStage());
 
     document.addEventListener("keydown", this.onKeyDown);
+    document.addEventListener("keyup", this.onKeyUp);
     document.addEventListener("fullscreenchange", () =>
       this.syncFullscreenButton(),
     );
     document.addEventListener("visibilitychange", () => {
-      if (this.phase === "running") this.renderClock(performance.now());
+      if (document.visibilityState === "visible" && this.phase === "running") {
+        // The browser drops a wake lock when the tab is hidden: take it again.
+        this.requestWakeLock();
+        this.renderStage(performance.now());
+      }
+    });
+    // Remember where the timer was so a reload or a closed tab can resume.
+    window.addEventListener("pagehide", () => {
+      this.saveSession();
+      this.audio.dispose();
     });
 
     this.el.stage.addEventListener("pointermove", this.onPointerMove);
     this.el.stage.addEventListener("pointerdown", this.onPointerMove);
+    this.el.stage.addEventListener("focusin", this.onPointerMove);
   }
 
   onPointerMove() {
@@ -608,7 +998,12 @@ class FullscreenTimer {
     }, 4000);
   }
 
+  stageOpen() {
+    return !this.el.stage.hidden;
+  }
+
   onKeyDown(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target;
     const typing =
       target &&
@@ -617,79 +1012,86 @@ class FullscreenTimer {
         target.tagName === "SELECT" ||
         target.isContentEditable);
     if (typing) return;
+    const stage = this.stageOpen();
+    const onControl = Boolean(
+      target && target.closest && target.closest("button, a, summary"),
+    );
 
     switch (event.key) {
       case " ":
       case "Spacebar":
+        // In setup a focused button or link keeps its own Space behaviour.
+        if (!stage && onControl) return;
+        // Over the stage, Space is always play/pause, even on a button.
         event.preventDefault();
         this.togglePlay();
         break;
       case "n":
       case "N":
-        this.advance(1, { manual: true });
+        if (stage) this.advance(1, { manual: true });
         break;
       case "b":
       case "B":
-        this.advance(-1, { manual: true });
+        if (stage) this.advance(-1, { manual: true });
         break;
       case "r":
       case "R":
-        this.resetSegment();
+        if (stage) this.resetSegment();
+        break;
+      case "l":
+      case "L":
+        if (stage) this.addLap();
         break;
       case "s":
       case "S":
-        this.toggleMode();
+        if (stage) this.toggleMode();
         break;
       case "f":
       case "F":
-        this.toggleFullscreen();
+        if (stage) this.toggleFullscreen();
         break;
       case "m":
       case "M":
-        this.toggleMute();
+        if (stage) this.toggleMute();
         break;
-      case "Escape":
-        if (!document.fullscreenElement && this.phase !== "idle")
-          this.exitStage();
+      case "+":
+      case "=":
+        if (stage) this.adjustTime(60);
+        break;
+      case "-":
+      case "_":
+        if (stage) this.adjustTime(-60);
         break;
       case "ArrowUp":
-      case "ArrowDown": {
-        if (this.phase === "idle") {
+      case "ArrowDown":
+        if (stage) {
           event.preventDefault();
           const step = event.shiftKey ? 10 : 60;
-          const delta = event.key === "ArrowUp" ? step : -step;
-          const segment = this.segments[this.index];
-          if (segment) {
-            segment.seconds = Math.min(
-              Math.max(segment.seconds + delta, 1),
-              MAX_SECONDS,
-            );
-            this.syncSegmentInputs();
-            this.renderSummary();
-            this.saveConfig();
-          }
+          this.adjustTime(event.key === "ArrowUp" ? step : -step);
         }
         break;
-      }
-      case "ArrowLeft":
-      case "ArrowRight": {
-        if (this.phase === "idle") {
-          const delta = event.key === "ArrowLeft" ? -1 : 1;
-          this.selectRow(this.index + delta);
-        }
+      case "Escape":
+        if (stage && !document.fullscreenElement) this.exitStage();
         break;
-      }
       default:
         break;
     }
   }
 
-  syncSegmentInputs() {
-    [...this.el.segList.children].forEach((row, i) => {
-      const input = row.querySelector(".ft-seg-time");
-      const segment = this.segments[i];
-      if (input && segment) input.value = formatClock(segment.seconds);
-    });
+  /** A handled Space must not also click the focused button on key release. */
+  onKeyUp(event) {
+    if (
+      (event.key === " " || event.key === "Spacebar") &&
+      this.stageOpen() &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      const target = event.target;
+      if (target && target.closest && target.closest("button")) {
+        event.preventDefault();
+      }
+    }
   }
 
   /* ── runtime ────────────────────────────────────────────────── */
@@ -704,16 +1106,26 @@ class FullscreenTimer {
     return this.segments[this.index];
   }
 
-  startSession() {
+  /** Length of a segment including +/- minute adjustments made this run. */
+  segSeconds(i = this.index) {
+    const segment = this.segments[i];
+    if (!segment) return 0;
+    return Math.max(1, segment.seconds + (this.adjust[i] || 0));
+  }
+
+  startSession(fromIndex = 0) {
     this.audio.unlock();
-    this.index = 0;
+    this.index = Math.min(Math.max(fromIndex, 0), this.segments.length - 1);
     this.buzzed.clear();
+    this.announced.clear();
+    this.adjust = [];
+    this.laps = [];
+    this.renderLaps();
     this.elapsedBefore = 0;
     this.startedAt = performance.now();
     this.phase = "running";
     this.lastTickSecond = null;
-    this.el.stage.hidden = false;
-    document.body.classList.add("ft-locked");
+    this.openStage();
     this.startLoops();
     this.requestWakeLock();
     this.syncTransport();
@@ -721,6 +1133,30 @@ class FullscreenTimer {
     this.setStatus("");
     this.announce(`${this.currentSegment().label} started`);
     this.showChrome();
+    this.saveSession();
+  }
+
+  openStage() {
+    this.returnFocus = document.activeElement;
+    this.el.stage.hidden = false;
+    document.body.classList.add("ft-locked");
+    this.setBackgroundInert(true);
+    this.lastStageSignature = "";
+    this.lastEndsText = "";
+    this.el.playpause.focus({ preventScroll: true });
+  }
+
+  setBackgroundInert(on) {
+    const targets = [
+      document.getElementById("navbar-container"),
+      this.el.main,
+      document.querySelector("footer"),
+    ];
+    for (const node of targets) {
+      if (!node) continue;
+      if (on) node.setAttribute("inert", "");
+      else node.removeAttribute("inert");
+    }
   }
 
   togglePlay() {
@@ -737,6 +1173,7 @@ class FullscreenTimer {
       this.announce("Timer paused");
       this.el.stage.classList.remove("is-chrome-hidden");
       this.renderStage();
+      this.saveSession();
       return;
     }
     this.audio.unlock();
@@ -748,45 +1185,156 @@ class FullscreenTimer {
     this.syncTransport();
     this.announce("Timer resumed");
     this.showChrome();
+    this.saveSession();
   }
 
   resetSegment() {
+    if (this.phase === "idle") return;
     this.elapsedBefore = 0;
     this.startedAt = performance.now();
     this.buzzed.delete(this.index);
+    this.dropAnnounced(this.index);
     this.lastTickSecond = null;
     if (this.phase === "running") {
       this.startLoops();
     }
     this.renderStage();
     this.announce("Segment reset");
+    this.saveSession();
   }
 
-  advance(direction, { manual = false } = {}) {
-    const target = this.index + direction;
-    if (target < 0 || target >= this.segments.length) return;
+  /** Forget spoken marks for a segment so they can be said again. */
+  dropAnnounced(index) {
+    for (const key of [...this.announced]) {
+      if (key.startsWith(`${index}:`)) this.announced.delete(key);
+    }
+  }
+
+  /** Jump to a segment by index. */
+  goTo(target, { manual = false } = {}) {
+    if (target < 0 || target >= this.segments.length) return false;
     this.index = target;
     this.elapsedBefore = 0;
     this.startedAt = performance.now();
     this.buzzed.delete(this.index);
+    this.dropAnnounced(this.index);
     this.lastTickSecond = null;
     if (manual && this.opts.sound) this.audio.chime();
     this.renderStage();
+    if (this.phase === "running") this.showChrome();
+    this.saveSession();
+    return true;
+  }
+
+  advance(direction, { manual = false } = {}) {
+    if (this.phase === "idle") return;
+    if (!this.goTo(this.index + direction, { manual })) return;
     const segment = this.currentSegment();
     this.announce(
-      `${direction > 0 ? "Next" : "Previous"} segment: ${segment.label} ${formatClock(segment.seconds)}`,
+      `${direction > 0 ? "Next" : "Previous"} segment: ${segment.label} ${formatClock(this.segSeconds())}`,
     );
-    if (this.phase === "running") this.showChrome();
+  }
+
+  /** Add or remove seconds on the current segment for this run only. */
+  adjustTime(delta) {
+    if (this.phase === "idle") return;
+    const before = this.segSeconds();
+    const next = Math.min(Math.max(before + delta, 1), MAX_SECONDS);
+    this.adjust[this.index] = (this.adjust[this.index] || 0) + (next - before);
+    // A segment pushed back above zero may buzz again when it ends.
+    if (this.elapsedSeconds() < next) this.buzzed.delete(this.index);
+    this.dropAnnounced(this.index);
+    this.lastClockText = "";
+    this.lastEndsText = "";
+    this.renderStage();
+    this.announce(
+      `${delta > 0 ? "Added" : "Removed"} ${spokenDuration(Math.abs(next - before))}. Segment is now ${formatClock(next)}.`,
+    );
+    this.saveSession();
+  }
+
+  addLap() {
+    if (this.phase === "idle") return;
+    const elapsed = this.elapsedSeconds();
+    const previous = this.laps.length ? this.laps[this.laps.length - 1] : null;
+    const lap = {
+      n: this.laps.length + 1,
+      label: this.currentSegment().label || "Untitled",
+      segment: this.index,
+      at: elapsed,
+      // Split is measured inside the same segment only.
+      split:
+        previous && previous.segment === this.index ? elapsed - previous.at : elapsed,
+    };
+    this.laps.push(lap);
+    this.renderLaps();
+    this.announce(`Lap ${lap.n}, ${lap.label} ${formatClock(lap.at)}`);
+    this.saveSession();
+  }
+
+  renderLaps() {
+    const list = this.el.lapList;
+    list.textContent = "";
+    this.el.laps.hidden = this.laps.length === 0;
+    // Newest first, five shown; every lap is kept for Copy laps.
+    [...this.laps]
+      .slice(-5)
+      .reverse()
+      .forEach((lap) => {
+        const item = document.createElement("li");
+        item.value = lap.n;
+        const name = document.createElement("span");
+        name.className = "ft-lap-name";
+        name.textContent = lap.label;
+        const at = document.createElement("span");
+        at.className = "ft-lap-time";
+        at.textContent = formatClock(lap.at);
+        const split = document.createElement("span");
+        split.className = "ft-lap-split";
+        split.textContent = `+${formatClock(lap.split)}`;
+        item.append(name, at, split);
+        list.appendChild(item);
+      });
+  }
+
+  async copyLaps() {
+    if (!this.laps.length) return;
+    const text = this.laps
+      .map(
+        (lap) =>
+          `${lap.n}\t${lap.label}\t${formatClock(lap.at)}\t+${formatClock(lap.split)}`,
+      )
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(`Lap\tSegment\tTime\tSplit\n${text}`);
+      this.announce("Laps copied");
+      this.el.copyLaps.textContent = "Copied";
+    } catch (error) {
+      this.announce("Copying is not allowed here");
+      this.el.copyLaps.textContent = "Copy failed";
+    }
+    window.setTimeout(() => {
+      this.el.copyLaps.textContent = "Copy laps";
+    }, 1800);
   }
 
   handleTimeUp(now) {
     this.el.stage.classList.add("is-flash");
     if (this.opts.sound) this.audio.timeUp();
-    window.setTimeout(() => this.el.stage.classList.remove("is-flash"), 1000);
+    window.clearTimeout(this.flashId);
+    this.flashId = window.setTimeout(
+      () => this.el.stage.classList.remove("is-flash"),
+      1000,
+    );
     const segment = this.currentSegment();
-    this.announce(`${segment.label} finished. Now over time.`);
-    if (this.opts.autoAdvance && this.index < this.segments.length - 1) {
-      this.advance(1, { manual: false });
+    const last = this.index >= this.segments.length - 1;
+    if (this.opts.autoAdvance && (!last || this.opts.loop)) {
+      this.goTo(last ? 0 : this.index + 1);
+      this.announce(
+        `${segment.label} finished. ${this.currentSegment().label} started, ${formatClock(this.segSeconds())}`,
+      );
+    } else {
+      this.announce(`${segment.label} finished. Now over time.`);
     }
     this.renderStage(now);
   }
@@ -794,9 +1342,12 @@ class FullscreenTimer {
   toggleMode() {
     this.mode = this.mode === "countdown" ? "stopwatch" : "countdown";
     this.lastTickSecond = null;
+    this.lastClockText = "";
+    this.lastEndsText = "";
     this.syncModeButton();
     this.renderStage();
     this.saveConfig();
+    this.saveSession();
     this.announce(
       this.mode === "countdown" ? "Countdown mode" : "Stopwatch mode",
     );
@@ -820,26 +1371,27 @@ class FullscreenTimer {
     this.announce(this.opts.sound ? "Sound on" : "Sound off");
   }
 
+  /** Swap the icon inside a stage button (lucide replaces <i> with <svg>). */
+  setButtonIcon(button, name) {
+    const holder = button.querySelector("i, svg");
+    if (!holder) return;
+    if (holder.tagName === "I") {
+      holder.setAttribute("data-lucide", name);
+    } else {
+      const i = document.createElement("i");
+      i.setAttribute("data-lucide", name);
+      i.setAttribute("aria-hidden", "true");
+      holder.replaceWith(i);
+    }
+    this.refreshIcons();
+  }
+
   syncMuteButton() {
     const label = this.opts.sound ? "Mute (M)" : "Unmute (M)";
     this.el.mute.title = label;
     this.el.mute.setAttribute("aria-label", label);
     this.el.mute.setAttribute("aria-pressed", String(!this.opts.sound));
-    const icon = this.el.mute.querySelector("[data-lucide], svg");
-    if (icon) {
-      const name = this.opts.sound ? "volume-2" : "volume-x";
-      const holder = this.el.mute.querySelector("i, svg");
-      if (holder && holder.tagName === "I") {
-        holder.setAttribute("data-lucide", name);
-      } else if (holder && holder.parentElement) {
-        const i = document.createElement("i");
-        i.setAttribute("data-lucide", name);
-        holder.replaceWith(i);
-      }
-      if (window.lucide && typeof window.lucide.createIcons === "function") {
-        window.lucide.createIcons();
-      }
-    }
+    this.setButtonIcon(this.el.mute, this.opts.sound ? "volume-2" : "volume-x");
   }
 
   syncTransport() {
@@ -848,20 +1400,7 @@ class FullscreenTimer {
     this.el.playpause.title = label;
     this.el.playpause.setAttribute("aria-label", label);
     this.el.playpause.setAttribute("aria-pressed", String(running));
-    const holder = this.el.playpause.querySelector("i, svg");
-    const wanted = running ? "pause" : "play";
-    if (holder) {
-      if (holder.tagName === "I") {
-        holder.setAttribute("data-lucide", wanted);
-      } else if (holder.parentElement) {
-        const i = document.createElement("i");
-        i.setAttribute("data-lucide", wanted);
-        holder.replaceWith(i);
-      }
-      if (window.lucide && typeof window.lucide.createIcons === "function") {
-        window.lucide.createIcons();
-      }
-    }
+    this.setButtonIcon(this.el.playpause, running ? "pause" : "play");
     const text = this.el.playpause.querySelector("span");
     if (text) text.textContent = running ? "Pause" : "Start";
   }
@@ -874,7 +1413,7 @@ class FullscreenTimer {
         await document.exitFullscreen();
       }
     } catch (error) {
-      /* denied or unsupported (headless) — stage stays windowed */
+      /* denied or unsupported (headless): the stage stays windowed */
     }
     this.syncFullscreenButton();
   }
@@ -885,18 +1424,19 @@ class FullscreenTimer {
     this.el.fullscreen.title = label;
     this.el.fullscreen.setAttribute("aria-label", label);
     this.el.fullscreen.setAttribute("aria-pressed", String(active));
+    this.setButtonIcon(this.el.fullscreen, active ? "minimize" : "maximize");
   }
 
   exitStage() {
-    if (this.phase === "running") {
-      this.elapsedBefore = this.elapsedSeconds();
-      this.phase = "paused";
-    }
+    if (this.phase === "idle") return;
+    const lapCount = this.laps.length;
     this.stopLoops();
     this.releaseWakeLock();
+    window.clearTimeout(this.flashId);
+    this.el.stage.classList.remove("is-flash", "is-chrome-hidden");
     this.el.stage.hidden = true;
-    this.el.stage.classList.remove("is-chrome-hidden");
     document.body.classList.remove("ft-locked");
+    this.setBackgroundInert(false);
     document.title = this.baseTitle;
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
@@ -904,10 +1444,157 @@ class FullscreenTimer {
     this.phase = "idle";
     this.elapsedBefore = 0;
     this.buzzed.clear();
+    this.announced.clear();
+    this.index = Math.min(this.index, this.segments.length - 1);
+    this.clearSession();
+    this.syncTransport();
+    this.renderSegments();
+    this.renderResume();
+    this.setStatus(
+      lapCount
+        ? `Timer stopped. ${lapCount} lap${lapCount === 1 ? "" : "s"} recorded.`
+        : "Timer stopped. Adjust the sequence and start again.",
+    );
+    this.announce("Timer stopped");
+    const prior = this.returnFocus;
+    const back =
+      prior && document.contains(prior) && prior.getClientRects().length
+        ? prior
+        : this.el.start;
+    back.focus({ preventScroll: true });
+  }
+
+  /* ── session persistence ────────────────────────────────────── */
+
+  saveSession() {
+    if (this.phase === "idle") {
+      this.clearSession();
+      return;
+    }
+    writeJson(SESSION_KEY, {
+      v: 1,
+      savedAt: Date.now(),
+      phase: this.phase,
+      index: this.index,
+      elapsed: this.elapsedSeconds(),
+      mode: this.mode,
+      segments: this.segments,
+      adjust: this.adjust,
+      laps: this.laps,
+      buzzed: [...this.buzzed],
+    });
+  }
+
+  clearSession() {
+    removeKey(SESSION_KEY);
+  }
+
+  loadSession() {
+    const raw = readJson(SESSION_KEY);
+    if (!raw || raw.v !== 1 || !Number.isFinite(raw.savedAt)) return null;
+    if (Date.now() - raw.savedAt > SESSION_MAX_AGE_MS) return null;
+    const segments = cleanSegments(raw.segments);
+    if (!segments.length) return null;
+    const index = Number.isInteger(raw.index)
+      ? Math.min(Math.max(raw.index, 0), segments.length - 1)
+      : 0;
+    const adjust = Array.isArray(raw.adjust)
+      ? segments.map((_, i) => (Number.isFinite(raw.adjust[i]) ? raw.adjust[i] : 0))
+      : [];
+    const running = raw.phase === "running";
+    const elapsed =
+      (Number.isFinite(raw.elapsed) ? Math.max(raw.elapsed, 0) : 0) +
+      (running ? (Date.now() - raw.savedAt) / 1000 : 0);
+    const laps = Array.isArray(raw.laps)
+      ? raw.laps
+          .filter(
+            (l) =>
+              l &&
+              Number.isFinite(l.n) &&
+              Number.isFinite(l.at) &&
+              Number.isFinite(l.split) &&
+              typeof l.label === "string",
+          )
+          .map((l) => ({
+            n: l.n,
+            label: l.label.slice(0, 60),
+            segment: Number.isInteger(l.segment) ? l.segment : 0,
+            at: l.at,
+            split: l.split,
+          }))
+          .slice(-200)
+      : [];
+    return {
+      segments,
+      index,
+      adjust,
+      running,
+      elapsed,
+      laps,
+      mode: raw.mode === "stopwatch" ? "stopwatch" : "countdown",
+      buzzed: Array.isArray(raw.buzzed) ? raw.buzzed.filter(Number.isInteger) : [],
+    };
+  }
+
+  renderResume() {
+    const session = this.loadSession();
+    this.el.resume.hidden = !session;
+    if (!session) return;
+    const segment = session.segments[session.index];
+    const length = Math.max(
+      1,
+      segment.seconds + (session.adjust[session.index] || 0),
+    );
+    const remaining = length - session.elapsed;
+    const state =
+      session.mode === "stopwatch"
+        ? `${formatClock(session.elapsed)} elapsed`
+        : remaining >= 0
+          ? `${formatClock(Math.ceil(remaining))} left`
+          : `${formatClock(Math.floor(-remaining))} over time`;
+    const how = session.running ? "was running" : "was paused";
+    this.el.resumeText.textContent = `An unfinished timer ${how}: ${segment.label || "Untitled"}, segment ${session.index + 1} of ${session.segments.length}, ${state}.`;
+  }
+
+  resumeSession() {
+    const session = this.loadSession();
+    if (!session) {
+      this.renderResume();
+      return;
+    }
+    this.audio.unlock();
+    this.segments = session.segments;
+    this.adjust = session.adjust;
+    this.laps = session.laps;
+    this.mode = session.mode;
+    this.index = session.index;
+    this.buzzed = new Set(session.buzzed);
+    this.announced.clear();
+    this.elapsedBefore = session.elapsed;
+    // Segments that already ran out while the page was closed stay quiet.
+    if (
+      this.mode === "countdown" &&
+      this.segSeconds() - this.elapsedBefore <= 0
+    ) {
+      this.buzzed.add(this.index);
+    }
+    this.syncModeButton();
+    this.renderSegments();
+    this.renderSummary();
+    this.renderLaps();
+    this.phase = session.running ? "running" : "paused";
+    this.startedAt = performance.now();
+    this.lastTickSecond = null;
+    this.openStage();
+    if (session.running) {
+      this.startLoops();
+      this.requestWakeLock();
+    }
     this.syncTransport();
     this.renderStage();
-    this.setStatus("Timer stopped. Adjust the sequence and start again.");
-    this.announce("Timer stopped");
+    this.announce(session.running ? "Timer resumed" : "Timer restored, paused");
+    this.showChrome();
+    this.saveSession();
   }
 
   /* ── loops ──────────────────────────────────────────────────── */
@@ -921,6 +1608,8 @@ class FullscreenTimer {
       this.watchdogId = window.setInterval(() => {
         if (this.phase === "running") {
           this.checkTimeUp(performance.now());
+          // Cheap insurance: keep the saved session fresh for reloads.
+          this.saveSession();
         }
       }, 1000);
     }
@@ -947,7 +1636,7 @@ class FullscreenTimer {
   checkTimeUp(now) {
     const segment = this.currentSegment();
     if (!segment || this.mode !== "countdown") return;
-    const remaining = segment.seconds - this.elapsedSeconds(now);
+    const remaining = this.segSeconds() - this.elapsedSeconds(now);
     if (remaining <= 0) {
       if (!this.buzzed.has(this.index)) {
         this.buzzed.add(this.index);
@@ -955,6 +1644,7 @@ class FullscreenTimer {
       }
       return;
     }
+    this.announceRemaining(remaining);
     if (this.opts.ticks && remaining <= 10) {
       const second = Math.ceil(remaining);
       if (second !== this.lastTickSecond) {
@@ -964,28 +1654,61 @@ class FullscreenTimer {
     }
   }
 
+  /** Speak the remaining time at a few marks, never every second. */
+  announceRemaining(remaining) {
+    const total = this.segSeconds();
+    for (const mark of ANNOUNCE_MARKS) {
+      const key = `${this.index}:${mark}`;
+      if (this.announced.has(key)) continue;
+      if (remaining <= mark) {
+        this.announced.add(key);
+        // A mark longer than the segment, or already passed by a big jump,
+        // is silently recorded so it does not fire late.
+        if (mark < total && mark - remaining < 3) {
+          this.announce(`${spokenDuration(mark)} left`);
+        }
+      }
+    }
+  }
+
   renderStage(now = performance.now()) {
     const segment = this.currentSegment();
     if (!segment) return;
     const elapsed = this.elapsedSeconds(now);
-    const display = computeDisplay(this.mode, segment.seconds, elapsed);
+    const length = this.segSeconds();
+    const display = computeDisplay(this.mode, length, elapsed, this.opts.warnAt);
 
     this.renderClock(display);
-    this.el.segName.textContent = segment.label || "Untitled segment";
-    this.el.segIndex.textContent = `Segment ${this.index + 1} of ${this.segments.length}`;
 
+    // Static text only changes on segment or option changes, so it is not
+    // rewritten on every animation frame.
     const nextSegment = this.segments[this.index + 1];
-    this.el.nextLabel.textContent = nextSegment
-      ? `Next: ${nextSegment.label} · ${formatClock(nextSegment.seconds)}`
-      : this.segments.length > 1
-        ? "Last segment"
-        : "";
+    const signature = [
+      this.index,
+      segment.label,
+      length,
+      this.segments.length,
+      nextSegment ? `${nextSegment.label}|${this.segSeconds(this.index + 1)}` : "",
+      this.opts.loop && this.opts.autoAdvance ? "loop" : "",
+    ].join("~");
+    if (signature !== this.lastStageSignature) {
+      this.lastStageSignature = signature;
+      this.el.segName.textContent = segment.label || "Untitled segment";
+      this.el.segIndex.textContent = `Segment ${this.index + 1} of ${this.segments.length}`;
+      this.el.nextLabel.textContent = nextSegment
+        ? `Next: ${nextSegment.label || "Untitled"} · ${formatClock(this.segSeconds(this.index + 1))}`
+        : this.segments.length > 1
+          ? this.opts.loop && this.opts.autoAdvance
+            ? `Last segment. Then back to ${this.segments[0].label || "the first segment"}.`
+            : "Last segment"
+          : "";
+    }
 
     let progress;
     if (this.mode === "stopwatch") {
       progress = (elapsed % 60) / 60;
     } else {
-      progress = Math.min(elapsed / Math.max(segment.seconds, 1), 1);
+      progress = Math.min(elapsed / Math.max(length, 1), 1);
     }
     this.el.progress.style.width = `${(progress * 100).toFixed(2)}%`;
     const percent = Math.round(progress * 100);
@@ -995,9 +1718,41 @@ class FullscreenTimer {
       if (bar) bar.setAttribute("aria-valuenow", String(percent));
     }
     this.el.stage.classList.toggle("is-overtime", display.overtime);
+    this.renderEnds(now, elapsed, length);
 
     if (this.phase === "running") {
       document.title = `${display.text} ${segment.label || "Timer"} | Fullscreen timer`;
+    } else if (this.phase === "paused") {
+      document.title = `Paused ${display.text} | Fullscreen timer`;
+    }
+  }
+
+  /** "Ends at 14:35" style line, rewritten only when its text changes. */
+  renderEnds(now, elapsed, length) {
+    let text = "";
+    if (this.phase === "paused") {
+      text = "Paused";
+    } else if (this.mode === "countdown") {
+      const remaining = length - elapsed;
+      if (remaining < 0) {
+        text = `Over time by ${formatClock(Math.floor(-remaining))}`;
+      } else {
+        const wall = Date.now() + remaining * 1000;
+        text = `Segment ends ${clockTime(wall)}`;
+        if (this.index < this.segments.length - 1) {
+          let rest = remaining;
+          for (let i = this.index + 1; i < this.segments.length; i += 1) {
+            rest += this.segSeconds(i);
+          }
+          text += ` · sequence ends ${clockTime(Date.now() + rest * 1000)}`;
+        }
+      }
+    } else {
+      text = `Started ${clockTime(Date.now() - elapsed * 1000)}`;
+    }
+    if (text !== this.lastEndsText) {
+      this.lastEndsText = text;
+      this.el.ends.textContent = text;
     }
   }
 
@@ -1016,7 +1771,8 @@ class FullscreenTimer {
   announce(text) {
     if (!this.el.live) return;
     this.el.live.textContent = "";
-    window.setTimeout(() => {
+    window.clearTimeout(this.announceId);
+    this.announceId = window.setTimeout(() => {
       this.el.live.textContent = text;
     }, 30);
   }
@@ -1026,23 +1782,30 @@ class FullscreenTimer {
   async requestWakeLock() {
     try {
       if ("wakeLock" in navigator && !this.wakeLock) {
-        this.wakeLock = await navigator.wakeLock.request("screen");
-        this.wakeLock.addEventListener("release", () => {
-          this.wakeLock = null;
+        const lock = await navigator.wakeLock.request("screen");
+        lock.addEventListener("release", () => {
+          if (this.wakeLock === lock) this.wakeLock = null;
         });
+        // The user may have paused while the request was pending.
+        if (this.phase !== "running") {
+          lock.release().catch(() => {});
+        } else {
+          this.wakeLock = lock;
+        }
       }
     } catch (error) {
-      /* not supported / denied — ignore */
+      /* not supported / denied: ignore */
     }
   }
 
   async releaseWakeLock() {
+    const lock = this.wakeLock;
+    this.wakeLock = null;
     try {
-      if (this.wakeLock) await this.wakeLock.release();
+      if (lock) await lock.release();
     } catch (error) {
       /* ignore */
     }
-    this.wakeLock = null;
   }
 }
 

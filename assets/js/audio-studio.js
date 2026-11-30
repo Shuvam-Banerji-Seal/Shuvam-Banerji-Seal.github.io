@@ -1,589 +1,587 @@
 /**
- * SBS Audio Studio - Professional Web DAW
- * Real-time recording, multi-track editing, effects chain, multi-format export
+ * SBS Audio Studio: multitrack recorder and editor.
+ *
+ * This file holds the engine (AudioContext graph, transport, edits, history,
+ * keyboard). Drawing lives in audio-studio-view.js, import / recording /
+ * export in audio-studio-io.js, effects in audio-studio-fx.js and the
+ * encoders in audio-studio-codecs.js. The last three are mixed into
+ * AudioStudio.prototype below.
+ *
+ * Audio graph:
+ *   track source -> track gain -> track pan -> bus -> effects chain
+ *     -> master gain -> destination   (analysers tap the master gain)
  */
 
-const TRACK_COLORS = [
-  "#06b6d4",
-  "#8b5cf6",
-  "#10b981",
-  "#f59e0b",
-  "#ef4444",
-  "#ec4899",
-  "#14b8a6",
-  "#f97316",
-  "#6366f1",
-  "#84cc16",
-];
+import { FxChain, defaultFx, sanitizeFx, EQ_FREQS, EQ_PRESETS, FX_ORDER } from "./audio-studio-fx.js";
+import { viewMethods, registerStatic, $ } from "./audio-studio-view.js";
+import { ioMethods } from "./audio-studio-io.js";
 
-// Read a theme token for canvas chrome (grid, backgrounds) so drawings follow light and dark mode.
-function studioToken(name, fallback) {
-  try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    return v || fallback;
-  } catch (_) {
-    return fallback;
-  }
-}
+const FX_KEY = "sbs-audio-studio-fx-v1";
+const PREF_KEY = "sbs-audio-studio-prefs-v1";
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const MAX_HISTORY = 100;
+const MAX_HISTORY_BYTES = 600 * 1024 * 1024;
+const PALETTE_SIZE = 8;
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// effect controls: [slider id, effect, parameter, label formatter]
+const FX_CONTROLS = [
+  ["comp-threshold", "compressor", "threshold", (v) => `${v} dB`],
+  ["comp-ratio", "compressor", "ratio", (v) => `${v}:1`],
+  ["comp-attack", "compressor", "attack", (v) => `${v} ms`],
+  ["comp-release", "compressor", "release", (v) => `${v} ms`],
+  ["comp-gain", "compressor", "makeup", (v) => `${v} dB`],
+  ["reverb-size", "reverb", "size", (v) => `${v}%`],
+  ["reverb-damping", "reverb", "damping", (v) => `${v}%`],
+  ["reverb-mix", "reverb", "mix", (v) => `${v}%`],
+  ["delay-time", "delay", "time", (v) => `${v} ms`],
+  ["delay-feedback", "delay", "feedback", (v) => `${v}%`],
+  ["delay-mix", "delay", "mix", (v) => `${v}%`],
+  ["gate-threshold", "gate", "threshold", (v) => `${v} dB`],
+  ["gate-attack", "gate", "attack", (v) => `${v} ms`],
+  ["gate-release", "gate", "release", (v) => `${v} ms`],
+  ["gate-hold", "gate", "hold", (v) => `${v} ms`],
+  ["limit-ceiling", "limiter", "ceiling", (v) => `${v} dB`],
+  ["limit-release", "limiter", "release", (v) => `${v} ms`],
+  ["limit-gain", "limiter", "gain", (v) => `${v} dB`],
+];
+const EQ_IDS = ["60", "170", "310", "600", "1k", "3k", "6k", "12k", "16k"];
 
 class AudioTrack {
-  constructor(id, name, audioBuffer, ctx) {
+  constructor(id, name, buffer, ctx, dest) {
     this.id = id;
     this.name = name;
-    this.buffer = audioBuffer;
-    this.color = TRACK_COLORS[id % TRACK_COLORS.length];
-    this.volume = 1.0;
+    this.buffer = buffer; // never mutated after creation: edits make a new buffer
+    this.colorIdx = id % PALETTE_SIZE;
+    this.volume = 1;
     this.pan = 0;
     this.muted = false;
     this.soloed = false;
     this.height = "M"; // S | M | L lane height
     this.gainNode = ctx.createGain();
     this.panNode = ctx.createStereoPanner();
+    this.analyser = ctx.createAnalyser(); // metering tap, passes no audio on
+    this.analyser.fftSize = 512;
     this.gainNode.connect(this.panNode);
-    // metering tap (does not pass audio through)
-    this.analyser = ctx.createAnalyser();
-    this.analyser.fftSize = 256;
+    this.panNode.connect(dest);
     this.panNode.connect(this.analyser);
+    this._lvl = 0;
+  }
+
+  dispose() {
+    for (const n of [this.gainNode, this.panNode, this.analyser]) {
+      try {
+        n.disconnect();
+      } catch (e) {
+        /* already gone */
+      }
+    }
   }
 }
 
 class AudioStudio {
   constructor() {
+    registerStatic();
     this.ctx = null;
+    this.bus = null;
     this.masterGain = null;
     this.analyser = null;
+    this.anL = null;
+    this.anR = null;
+    this.chain = null;
+    this.masterVolume = 1;
+
     this.tracks = [];
     this.selectedTrackId = null;
     this.nextTrackId = 0;
+
+    // transport
     this.isPlaying = false;
     this.isRecording = false;
-    this.startTime = 0;
-    this.pauseTime = 0;
-    this.playbackRate = 1;
     this.isLooping = false;
+    this.rate = 1;
+    this.pos = 0; // playhead (s) whenever playback is not running
+    this._anchorCtx = 0;
+    this._anchorPos = 0;
+    this._playStartPos = 0;
+    this._playLoop = null;
+    this._voices = [];
+    this._loopTimer = null;
+    this._nextLoopStart = null;
+    this._raf = null;
+    this._starting = false;
+
     this.metroOn = false;
     this.metroTimer = null;
     this.metroNext = 0;
     this.metroBeat = 0;
+    this.bpm = 120;
+    this.snapEnabled = true;
+
+    // view state
     this.selection = { start: 0, end: 0 };
     this.hasSelection = false;
-    this.isSelecting = false;
+    this._dragging = false;
     this.markers = [];
     this.clipboard = null;
-    this.pps = 100; // pixels per second — the zoom model
-    this.scrollLeft = 0; // lanes horizontal scroll (px)
-    this.snapEnabled = true;
-    this._scrollRAF = null;
+    this.pps = 100; // pixels per second
+    this.scrollLeft = 0;
+    this.listW = 280;
+    this.visMode = "spectrum";
+    this.eqFreqs = EQ_FREQS;
+    this._meter = {
+      bufL: new Float32Array(1024),
+      bufR: new Float32Array(1024),
+      bufT: new Float32Array(512),
+      lvl: [0, 0],
+      hold: [0, 0],
+      holdAt: [0, 0],
+      maxPeak: 0,
+      clipped: false,
+    };
+    this._hist = [];
+
     this.history = [];
     this.historyIndex = -1;
-    this.maxHistory = 50;
-    this.activeSources = [];
-    this.visMode = "spectrum";
-    this.bpm = 120;
-    this.mediaRecorder = null;
-    this.recordedChunks = [];
-    this.recordingStartTime = 0;
-    this.inputAnalyser = null;
-    this.recordStream = null;
-    this._visRAF = null;
-    this._recRAF = null;
 
-    this.effects = {
-      eq: { bands: [], enabled: false },
-      compressor: { node: null, enabled: false },
-      reverb: { convolver: null, wet: null, dry: null, enabled: false },
-      delay: { node: null, feedback: null, mix: null, enabled: false },
-      noisegate: {
-        threshold: -40,
-        attack: 0.005,
-        release: 0.1,
-        hold: 0.05,
-        enabled: false,
-      },
-      limiter: { node: null, enabled: false },
-    };
-
-    this.init();
+    this.fxSettings = defaultFx();
+    this.ready = this.init();
   }
 
+  // ═══════════════════════════════════════════
+  // SETUP
+  // ═══════════════════════════════════════════
+
   async init() {
+    this.refreshTokens();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) {
+      this.showAlert("This browser does not support the Web Audio API, so the studio cannot run. Try a current version of Chrome, Edge, Firefox or Safari.");
+      document.querySelectorAll(".studio-container button").forEach((b) => (b.disabled = true));
+      return;
+    }
     try {
-      if (!window.AudioContext && !window.webkitAudioContext) {
-        this.notify("Web Audio API not supported", "error");
-        return;
+      try {
+        this.ctx = new AC({ latencyHint: "interactive" });
+      } catch (e) {
+        this.ctx = new AC();
       }
-      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.bus = this.ctx.createGain();
       this.masterGain = this.ctx.createGain();
+      this.masterGain.connect(this.ctx.destination);
+      // analysers only listen; they are not part of the signal path
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 2048;
       this.analyser.smoothingTimeConstant = 0.8;
-
+      this.analyser.minDecibels = -90;
+      this.analyser.maxDecibels = -10;
       this.masterGain.connect(this.analyser);
-      this.analyser.connect(this.ctx.destination);
+      const split = this.ctx.createChannelSplitter(2);
+      this.anL = this.ctx.createAnalyser();
+      this.anR = this.ctx.createAnalyser();
+      this.anL.fftSize = this.anR.fftSize = 1024;
+      this.masterGain.connect(split);
+      split.connect(this.anL, 0);
+      split.connect(this.anR, 1);
 
-      this.setupEffects();
-      this.initCanvases();
+      this.loadPrefs();
+      this.masterGain.gain.value = this.masterVolume;
       this.bindEvents();
+      this.initCanvases();
+      this.annotateExportFormats();
+      this.syncFxUi();
       this.renderTracks();
       this.renderMixer();
       this.updateStatus();
+      this.updateExportSummary();
       this.drawEmptyVisualizer();
-      this.drawEmptyEQ();
+      this.drawEQCurve();
+      this.commit("Start");
+      this.populateInputDevices();
+      if (!navigator.mediaDevices?.getUserMedia) {
+        const rec = $("record-btn");
+        if (rec) rec.title = "Recording needs HTTPS or localhost";
+      }
     } catch (e) {
       console.error("Init failed:", e);
-      this.notify("Failed to initialize: " + e.message, "error");
+      this.showAlert("The studio could not start: " + e.message);
+      return;
     }
+
+    try {
+      this.chain = await FxChain.create(this.ctx, this.fxSettings);
+      this.bus.connect(this.chain.input);
+      this.chain.output.connect(this.masterGain);
+    } catch (e) {
+      console.error("Effects unavailable:", e);
+      this.bus.connect(this.masterGain);
+      this.notify("Effects could not start, playing without them", "error");
+    }
+    this.drawEQCurve();
   }
 
-  setupEffects() {
-    const freqs = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 16000];
-    this.effects.eq.bands = freqs.map((f) => {
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = "peaking";
-      filter.frequency.value = f;
-      filter.Q.value = 1.5;
-      filter.gain.value = 0;
-      return filter;
-    });
-
-    this.effects.compressor.node = this.ctx.createDynamicsCompressor();
-    this.effects.compressor.node.threshold.value = -24;
-    this.effects.compressor.node.ratio.value = 4;
-    this.effects.compressor.node.attack.value = 0.01;
-    this.effects.compressor.node.release.value = 0.25;
-
-    this.effects.reverb.convolver = this.ctx.createConvolver();
-    this.effects.reverb.wet = this.ctx.createGain();
-    this.effects.reverb.dry = this.ctx.createGain();
-    this.effects.reverb.wet.gain.value = 0.3;
-    this.effects.reverb.dry.gain.value = 0.7;
-    this.effects.reverb.convolver.buffer = this.makeIR(2.0, 2.0);
-
-    this.effects.delay.node = this.ctx.createDelay(5.0);
-    this.effects.delay.feedback = this.ctx.createGain();
-    this.effects.delay.mix = this.ctx.createGain();
-    this.effects.delay.node.delayTime.value = 0.25;
-    this.effects.delay.feedback.gain.value = 0.3;
-    this.effects.delay.mix.gain.value = 0.25;
-
-    // Limiter via DynamicsCompressor with extreme settings
-    this.effects.limiter.node = this.ctx.createDynamicsCompressor();
-    this.effects.limiter.node.threshold.value = -0.3;
-    this.effects.limiter.node.knee.value = 0;
-    this.effects.limiter.node.ratio.value = 20;
-    this.effects.limiter.node.attack.value = 0.001;
-    this.effects.limiter.node.release.value = 0.1;
-  }
-
-  makeIR(duration, decay) {
-    const len = this.ctx.sampleRate * duration;
-    const buf = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      for (let i = 0; i < len; i++) {
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  loadPrefs() {
+    try {
+      const fx = JSON.parse(localStorage.getItem(FX_KEY) || "null");
+      this.fxSettings = sanitizeFx(fx);
+    } catch (e) {
+      this.fxSettings = defaultFx();
+    }
+    try {
+      const p = JSON.parse(localStorage.getItem(PREF_KEY) || "null") || {};
+      if (Number.isFinite(p.masterVolume)) this.masterVolume = clamp(p.masterVolume, 0, 1.5);
+      if (Number.isFinite(p.bpm)) this.bpm = clamp(Math.round(p.bpm), 20, 300);
+      if (typeof p.snap === "boolean") this.snapEnabled = p.snap;
+      const set = (id, v) => {
+        const el = $(id);
+        if (el && v !== undefined) el.checked = !!v;
+      };
+      set("raw-input-toggle", p.raw);
+      set("overdub-toggle", p.overdub);
+      set("export-normalize", p.normalize);
+      for (const id of ["export-format", "sample-rate", "export-bitrate"]) {
+        const el = $(id);
+        if (el && p[id] && [...el.options].some((o) => o.value === p[id] && !o.disabled)) el.value = p[id];
       }
+    } catch (e) {
+      /* defaults */
     }
-    return buf;
+    const bpm = $("bpm-input");
+    if (bpm) bpm.value = this.bpm;
+    const mv = $("master-volume");
+    if (mv) mv.value = Math.round(this.masterVolume * 100);
+    const mdb = $("master-volume-db");
+    if (mdb) mdb.textContent = this.toDB(this.masterVolume);
+    const snap = $("snap-btn");
+    if (snap) {
+      snap.classList.toggle("active", this.snapEnabled);
+      snap.setAttribute("aria-pressed", String(this.snapEnabled));
+    }
+    this.setZoomSlider();
   }
 
-  initCanvases() {
-    this.vizCanvas = document.getElementById("visualizer-canvas");
-    this.vizCtx = this.vizCanvas?.getContext("2d");
-    this.eqCanvas = document.getElementById("eq-canvas");
-    this.eqCtx = this.eqCanvas?.getContext("2d");
-
-    if (this.vizCanvas) this.resizeCanvas(this.vizCanvas);
-    if (this.eqCanvas) this.resizeCanvas(this.eqCanvas);
-
-    // Panels resize when the dock layout changes — observe the canvas
-    // containers directly instead of relying on window resizes alone.
-    if (window.ResizeObserver) {
-      const ro = new ResizeObserver(() => {
-        if (this.vizCanvas) this.resizeCanvas(this.vizCanvas);
-        if (this.eqCanvas) this.resizeCanvas(this.eqCanvas);
-        this.updateLanesWidth();
-        this.drawTrackCanvases();
-        this.drawEQCurve();
-      });
-      if (this.vizCanvas?.parentElement)
-        ro.observe(this.vizCanvas.parentElement);
-      if (this.eqCanvas?.parentElement) ro.observe(this.eqCanvas.parentElement);
-      const lanes = document.getElementById("lanes-scroll");
-      if (lanes) ro.observe(lanes);
-      this._canvasRO = ro;
-    }
-
-    window.addEventListener("resize", () => {
-      if (this.vizCanvas) this.resizeCanvas(this.vizCanvas);
-      if (this.eqCanvas) this.resizeCanvas(this.eqCanvas);
-      this.updateLanesWidth();
-      this.drawTrackCanvases();
-    });
-  }
-
-  resizeCanvas(canvas) {
-    const parent = canvas.parentElement;
-    if (!parent) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = parent.clientWidth * dpr;
-    canvas.height = parent.clientHeight * dpr;
-    canvas.style.width = parent.clientWidth + "px";
-    canvas.style.height = parent.clientHeight + "px";
-    canvas.getContext("2d").scale(dpr, dpr);
+  savePrefsSoon() {
+    clearTimeout(this._saveTimer);
+    this._saveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem(FX_KEY, JSON.stringify(this.fxSettings));
+        localStorage.setItem(
+          PREF_KEY,
+          JSON.stringify({
+            masterVolume: this.masterVolume,
+            bpm: this.bpm,
+            snap: this.snapEnabled,
+            raw: $("raw-input-toggle")?.checked,
+            overdub: $("overdub-toggle")?.checked,
+            normalize: $("export-normalize")?.checked,
+            "export-format": $("export-format")?.value,
+            "sample-rate": $("sample-rate")?.value,
+            "export-bitrate": $("export-bitrate")?.value,
+          }),
+        );
+      } catch (e) {
+        /* storage blocked */
+      }
+    }, 300);
   }
 
   // ═══════════════════════════════════════════
-  // EVENT BINDING
+  // EVENTS
   // ═══════════════════════════════════════════
 
   bindEvents() {
-    document
-      .getElementById("play-btn")
-      ?.addEventListener("click", () => this.togglePlay());
-    document
-      .getElementById("stop-btn")
-      ?.addEventListener("click", () => this.stop());
-    document
-      .getElementById("skip-start-btn")
-      ?.addEventListener("click", () => this.skipToStart());
-    document
-      .getElementById("skip-end-btn")
-      ?.addEventListener("click", () => this.skipToEnd());
-    document
-      .getElementById("record-btn")
-      ?.addEventListener("click", () => this.toggleRecord());
-    document
-      .getElementById("loop-btn")
-      ?.addEventListener("click", () => this.toggleLoop());
-    document
-      .getElementById("metro-btn")
-      ?.addEventListener("click", () => this.toggleMetronome());
+    const on = (id, ev, fn) => $(id)?.addEventListener(ev, fn);
+    const click = (id, fn) => on(id, "click", fn);
 
-    document
-      .getElementById("zoom-in-btn")
-      ?.addEventListener("click", () => this.setZoom(this.pps * 1.5));
-    document
-      .getElementById("zoom-out-btn")
-      ?.addEventListener("click", () => this.setZoom(this.pps / 1.5));
-    document.getElementById("zoom-slider")?.addEventListener("input", (e) => {
-      this.setZoom(parseFloat(e.target.value) * 10);
+    click("play-btn", () => this.togglePlay());
+    click("stop-btn", () => this.stop());
+    click("skip-start-btn", () => this.seek(0));
+    click("skip-end-btn", () => this.seek(this.totalDuration));
+    click("record-btn", () => this.toggleRecord());
+    click("loop-btn", () => this.toggleLoop());
+    click("metro-btn", () => this.toggleMetronome());
+    click("snap-btn", () => this.toggleSnap());
+    click("rec-stop-btn", () => this.stopRecording());
+    click("studio-alert-close", () => this.hideAlert());
+
+    click("zoom-in-btn", () => this.setZoom(this.pps * 1.5));
+    click("zoom-out-btn", () => this.setZoom(this.pps / 1.5));
+    click("zoom-fit-btn", () => this.zoomToFit());
+    on("zoom-slider", "input", (e) => this.setZoom(this.sliderToPps(parseFloat(e.target.value))));
+    on("bpm-input", "change", (e) => {
+      this.bpm = clamp(parseInt(e.target.value, 10) || 120, 20, 300);
+      e.target.value = this.bpm;
+      this.drawTimeRuler();
+      this.savePrefsSoon();
     });
 
-    document.getElementById("bpm-input")?.addEventListener("change", (e) => {
-      this.bpm = Math.max(20, Math.min(300, parseInt(e.target.value) || 120));
+    click("add-track-btn", () => this.addEmptyTrack());
+    click("import-audio-btn", () => $("audio-file-input")?.click());
+    click("empty-import-btn", () => $("audio-file-input")?.click());
+    click("empty-add-btn", () => this.addEmptyTrack());
+    click("empty-record-btn", () => this.toggleRecord());
+    on("audio-file-input", "change", (e) => {
+      const files = [...e.target.files];
+      e.target.value = "";
+      this.importFiles(files);
+    });
+    for (const id of ["raw-input-toggle", "overdub-toggle", "export-normalize", "export-format", "sample-rate", "export-bitrate"])
+      on(id, "change", () => this.savePrefsSoon());
+    navigator.mediaDevices?.addEventListener?.("devicechange", () => this.populateInputDevices());
+
+    // edit tools
+    click("cut-btn", () => this.cut());
+    click("copy-btn", () => this.copy());
+    click("paste-btn", () => this.paste());
+    click("delete-btn", () => this.deleteSelection());
+    click("undo-btn", () => this.undo());
+    click("redo-btn", () => this.redo());
+    click("select-all-btn", () => this.selectAll());
+    click("trim-btn", () => this.trimToSelection());
+    click("fade-in-btn", () => this.applyFade("in"));
+    click("fade-out-btn", () => this.applyFade("out"));
+    click("normalize-btn", () => this.normalize());
+    click("marker-btn", () => this.addMarker());
+    click("reverse-btn", () => this.reverse());
+    click("stripsilence-btn", () => this.stripSilence());
+    click("speed-btn", () => this.setSpeed(SPEEDS[(SPEEDS.indexOf(this.rate) + 1) % SPEEDS.length] ?? 1));
+    click("help-btn", (e) => this.openModal("help-modal", e.currentTarget));
+    click("help-close", () => this.closeModal());
+    click("processing-cancel", () => this._modal?.onCancel?.());
+
+    on("master-volume", "input", (e) => {
+      this.masterVolume = parseFloat(e.target.value) / 100;
+      this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.01);
+      $("master-volume-db").textContent = this.toDB(this.masterVolume);
+      this.savePrefsSoon();
+    });
+    click("master-clip", () => {
+      this._meter.clipped = false;
+      this._meter.maxPeak = 0;
+      this.setClipLed(false);
+      const el = $("master-peak-db");
+      if (el) el.textContent = "peak -inf";
     });
 
-    document
-      .getElementById("add-track-btn")
-      ?.addEventListener("click", () => this.addEmptyTrack());
-    document
-      .getElementById("import-audio-btn")
-      ?.addEventListener("click", () => {
-        document.getElementById("audio-file-input")?.click();
-      });
-    document
-      .getElementById("audio-file-input")
-      ?.addEventListener("change", (e) => {
-        for (const file of e.target.files) this.importFile(file);
-        e.target.value = "";
-      });
-
-    document
-      .getElementById("cut-btn")
-      ?.addEventListener("click", () => this.cut());
-    document
-      .getElementById("copy-btn")
-      ?.addEventListener("click", () => this.copy());
-    document
-      .getElementById("paste-btn")
-      ?.addEventListener("click", () => this.paste());
-    document
-      .getElementById("delete-btn")
-      ?.addEventListener("click", () => this.deleteSelection());
-    document
-      .getElementById("undo-btn")
-      ?.addEventListener("click", () => this.undo());
-    document
-      .getElementById("redo-btn")
-      ?.addEventListener("click", () => this.redo());
-    document
-      .getElementById("select-all-btn")
-      ?.addEventListener("click", () => this.selectAll());
-    document
-      .getElementById("trim-btn")
-      ?.addEventListener("click", () => this.trimToSelection());
-    document
-      .getElementById("fade-in-btn")
-      ?.addEventListener("click", () => this.applyFade("in"));
-    document
-      .getElementById("fade-out-btn")
-      ?.addEventListener("click", () => this.applyFade("out"));
-    document
-      .getElementById("normalize-btn")
-      ?.addEventListener("click", () => this.normalize());
-    document
-      .getElementById("marker-btn")
-      ?.addEventListener("click", () => this.addMarker());
-
-    // new edit tools (design scrutiny wave II)
-    document
-      .getElementById("reverse-btn")
-      ?.addEventListener("click", () => this.reverse());
-    document
-      .getElementById("stripsilence-btn")
-      ?.addEventListener("click", () => this.stripSilence());
-    const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-    document.getElementById("speed-btn")?.addEventListener("click", () => {
-      const next =
-        SPEEDS[(SPEEDS.indexOf(this.playbackRate) + 1) % SPEEDS.length] ?? 1;
-      this.setSpeed(next);
-    });
-
-    document.getElementById("master-volume")?.addEventListener("input", (e) => {
-      const val = parseFloat(e.target.value) / 100;
-      this.masterGain.gain.value = val;
-      document.getElementById("master-volume-db").textContent = this.toDB(val);
-    });
-
-    // Visualizer tabs
+    // visualizer and effect tabs
     document.querySelectorAll(".viz-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
-        document
-          .querySelectorAll(".viz-tab")
-          .forEach((t) => t.classList.remove("active"));
-        tab.classList.add("active");
-        this.visMode = tab.dataset.viz;
-      });
-    });
-
-    // Effect tabs
-    document.querySelectorAll(".effect-tab").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        document
-          .querySelectorAll(".effect-tab")
-          .forEach((t) => t.classList.remove("active"));
-        document
-          .querySelectorAll(".effect-panel")
-          .forEach((p) => p.classList.remove("active"));
-        tab.classList.add("active");
-        document
-          .getElementById(`${tab.dataset.effect}-panel`)
-          ?.classList.add("active");
-      });
-    });
-
-    // Effect toggle buttons
-    document.querySelectorAll(".effect-toggle-btn").forEach((btn) => {
-      btn.addEventListener("click", () =>
-        this.toggleEffect(btn.dataset.effect),
-      );
-    });
-
-    this.bindEffectsControls();
-
-    document
-      .getElementById("export-btn")
-      ?.addEventListener("click", () => this.exportAudio());
-
-    const lanes = document.getElementById("lanes-scroll");
-    if (lanes) {
-      lanes.addEventListener("scroll", () => this.onLanesScroll(), {
-        passive: true,
-      });
-      const inner = document.getElementById("lanes-inner");
-      if (inner) {
-        inner.addEventListener("mousedown", (e) => this.onTimelineMouseDown(e));
-        inner.addEventListener("mousemove", (e) => {
-          this.updateLaneCursor(e);
-          this.onTimelineMouseMove(e);
+        document.querySelectorAll(".viz-tab").forEach((t) => {
+          t.classList.toggle("active", t === tab);
+          t.setAttribute("aria-selected", String(t === tab));
         });
-        inner.addEventListener("mouseleave", () => this.hideLaneCursor());
-        window.addEventListener("mouseup", () => this.onTimelineMouseUp());
-      }
-    }
+        this.visMode = tab.dataset.viz;
+        if (!this.isPlaying && !this.isRecording) this.drawEmptyVisualizer();
+      });
+    });
+    this.fxTabs = [...document.querySelectorAll(".effect-tab")];
+    this.fxPanels = [...document.querySelectorAll(".effect-panel")];
+    this.fxToggles = {};
+    this.fxTabs.forEach((tab) => {
+      tab.addEventListener("click", () => this.showEffectTab(tab.dataset.effect));
+    });
+    document.querySelectorAll(".effect-toggle-btn").forEach((btn) => {
+      this.fxToggles[btn.dataset.effect] = btn;
+      btn.addEventListener("click", () => this.setEffectEnabled(btn.dataset.effect, !this.fxSettings[btn.dataset.effect].enabled));
+    });
+    this.bindEffectsControls();
+    click("export-btn", () => this.exportAudio());
 
-    document
-      .getElementById("snap-btn")
-      ?.addEventListener("click", () => this.toggleSnap());
+    // timeline
+    const scroll = $("lanes-scroll");
+    const inner = $("lanes-inner");
+    if (scroll) {
+      scroll.addEventListener("scroll", () => this.onLanesScroll(), { passive: true });
+      scroll.addEventListener(
+        "wheel",
+        (e) => {
+          if (!e.ctrlKey && !e.metaKey) return;
+          e.preventDefault();
+          this.setZoom(this.pps * (e.deltaY < 0 ? 1.15 : 1 / 1.15), { clientX: e.clientX });
+        },
+        { passive: false },
+      );
+      scroll.addEventListener("pointerdown", () => (this._userScrollAt = performance.now()), { passive: true });
+      scroll.addEventListener("wheel", () => (this._userScrollAt = performance.now()), { passive: true });
+    }
+    if (inner) {
+      inner.addEventListener("pointerdown", (e) => this.onTimelinePointerDown(e));
+      inner.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse") this.updateLaneCursor(e);
+      });
+      inner.addEventListener("pointerleave", () => this.hideLaneCursor());
+    }
 
     document.addEventListener("keydown", (e) => this.onKeyDown(e));
+    // mouse clicks should not leave a button focused (Space then plays)
+    $("studio-container")?.addEventListener("click", (e) => {
+      if (e.detail === 0) return;
+      const b = e.target.closest?.("button");
+      if (b && !b.closest(".dock-panel-header") && !b.closest(".modal")) b.blur();
+    });
 
-    const studio = document.getElementById("studio-container");
+    const studio = $("studio-container");
     if (studio) {
-      studio.addEventListener("dragover", (e) => {
-        e.preventDefault();
+      let depth = 0;
+      const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+      studio.addEventListener("dragenter", (e) => {
+        if (!hasFiles(e)) return;
+        depth++;
         studio.classList.add("dragover");
       });
-      studio.addEventListener("dragleave", () =>
-        studio.classList.remove("dragover"),
-      );
-      studio.addEventListener("drop", (e) => {
+      studio.addEventListener("dragover", (e) => {
+        if (!hasFiles(e)) return;
         e.preventDefault();
+      });
+      studio.addEventListener("dragleave", (e) => {
+        if (!hasFiles(e)) return;
+        depth = Math.max(0, depth - 1);
+        if (!depth) studio.classList.remove("dragover");
+      });
+      studio.addEventListener("drop", (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        depth = 0;
         studio.classList.remove("dragover");
-        for (const file of e.dataTransfer.files) {
-          if (file.type.startsWith("audio/")) this.importFile(file);
-        }
+        this.importFiles(e.dataTransfer.files);
       });
     }
+
+    window.addEventListener("resize", () => this.relayout());
+    window.addEventListener("pagehide", () => this.dispose());
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) this.startFrameLoop();
+    });
+    // follow theme and palette changes without a reload
+    new MutationObserver(() => {
+      this.refreshTokens();
+      this.renderTracks();
+      this.renderMixer();
+      this.drawEQCurve();
+      if (!this.isPlaying && !this.isRecording) this.drawEmptyVisualizer();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
+  }
+
+  showEffectTab(name) {
+    this.fxTabs.forEach((t) => {
+      const on = t.dataset.effect === name;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-selected", String(on));
+    });
+    this.fxPanels.forEach((p) => p.classList.toggle("active", p.id === `${name}-panel`));
+    this._fxTab = name;
+    if (name === "eq") this.drawEQCurve();
   }
 
   bindEffectsControls() {
-    ["60", "170", "310", "600", "1k", "3k", "6k", "12k", "16k"].forEach(
-      (f, i) => {
-        document.getElementById(`eq-${f}`)?.addEventListener("input", (e) => {
-          if (this.effects.eq.bands[i])
-            this.effects.eq.bands[i].gain.value = parseFloat(e.target.value);
-          this.drawEQCurve();
-        });
-      },
-    );
-
-    document.getElementById("eq-preset")?.addEventListener("change", (e) => {
-      const presets = {
-        flat: [0, 0, 0, 0, 0, 0, 0, 0, 0],
-        "bass-boost": [8, 6, 4, 2, 0, 0, 0, 0, 0],
-        "treble-boost": [0, 0, 0, 0, 0, 2, 4, 6, 8],
-        vocal: [-2, -1, 0, 2, 4, 4, 2, 0, -1],
-        podcast: [-2, 0, 2, 4, 4, 2, 0, -1, -2],
-      };
-      const vals = presets[e.target.value] || presets["flat"];
-      const freqs = ["60", "170", "310", "600", "1k", "3k", "6k", "12k", "16k"];
-      vals.forEach((v, i) => {
-        const s = document.getElementById(`eq-${freqs[i]}`);
-        if (s) {
-          s.value = v;
-          this.effects.eq.bands[i].gain.value = v;
-        }
-      });
-      this.drawEQCurve();
-    });
-
-    const compMap = [
-      ["comp-threshold", "threshold", "", 1],
-      ["comp-ratio", "ratio", ":1", 1],
-      ["comp-attack", "attack", " ms", 0.001],
-      ["comp-release", "release", " ms", 0.001],
-      ["comp-gain", "gain", " dB", 1],
-    ];
-    compMap.forEach(([id, param, suffix, scale]) => {
-      document.getElementById(id)?.addEventListener("input", (e) => {
+    const fx = this.fxSettings;
+    EQ_IDS.forEach((id, i) => {
+      $(`eq-${id}`)?.addEventListener("input", (e) => {
         const v = parseFloat(e.target.value);
-        if (param === "gain") {
-          // Makeup gain is separate from compressor node
-        } else if (this.effects.compressor.node[param]) {
-          this.effects.compressor.node[param].value = v * scale;
-        }
-        const valEl = document.getElementById(`${id}-val`);
-        if (valEl) valEl.textContent = v + suffix;
+        fx.eq.gains[i] = v;
+        this.chain?.setEqGain(i, v);
+        this.syncEqPreset();
+        this.drawEQCurve();
+        this.savePrefsSoon();
       });
     });
-
-    document.getElementById("reverb-size")?.addEventListener("input", (e) => {
-      const s = parseFloat(e.target.value) / 100;
-      const d =
-        parseFloat(document.getElementById("reverb-damping")?.value || 50) / 50;
-      this.effects.reverb.convolver.buffer = this.makeIR(s * 4 + 0.5, d);
-      document.getElementById("reverb-size-val").textContent =
-        e.target.value + "%";
-    });
-    document
-      .getElementById("reverb-damping")
-      ?.addEventListener("input", (e) => {
-        const d = parseFloat(e.target.value) / 50;
-        const s =
-          parseFloat(document.getElementById("reverb-size")?.value || 50) / 100;
-        this.effects.reverb.convolver.buffer = this.makeIR(s * 4 + 0.5, d);
-        document.getElementById("reverb-damping-val").textContent =
-          e.target.value + "%";
+    $("eq-preset")?.addEventListener("change", (e) => {
+      const vals = EQ_PRESETS[e.target.value];
+      if (!vals) return;
+      vals.forEach((v, i) => {
+        fx.eq.gains[i] = v;
+        const s = $(`eq-${EQ_IDS[i]}`);
+        if (s) s.value = v;
       });
-    document.getElementById("reverb-mix")?.addEventListener("input", (e) => {
-      const w = parseFloat(e.target.value) / 100;
-      this.effects.reverb.wet.gain.value = w;
-      this.effects.reverb.dry.gain.value = 1 - w;
-      document.getElementById("reverb-mix-val").textContent =
-        e.target.value + "%";
+      this.chain?.mods.eq.apply(fx.eq);
+      this.drawEQCurve();
+      this.savePrefsSoon();
     });
 
-    document.getElementById("delay-time")?.addEventListener("input", (e) => {
-      this.effects.delay.node.delayTime.value = e.target.value / 1000;
-      document.getElementById("delay-time-val").textContent =
-        e.target.value + " ms";
-    });
-    document
-      .getElementById("delay-feedback")
-      ?.addEventListener("input", (e) => {
-        this.effects.delay.feedback.gain.value = e.target.value / 100;
-        document.getElementById("delay-feedback-val").textContent =
-          e.target.value + "%";
+    for (const [id, name, key, fmt] of FX_CONTROLS) {
+      $(id)?.addEventListener("input", (e) => {
+        const v = parseFloat(e.target.value);
+        fx[name][key] = v;
+        const out = $(`${id}-val`);
+        if (out) out.textContent = fmt(v);
+        this._pendingFx = this._pendingFx || new Set();
+        this._pendingFx.add(name);
+        if (!this._fxRaf)
+          this._fxRaf = requestAnimationFrame(() => {
+            this._fxRaf = null;
+            for (const n of this._pendingFx) this.chain?.mods[n].apply(fx[n]);
+            this._pendingFx.clear();
+          });
+        this.savePrefsSoon();
       });
-    document.getElementById("delay-mix")?.addEventListener("input", (e) => {
-      this.effects.delay.mix.gain.value = e.target.value / 100;
-      document.getElementById("delay-mix-val").textContent =
-        e.target.value + "%";
-    });
-
-    // Noise Gate controls
-    document
-      .getElementById("gate-threshold")
-      ?.addEventListener("input", (e) => {
-        this.effects.noisegate.threshold = parseFloat(e.target.value);
-        document.getElementById("gate-threshold-val").textContent =
-          e.target.value + " dB";
-      });
-    document.getElementById("gate-attack")?.addEventListener("input", (e) => {
-      this.effects.noisegate.attack = parseFloat(e.target.value) / 1000;
-      document.getElementById("gate-attack-val").textContent =
-        e.target.value + " ms";
-    });
-    document.getElementById("gate-release")?.addEventListener("input", (e) => {
-      this.effects.noisegate.release = parseFloat(e.target.value) / 1000;
-      document.getElementById("gate-release-val").textContent =
-        e.target.value + " ms";
-    });
-    document.getElementById("gate-hold")?.addEventListener("input", (e) => {
-      this.effects.noisegate.hold = parseFloat(e.target.value) / 1000;
-      document.getElementById("gate-hold-val").textContent =
-        e.target.value + " ms";
-    });
-
-    // Limiter controls
-    document.getElementById("limit-ceiling")?.addEventListener("input", (e) => {
-      this.effects.limiter.node.threshold.value = parseFloat(e.target.value);
-      document.getElementById("limit-ceiling-val").textContent =
-        e.target.value + " dB";
-    });
-    document.getElementById("limit-release")?.addEventListener("input", (e) => {
-      this.effects.limiter.node.release.value =
-        parseFloat(e.target.value) / 1000;
-      document.getElementById("limit-release-val").textContent =
-        e.target.value + " ms";
-    });
-    document.getElementById("limit-gain")?.addEventListener("input", (e) => {
-      document.getElementById("limit-gain-val").textContent =
-        e.target.value + " dB";
+    }
+    $("fx-reset-btn")?.addEventListener("click", () => {
+      const fresh = defaultFx();
+      for (const name of FX_ORDER) Object.assign(fx[name], JSON.parse(JSON.stringify(fresh[name])));
+      this.chain?.applyAll();
+      this.chain?.rewire();
+      this.syncFxUi();
+      this.drawEQCurve();
+      this.updateExportSummary();
+      this.savePrefsSoon();
+      this.notify("Effects reset", "info");
     });
   }
 
-  // ═══════════════════════════════════════════
-  // EFFECT TOGGLE (with clear ON/OFF state)
-  // ═══════════════════════════════════════════
+  setEffectEnabled(name, on) {
+    this.fxSettings[name].enabled = on;
+    this.chain?.setEnabled(name, on);
+    this.syncEffectToggle(name);
+    if (name === "eq") this.drawEQCurve();
+    this.updateExportSummary();
+    this.savePrefsSoon();
+  }
 
-  toggleEffect(effectName) {
-    this.effects[effectName].enabled = !this.effects[effectName].enabled;
-    const btn = document.querySelector(
-      `.effect-toggle-btn[data-effect="${effectName}"]`,
-    );
+  syncEffectToggle(name) {
+    const on = this.fxSettings[name].enabled;
+    const btn = this.fxToggles?.[name];
     if (btn) {
-      btn.setAttribute("aria-pressed", this.effects[effectName].enabled);
+      btn.setAttribute("aria-pressed", String(on));
       const label = btn.querySelector(".toggle-label");
-      if (label)
-        label.textContent = this.effects[effectName].enabled ? "ON" : "OFF";
+      if (label) label.textContent = on ? "ON" : "OFF";
     }
-    // Rebuild effect chain if playing
-    if (this.isPlaying) {
-      this.stopAllSources();
-      this.play();
+    this.fxTabs?.find((t) => t.dataset.effect === name)?.classList.toggle("is-on", on);
+  }
+
+  // push stored settings into every control
+  syncFxUi() {
+    const fx = this.fxSettings;
+    for (const [id, name, key, fmt] of FX_CONTROLS) {
+      const el = $(id);
+      if (el) el.value = fx[name][key];
+      const out = $(`${id}-val`);
+      if (out) out.textContent = fmt(fx[name][key]);
+    }
+    EQ_IDS.forEach((id, i) => {
+      const el = $(`eq-${id}`);
+      if (el) el.value = fx.eq.gains[i];
+    });
+    this.syncEqPreset();
+    for (const name of FX_ORDER) this.syncEffectToggle(name);
+  }
+
+  syncEqPreset() {
+    const sel = $("eq-preset");
+    if (!sel) return;
+    const gains = this.fxSettings.eq.gains;
+    const match = Object.keys(EQ_PRESETS).find((k) => EQ_PRESETS[k].every((v, i) => v === gains[i]));
+    let custom = sel.querySelector('option[value="custom"]');
+    if (match) {
+      sel.value = match;
+      custom?.remove();
+    } else {
+      if (!custom) {
+        custom = new Option("Custom", "custom");
+        custom.hidden = true;
+        sel.appendChild(custom);
+      }
+      sel.value = "custom";
     }
   }
 
@@ -591,261 +589,373 @@ class AudioStudio {
   // TRACK MANAGEMENT
   // ═══════════════════════════════════════════
 
-  addEmptyTrack() {
-    const id = this.nextTrackId++;
-    const buf = this.ctx.createBuffer(
-      2,
-      this.ctx.sampleRate * 5,
-      this.ctx.sampleRate,
-    );
-    const track = new AudioTrack(id, `Track ${id + 1}`, buf, this.ctx);
-    this.tracks.push(track);
-    this.selectedTrackId = id;
-    this.saveHistory();
-    this.renderTracks();
-    this.renderMixer();
-    this.drawTrackCanvases();
-    this.updateTimeDisplay();
+  get selectedTrack() {
+    return this.tracks.find((t) => t.id === this.selectedTrackId) || null;
   }
 
-  async importFile(file) {
-    try {
-      const arrayBuf = await file.arrayBuffer();
-      const audioBuf = await this.ctx.decodeAudioData(arrayBuf);
-      const id = this.nextTrackId++;
-      const name = file.name.replace(/\.[^.]+$/, "");
-      const track = new AudioTrack(id, name, audioBuf, this.ctx);
-      this.tracks.push(track);
-      this.selectedTrackId = id;
-      this.saveHistory();
-      this.renderTracks();
-      this.renderMixer();
-      this.drawTrackCanvases();
-      this.updateTimeDisplay();
-      this.notify(`Imported: ${name}`, "success");
-    } catch (e) {
-      console.error("Import error:", e);
-      this.notify("Failed to import: " + e.message, "error");
-    }
+  get totalDuration() {
+    let d = 0;
+    for (const t of this.tracks) if (t.buffer.duration > d) d = t.buffer.duration;
+    return d;
+  }
+
+  effectiveGain(track) {
+    const anySolo = this.tracks.some((t) => t.soloed);
+    return track.muted || (anySolo && !track.soloed) ? 0 : track.volume;
+  }
+
+  applyTrackGains() {
+    const now = this.ctx.currentTime;
+    for (const t of this.tracks) t.gainNode.gain.setTargetAtTime(this.effectiveGain(t), now, 0.01);
+  }
+
+  addTrackFromBuffer(buffer, name, label) {
+    const id = this.nextTrackId++;
+    const track = new AudioTrack(id, name, buffer, this.ctx, this.bus);
+    this.tracks.push(track);
+    this.selectedTrackId = id;
+    this.applyTrackGains();
+    this.afterEdit(label);
+    return track;
+  }
+
+  addEmptyTrack() {
+    if (!this.ctx) return;
+    const sr = this.ctx.sampleRate;
+    const buf = this.ctx.createBuffer(2, sr * 5, sr);
+    const n = this.tracks.length + 1;
+    this.addTrackFromBuffer(buf, `Track ${n}`, "Add empty track");
+    if (this.tracks.length === 1) this.zoomToFit();
   }
 
   duplicateTrack(id) {
     const src = this.tracks.find((t) => t.id === id);
     if (!src) return;
     const nid = this.nextTrackId++;
-    const track = new AudioTrack(
-      nid,
-      `${src.name} copy`,
-      this.cloneBuffer(src.buffer),
-      this.ctx,
-    );
-    track.volume = src.volume;
-    track.pan = src.pan;
-    track.height = src.height;
-    track.muted = src.muted;
-    track.soloed = src.soloed;
-    track.gainNode.gain.value = track.muted ? 0 : track.volume;
-    if (track.panNode.pan) track.panNode.pan.value = track.pan;
-    const at = this.tracks.indexOf(src);
-    this.tracks.splice(at + 1, 0, track);
+    // buffers are immutable, so the copy can share the audio data
+    const track = new AudioTrack(nid, `${src.name} copy`, src.buffer, this.ctx, this.bus);
+    Object.assign(track, { volume: src.volume, pan: src.pan, muted: src.muted, soloed: src.soloed, height: src.height });
+    track.panNode.pan.value = track.pan;
+    this.tracks.splice(this.tracks.indexOf(src) + 1, 0, track);
     this.selectedTrackId = nid;
-    this.saveHistory();
-    this.renderTracks();
-    this.renderMixer();
-    this.drawTrackCanvases();
-    this.updateTimeDisplay();
-    this.notify(`Duplicated: ${src.name}`, "success");
+    this.applyTrackGains();
+    this.afterEdit(`Duplicate ${src.name}`);
+    this.notify(`Duplicated ${src.name}`, "success");
   }
 
   removeTrack(id) {
     const idx = this.tracks.findIndex((t) => t.id === id);
     if (idx < 0) return;
-    this.tracks.splice(idx, 1);
-    if (this.selectedTrackId === id) {
-      this.selectedTrackId = this.tracks.length > 0 ? this.tracks[0].id : null;
-    }
-    this.saveHistory();
-    this.renderTracks();
-    this.renderMixer();
-    this.drawTrackCanvases();
-    this.updateTimeDisplay();
+    const [gone] = this.tracks.splice(idx, 1);
+    gone.dispose();
+    if (this.selectedTrackId === id) this.selectedTrackId = this.tracks[Math.min(idx, this.tracks.length - 1)]?.id ?? null;
+    this.applyTrackGains();
+    this.afterEdit(`Remove ${gone.name}`);
+    this.notify(`Removed ${gone.name}. Ctrl+Z brings it back.`, "info");
   }
 
   selectTrack(id) {
+    if (this.selectedTrackId === id) return;
     this.selectedTrackId = id;
-    this.renderTracks();
-  }
-
-  get selectedTrack() {
-    return this.tracks.find((t) => t.id === this.selectedTrackId) || null;
-  }
-
-  get totalDuration() {
-    if (this.tracks.length === 0) return 0;
-    return Math.max(...this.tracks.map((t) => t.buffer.duration));
-  }
-
-  // ═══════════════════════════════════════════
-  // RENDERING
-  // ═══════════════════════════════════════════
-
-  renderTracks() {
-    const list = document.getElementById("track-list");
-    const canvasContainer = document.getElementById("track-canvas-container");
-    if (!list || !canvasContainer) return;
-
-    list.innerHTML = "";
-    canvasContainer.innerHTML = "";
-
-    if (this.tracks.length === 0) {
-      list.innerHTML = "";
-      canvasContainer.innerHTML = `<div class="empty-state"><i data-lucide="audio-waveform"></i><p>No tracks yet.<br/>Import audio, drop files anywhere, or add an empty track.</p></div>`;
-      if (typeof lucide !== "undefined") lucide.createIcons();
-      this.updateLanesWidth();
-      return;
+    // update classes in place so keyboard focus and drags survive
+    $("track-list")?.querySelectorAll(".track-item").forEach((el) => {
+      const sel = el.dataset.trackId === String(id);
+      el.classList.toggle("selected", sel);
+      el.setAttribute("aria-current", sel ? "true" : "false");
+      el.tabIndex = sel ? 0 : -1;
+    });
+    $("track-canvas-container")?.querySelectorAll(".track-canvas-row").forEach((el) => el.classList.toggle("selected-lane", el.dataset.trackId === String(id)));
+    if (this._focusTrackId != null) {
+      $("track-list")?.querySelector(`.track-item[data-track-id="${this._focusTrackId}"]`)?.focus();
+      this._focusTrackId = null;
     }
-
-    const HEIGHTS = { S: 56, M: 84, L: 122 };
-
-    this.tracks.forEach((track, index) => {
-      const h = HEIGHTS[track.height] || HEIGHTS.M;
-
-      // ── header (sticky left column) ──
-      const item = document.createElement("div");
-      item.className = `track-item${track.id === this.selectedTrackId ? " selected" : ""}`;
-      item.style.height = h + "px";
-      item.dataset.trackId = track.id;
-      item.draggable = true;
-      item.innerHTML = `
-        <span class="track-drag-handle" title="Drag to reorder">⋮⋮</span>
-        <div class="track-color" style="background:${track.color}"></div>
-        <div class="track-info">
-          <div class="track-name" title="Double-click to rename">${this.esc(track.name)}</div>
-          <div class="track-meta">${track.buffer.duration.toFixed(1)}s · ${track.buffer.numberOfChannels}ch · ${(track.buffer.sampleRate / 1000).toFixed(1)}kHz</div>
-        </div>
-        <div class="track-controls">
-          <input type="range" class="track-volume" min="0" max="150" value="${Math.round(track.volume * 100)}" oninput="window.studio.setTrackVolume(${track.id},this.value)" onclick="event.stopPropagation()" title="Volume" aria-label="Volume for ${this.esc(track.name)}" />
-          <button class="track-btn mute${track.muted ? " active" : ""}" onclick="event.stopPropagation();window.studio.toggleMute(${track.id})" title="Mute">M</button>
-          <button class="track-btn solo${track.soloed ? " active" : ""}" onclick="event.stopPropagation();window.studio.toggleSolo(${track.id})" title="Solo">S</button>
-          <button class="track-btn height-btn" onclick="event.stopPropagation();window.studio.cycleTrackHeight(${track.id})" title="Lane height">${track.height}</button>
-          <button class="track-btn dup" onclick="event.stopPropagation();window.studio.duplicateTrack(${track.id})" title="Duplicate track (D)">
-            <i data-lucide="copy"></i>
-          </button>
-          <button class="track-btn delete" onclick="event.stopPropagation();window.studio.removeTrack(${track.id})" title="Remove track">
-            <i data-lucide="x"></i>
-          </button>
-        </div>`;
-
-      item.addEventListener("click", () => this.selectTrack(track.id));
-
-      // rename on double-click
-      const nameEl = item.querySelector(".track-name");
-      nameEl.addEventListener("dblclick", (e) => {
-        e.stopPropagation();
-        this._beginRename(track.id, nameEl);
-      });
-
-      // drag-to-reorder
-      item.addEventListener("dragstart", (e) => {
-        e.dataTransfer.setData("text/studio-track", String(track.id));
-        e.dataTransfer.effectAllowed = "move";
-        item.style.opacity = "0.4";
-      });
-      item.addEventListener("dragend", () => (item.style.opacity = ""));
-      item.addEventListener("dragover", (e) => {
-        if (e.dataTransfer.types.includes("text/studio-track")) {
-          e.preventDefault();
-          item.classList.add("drag-over");
-        }
-      });
-      item.addEventListener("dragleave", () =>
-        item.classList.remove("drag-over"),
-      );
-      item.addEventListener("drop", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        item.classList.remove("drag-over");
-        const dragId = parseInt(e.dataTransfer.getData("text/studio-track"));
-        if (!Number.isNaN(dragId) && dragId !== track.id)
-          this.reorderTracks(dragId, index);
-      });
-
-      list.appendChild(item);
-
-      // ── waveform lane (sticky viewport window) ──
-      const row = document.createElement("div");
-      row.className = `track-canvas-row${track.id === this.selectedTrackId ? " selected-lane" : ""}`;
-      row.style.height = h + "px";
-      row.dataset.trackId = track.id;
-      const canvas = document.createElement("canvas");
-      canvas.id = `track-canvas-${track.id}`;
-      row.appendChild(canvas);
-      canvasContainer.appendChild(row);
-    });
-
-    if (typeof lucide !== "undefined") lucide.createIcons();
-    this.updateLanesWidth();
-    this.drawTrackCanvases();
-    this.updateStatus();
-  }
-
-  _beginRename(trackId, nameEl) {
-    const track = this.tracks.find((t) => t.id === trackId);
-    if (!track) return;
-    const input = document.createElement("input");
-    input.className = "track-name-input";
-    input.value = track.name;
-    input.setAttribute("aria-label", "Track name");
-    nameEl.replaceWith(input);
-    input.focus();
-    input.select();
-    const commit = () => {
-      const v = input.value.trim();
-      if (v) track.name = v.slice(0, 48);
-      this.renderTracks();
-      this.renderMixer();
-    };
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") commit();
-      if (e.key === "Escape") this.renderTracks();
-      e.stopPropagation();
-    });
-    input.addEventListener("blur", commit);
-    input.addEventListener("click", (e) => e.stopPropagation());
   }
 
   reorderTracks(dragId, toIndex) {
     const from = this.tracks.findIndex((t) => t.id === dragId);
-    if (from < 0) return;
+    if (from < 0 || from === toIndex) return;
     const [moved] = this.tracks.splice(from, 1);
     this.tracks.splice(toIndex, 0, moved);
-    this.saveHistory();
-    this.renderTracks();
-    this.renderMixer();
+    this.afterEdit(`Move ${moved.name}`, { restart: false });
   }
 
   cycleTrackHeight(id) {
-    const t = this.tracks.find((t) => t.id === id);
+    const t = this.tracks.find((x) => x.id === id);
     if (!t) return;
     t.height = t.height === "S" ? "M" : t.height === "M" ? "L" : "S";
+    this._focusTrackId = id;
     this.renderTracks();
   }
 
-  setTrackPan(id, val) {
-    const t = this.tracks.find((t) => t.id === id);
+  toggleMute(id) {
+    const t = this.tracks.find((x) => x.id === id);
     if (!t) return;
-    t.pan = val / 100;
-    if (t.panNode.pan) t.panNode.pan.value = t.pan;
+    t.muted = !t.muted;
+    this.applyTrackGains();
+    this.syncTrackButtons();
+    this.updateExportSummary();
+  }
+
+  toggleSolo(id) {
+    const t = this.tracks.find((x) => x.id === id);
+    if (!t) return;
+    t.soloed = !t.soloed;
+    this.applyTrackGains();
+    this.syncTrackButtons();
+    this.updateExportSummary();
+  }
+
+  syncTrackButtons() {
+    for (const t of this.tracks) {
+      const item = $("track-list")?.querySelector(`.track-item[data-track-id="${t.id}"]`);
+      if (!item) continue;
+      const m = item.querySelector(".track-btn.mute");
+      const s = item.querySelector(".track-btn.solo");
+      m?.classList.toggle("active", t.muted);
+      m?.setAttribute("aria-pressed", String(t.muted));
+      s?.classList.toggle("active", t.soloed);
+      s?.setAttribute("aria-pressed", String(t.soloed));
+    }
+  }
+
+  setTrackVolume(id, val) {
+    const t = this.tracks.find((x) => x.id === id);
+    if (!t) return;
+    t.volume = clamp(parseFloat(val) / 100, 0, 1.5);
+    t.gainNode.gain.setTargetAtTime(this.effectiveGain(t), this.ctx.currentTime, 0.01);
+    this.syncTrackControls(t);
+  }
+
+  setTrackPan(id, val) {
+    const t = this.tracks.find((x) => x.id === id);
+    if (!t) return;
+    t.pan = clamp(parseFloat(val) / 100, -1, 1);
+    t.panNode.pan.setTargetAtTime(t.pan, this.ctx.currentTime, 0.01);
+    this.syncTrackControls(t);
+  }
+
+  // ═══════════════════════════════════════════
+  // TRANSPORT
+  // ═══════════════════════════════════════════
+
+  // Playhead in project seconds, derived from the audio clock so it stays in
+  // step at any playback speed and across loop wraps.
+  get position() {
+    if (!this.isPlaying) return this.pos;
+    let p = this._anchorPos + (this.ctx.currentTime - this._anchorCtx) * this.rate;
+    const r = this._playLoop;
+    if (r && p >= r[1]) p = r[0] + ((p - r[0]) % (r[1] - r[0]));
+    return Math.max(0, p);
+  }
+
+  // [start, end] to loop, or null
+  _loopRegion() {
+    if (!this.isLooping) return null;
+    const total = this.totalDuration;
+    if (!total) return null;
+    let a = 0;
+    let b = total;
+    if (this.hasSelection) {
+      a = Math.min(this.selection.start, this.selection.end);
+      b = Math.min(total, Math.max(this.selection.start, this.selection.end));
+    }
+    return b - a >= 0.02 ? [a, b] : null;
+  }
+
+  togglePlay() {
+    if (this.isPlaying) this.pause();
+    else this.play();
+  }
+
+  async play() {
+    if (this.isPlaying || this._starting) return;
+    await this.ready;
+    if (!this.ctx || !this.tracks.length) return;
+    this._starting = true;
+    try {
+      if (this.ctx.state === "suspended") await this.ctx.resume();
+    } catch (e) {
+      /* the context stays suspended; nothing will sound */
+    }
+    this._starting = false;
+    let from = this.pos;
+    if (from >= this.totalDuration - 0.005) from = 0;
+    this._playStartPos = from;
+    this.playFrom(from);
+  }
+
+  playFrom(pos) {
+    this._stopVoices();
+    if (!this.tracks.length) return;
+    const region = this._loopRegion();
+    let from = clamp(pos, 0, this.totalDuration);
+    if (region && (from < region[0] || from >= region[1])) from = region[0];
+    const t0 = this.ctx.currentTime + 0.03;
+    this._anchorCtx = t0;
+    this._anchorPos = from;
+    this._playLoop = region;
+    this._scheduleSet(t0, from, region ? region[1] : Infinity);
+    if (region) {
+      this._nextLoopStart = t0 + (region[1] - from) / this.rate;
+      this._loopTimer = setInterval(() => this._pumpLoop(), 25);
+      this._pumpLoop();
+    }
+    this.metroNext = t0;
+    this.metroBeat = 0;
+    this.isPlaying = true;
+    this.updatePlayBtn();
+    this.startFrameLoop();
+  }
+
+  // Start every track at `when` from `offset`; stop at `endPos` if finite.
+  _scheduleSet(when, offset, endPos) {
+    for (const track of this.tracks) {
+      if (offset >= track.buffer.duration) continue;
+      const src = this.ctx.createBufferSource();
+      src.buffer = track.buffer;
+      src.playbackRate.value = this.rate;
+      src.connect(track.gainNode);
+      src.start(when, offset);
+      if (Number.isFinite(endPos)) src.stop(when + (endPos - offset) / this.rate);
+      const voice = { src };
+      src.onended = () => {
+        try {
+          src.disconnect();
+        } catch (e) {}
+        const i = this._voices.indexOf(voice);
+        if (i >= 0) this._voices.splice(i, 1);
+      };
+      this._voices.push(voice);
+    }
+  }
+
+  // gapless looping: queue the next pass shortly before the current one ends
+  _pumpLoop() {
+    const r = this._playLoop;
+    if (!this.isPlaying || !r || this._nextLoopStart == null) return;
+    const pass = (r[1] - r[0]) / this.rate;
+    while (this._nextLoopStart < this.ctx.currentTime + 0.5) {
+      this._scheduleSet(this._nextLoopStart, r[0], r[1]);
+      this._nextLoopStart += pass;
+    }
+  }
+
+  _stopVoices() {
+    clearInterval(this._loopTimer);
+    this._loopTimer = null;
+    this._nextLoopStart = null;
+    for (const v of this._voices) {
+      v.src.onended = null;
+      try {
+        v.src.stop();
+      } catch (e) {}
+      try {
+        v.src.disconnect();
+      } catch (e) {}
+    }
+    this._voices = [];
+  }
+
+  pause() {
+    if (!this.isPlaying) return;
+    this.pos = this.position;
+    this._stopVoices();
+    this.isPlaying = false;
+    this._playLoop = null;
+    this.updatePlayBtn();
+    this.afterTransport();
+  }
+
+  stop() {
+    if (this.isRecording) {
+      this.stopRecording();
+      return;
+    }
+    const was = this.isPlaying;
+    this._stopVoices();
+    this.isPlaying = false;
+    this._playLoop = null;
+    // first press returns to where playback began, a second one to the start
+    this.pos = was ? this._playStartPos : 0;
+    this.updatePlayBtn();
+    this.afterTransport();
+  }
+
+  seek(t) {
+    const target = clamp(t, 0, this.totalDuration);
+    if (this.isPlaying) this.playFrom(target);
+    else this.pos = target;
+    this.afterTransport();
+    this.ensureVisible(target);
+  }
+
+  afterTransport() {
+    this.updatePlayhead();
+    this.updateTimeDisplay();
+    this.updateStatus();
+  }
+
+  // Edits that change buffers while playing: restart at the same place.
+  _refreshPlayback() {
+    this.pos = Math.min(this.pos, this.totalDuration);
+    if (this.isPlaying) {
+      if (!this.tracks.length) this.stop();
+      else this.playFrom(this.position);
+    }
+  }
+
+  updatePlayBtn() {
+    const btn = $("play-btn");
+    if (!btn) return;
+    btn.classList.toggle("playing", this.isPlaying);
+    btn.setAttribute("aria-pressed", String(this.isPlaying));
+    btn.setAttribute("aria-label", this.isPlaying ? "Pause" : "Play");
+    const icon = btn.querySelector("i, svg");
+    if (icon) icon.setAttribute("data-lucide", this.isPlaying ? "pause" : "play");
+    if (typeof lucide !== "undefined") lucide.createIcons();
+  }
+
+  toggleLoop() {
+    this.isLooping = !this.isLooping;
+    const btn = $("loop-btn");
+    if (btn) {
+      btn.classList.toggle("active", this.isLooping);
+      btn.setAttribute("aria-pressed", String(this.isLooping));
+    }
+    this.updateLoopBar();
+    if (this.isPlaying) this.playFrom(this.position);
+    const r = this._loopRegion();
+    this.notify(
+      this.isLooping ? (r ? `Looping ${this.hasSelection ? "the selection" : "the project"}` : "Loop on (add audio first)") : "Loop off",
+      "info",
+    );
+  }
+
+  setSpeed(factor) {
+    if (!factor || factor <= 0) return;
+    // Read the playhead with the OLD rate before switching, or a live change
+    // would re-anchor playback at the wrong place.
+    const here = this.isPlaying ? this.position : null;
+    this.rate = factor;
+    const label = $("speed-label");
+    if (label) label.textContent = `${factor}×`;
+    const btn = $("speed-btn");
+    if (btn) btn.setAttribute("aria-label", `Playback speed: ${factor} times. Press to change.`);
+    if (here !== null) this.playFrom(here);
+    this.updateStatus();
+    this.notify(`Playback speed ${factor}×`, "info");
   }
 
   toggleSnap() {
     this.snapEnabled = !this.snapEnabled;
-    const btn = document.getElementById("snap-btn");
+    const btn = $("snap-btn");
     if (btn) {
       btn.classList.toggle("active", this.snapEnabled);
-      btn.setAttribute("aria-pressed", this.snapEnabled);
+      btn.setAttribute("aria-pressed", String(this.snapEnabled));
     }
+    this.drawTimeRuler();
     this.updateStatus();
+    this.savePrefsSoon();
   }
 
   _snapTime(t) {
@@ -854,388 +964,41 @@ class AudioStudio {
     return Math.round(t / beat) * beat;
   }
 
-  // content width of the lanes area (px) for the current zoom
-  contentWidth() {
-    const scroll = document.getElementById("lanes-scroll");
-    const vw = scroll ? scroll.clientWidth : 900;
-    return Math.max(Math.ceil(this.totalDuration * this.pps) + 160, vw);
-  }
-
-  updateLanesWidth() {
-    const inner = document.getElementById("lanes-inner");
-    const container = document.getElementById("track-canvas-container");
-    if (!inner) return;
-    const w = this.contentWidth();
-    inner.style.width = w + "px";
-    if (container) {
-      // waveform lanes are a sticky viewport window, not full content width
-      const scroll = document.getElementById("lanes-scroll");
-      container.style.width = (scroll ? scroll.clientWidth : 900) + "px";
-    }
-    this.drawTimeRuler();
-  }
-
-  onLanesScroll() {
-    if (this._scrollRAF) return;
-    this._scrollRAF = requestAnimationFrame(() => {
-      this._scrollRAF = null;
-      const scroll = document.getElementById("lanes-scroll");
-      if (scroll) this.scrollLeft = scroll.scrollLeft;
-      this.drawTrackCanvases();
-      this.updatePlayhead();
-      this.updateSelection();
-      this.drawMarkers();
-    });
-  }
-
-  renderMixer() {
-    const container = document.getElementById("mixer-channels");
-    if (!container) return;
-    container.innerHTML = "";
-
-    this.tracks.forEach((track) => {
-      const ch = document.createElement("div");
-      ch.className = "mixer-channel";
-      ch.innerHTML = `
-        <div class="channel-label" style="color:${track.color}" title="${this.esc(track.name)}">${this.esc(track.name)}</div>
-        <div class="channel-meter" aria-hidden="true">
-          <div class="meter-track"><div class="meter-fill" id="meter-${track.id}-l"></div></div>
-          <div class="meter-track"><div class="meter-fill" id="meter-${track.id}-r"></div></div>
-        </div>
-        <input type="range" min="0" max="150" value="${Math.round(track.volume * 100)}" class="volume-fader" oninput="window.studio.setTrackVolume(${track.id},this.value)" aria-label="Volume for ${this.esc(track.name)}" />
-        <input type="range" min="-100" max="100" value="${Math.round(track.pan * 100)}" class="channel-pan" oninput="window.studio.setTrackPan(${track.id},this.value)" aria-label="Pan for ${this.esc(track.name)}" title="Pan" />
-        <div class="volume-db">${this.toDB(track.volume)}</div>
-      `;
-      container.appendChild(ch);
-    });
-  }
-
-  drawTrackCanvases() {
-    const container = document.getElementById("track-canvas-container");
-    const dpr = window.devicePixelRatio || 1;
-    this.tracks.forEach((track) => {
-      const canvas = document.getElementById(`track-canvas-${track.id}`);
-      if (!canvas) return;
-      const parent = canvas.parentElement;
-      const w = parent.clientWidth;
-      const h = parent.clientHeight;
-      if (w === 0 || h === 0) return;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      canvas.style.width = w + "px";
-      canvas.style.height = h + "px";
-      const ctx = canvas.getContext("2d");
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      this.drawTrackWaveform(ctx, track, w, h);
-    });
-    void container;
-  }
-
-  // Draw only the visible time window: [scrollLeft/pps, +viewportWidth/pps].
-  drawTrackWaveform(ctx, track, w, h) {
-    const data = track.buffer.getChannelData(0);
-    const sr = track.buffer.sampleRate;
-    ctx.clearRect(0, 0, w, h);
-
-    ctx.fillStyle = studioToken("--surface-2", "#eef0f3");
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.strokeStyle = studioToken("--rule", "#dadde3");
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, h / 2);
-    ctx.lineTo(w, h / 2);
-    ctx.stroke();
-
-    const scrollT = this.scrollLeft / this.pps;
-    const visDur = w / this.pps;
-    const s0 = Math.max(0, Math.floor(scrollT * sr));
-    const s1 = Math.min(data.length, Math.ceil((scrollT + visDur) * sr));
-
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, track.color);
-    grad.addColorStop(0.5, track.color + "80");
-    grad.addColorStop(1, track.color);
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 1;
-
-    if (s1 > s0) {
-      const spp = Math.max(1, (s1 - s0) / w);
-      ctx.beginPath();
-      for (let x = 0; x < w; x++) {
-        const a = s0 + Math.floor(x * spp);
-        const b = Math.min(s1, s0 + Math.floor((x + 1) * spp));
-        let min = 1;
-        let max = -1;
-        for (let i = a; i < b; i++) {
-          const s = data[i];
-          if (s < min) min = s;
-          if (s > max) max = s;
-        }
-        if (a >= b) {
-          min = 0;
-          max = 0;
-        }
-        const yMin = ((1 - min) * h) / 2;
-        const yMax = ((1 - max) * h) / 2;
-        if (x === 0) ctx.moveTo(x, yMin);
-        ctx.lineTo(x, yMin);
-        ctx.lineTo(x, yMax);
-      }
-      ctx.stroke();
-    }
-
-    // time-0 marker when scrolled
-    if (scrollT <= 0) {
-      ctx.strokeStyle = studioToken("--rule-strong", "#b9bec7");
-      ctx.beginPath();
-      ctx.moveTo(-this.scrollLeft, 0);
-      ctx.lineTo(-this.scrollLeft, h);
-      ctx.stroke();
-    }
-  }
-
-  // ═══════════════════════════════════════════
-  // TRANSPORT
-  // ═══════════════════════════════════════════
-
-  togglePlay() {
-    if (this.isPlaying) this.pause();
-    else this.play();
-  }
-
-  play() {
-    if (this.tracks.length === 0) return;
-    if (this.ctx.state === "suspended") this.ctx.resume();
-
-    this.stopAllSources();
-    this.activeSources = [];
-
-    const hasSolo = this.tracks.some((t) => t.soloed);
-
-    this.tracks.forEach((track) => {
-      if (hasSolo && !track.soloed) return;
-      if (track.muted) return;
-
-      const source = this.ctx.createBufferSource();
-      source.buffer = track.buffer;
-      source.playbackRate.value = this.playbackRate;
-
-      // Build per-track effect chain
-      let lastNode = track.gainNode;
-      source.connect(track.gainNode);
-      track.panNode.connect(this.masterGain);
-
-      // Connect gain -> pan
-      track.gainNode.disconnect();
-      track.gainNode.connect(track.panNode);
-
-      // Apply effects to master
-      this.applyEffectsChain(this.masterGain);
-
-      if (this.isLooping && this.hasSelection) {
-        source.loop = true;
-        source.loopStart = this.selection.start;
-        source.loopEnd = this.selection.end;
-      }
-
-      const offset = this.pauseTime;
-      source.start(0, offset);
-      this.activeSources.push(source);
-    });
-
-    this.startTime = this.ctx.currentTime - this.pauseTime;
-    this.isPlaying = true;
-    this.updatePlayBtn();
-    this.animatePlayhead();
-    this.startVisualizer();
-  }
-
-  applyEffectsChain(inputNode) {
-    let current = inputNode;
-
-    if (this.effects.eq.enabled) {
-      this.effects.eq.bands.forEach((band) => {
-        current.connect(band);
-        current = band;
-      });
-    }
-
-    if (this.effects.compressor.enabled) {
-      current.connect(this.effects.compressor.node);
-      current = this.effects.compressor.node;
-    }
-
-    if (this.effects.noisegate.enabled) {
-      // Noise gate via ScriptProcessor (legacy but functional)
-      if (!this._noiseGateNode) {
-        this._noiseGateNode = this.ctx.createScriptProcessor(4096, 2, 2);
-        this._noiseGateNode.onaudioprocess = (e) => {
-          if (!this.effects.noisegate.enabled) return;
-          for (let ch = 0; ch < e.inputBuffer.numberOfChannels; ch++) {
-            const input = e.inputBuffer.getChannelData(ch);
-            const output = e.outputBuffer.getChannelData(ch);
-            const threshold = Math.pow(
-              10,
-              this.effects.noisegate.threshold / 20,
-            );
-            for (let i = 0; i < input.length; i++) {
-              output[i] = Math.abs(input[i]) < threshold ? 0 : input[i];
-            }
-          }
-        };
-      }
-      current.connect(this._noiseGateNode);
-      current = this._noiseGateNode;
-    }
-
-    if (this.effects.reverb.enabled) {
-      const wet = this.effects.reverb.wet;
-      const dry = this.effects.reverb.dry;
-      const conv = this.effects.reverb.convolver;
-      current.connect(conv);
-      conv.connect(wet);
-      current.connect(dry);
-      const merger = this.ctx.createGain();
-      wet.connect(merger);
-      dry.connect(merger);
-      current = merger;
-    }
-
-    if (this.effects.delay.enabled) {
-      const delay = this.effects.delay.node;
-      const fb = this.effects.delay.feedback;
-      const mix = this.effects.delay.mix;
-      current.connect(delay);
-      delay.connect(fb);
-      fb.connect(delay);
-      delay.connect(mix);
-      const dryGain = this.ctx.createGain();
-      dryGain.gain.value = 1;
-      current.connect(dryGain);
-      const merger = this.ctx.createGain();
-      mix.connect(merger);
-      dryGain.connect(merger);
-      current = merger;
-    }
-
-    if (this.effects.limiter.enabled) {
-      current.connect(this.effects.limiter.node);
-      current = this.effects.limiter.node;
-    }
-
-    current.connect(this.ctx.destination);
-  }
-
-  pause() {
-    if (!this.isPlaying) return;
-    this.pauseTime = this.ctx.currentTime - this.startTime;
-    this.stopAllSources();
-    this.isPlaying = false;
-    this.updatePlayBtn();
-  }
-
-  stop() {
-    this.stopAllSources();
-    this.isPlaying = false;
-    this.pauseTime = 0;
-    this.updatePlayBtn();
-    this.updatePlayhead();
-    this.updateTimeDisplay();
-  }
-
-  stopAllSources() {
-    this.activeSources.forEach((s) => {
-      try {
-        s.stop();
-      } catch (e) {}
-      try {
-        s.disconnect();
-      } catch (e) {}
-    });
-    this.activeSources = [];
-    if (this._noiseGateNode) {
-      try {
-        this._noiseGateNode.disconnect();
-      } catch (e) {}
-    }
-  }
-
-  skipToStart() {
-    const wasPlaying = this.isPlaying;
-    if (wasPlaying) this.stopAllSources();
-    this.pauseTime = 0;
-    if (wasPlaying) this.play();
-    else {
-      this.updatePlayhead();
-      this.updateTimeDisplay();
-    }
-  }
-
-  skipToEnd() {
-    const wasPlaying = this.isPlaying;
-    if (wasPlaying) this.stopAllSources();
-    this.pauseTime = this.totalDuration;
-    if (wasPlaying) this.play();
-    else {
-      this.updatePlayhead();
-      this.updateTimeDisplay();
-    }
-  }
-
-  toggleLoop() {
-    this.isLooping = !this.isLooping;
-    const btn = document.getElementById("loop-btn");
-    if (btn) {
-      btn.classList.toggle("active", this.isLooping);
-      btn.setAttribute("aria-pressed", this.isLooping);
-    }
-  }
-
+  // ── metronome ────────────────────────────────────────────────────────
   toggleMetronome() {
     this.metroOn = !this.metroOn;
-    const btn = document.getElementById("metro-btn");
+    const btn = $("metro-btn");
     if (btn) {
       btn.classList.toggle("active", this.metroOn);
-      btn.setAttribute("aria-pressed", this.metroOn);
+      btn.setAttribute("aria-pressed", String(this.metroOn));
     }
     if (this.metroOn) {
       if (this.ctx.state === "suspended") this.ctx.resume();
       this.metroBeat = 0;
       this.metroNext = this.ctx.currentTime + 0.06;
       this.metroTimer = setInterval(() => this.scheduleMetro(), 25);
-      this.notify(`Metronome on (${this.bpm} BPM)`, "info");
+      this.notify(`Metronome on at ${this.bpm} BPM. It sounds during playback and recording.`, "info");
     } else {
       this.stopMetroTimer();
     }
   }
 
   stopMetroTimer() {
-    if (this.metroTimer) {
-      clearInterval(this.metroTimer);
-      this.metroTimer = null;
-    }
+    clearInterval(this.metroTimer);
+    this.metroTimer = null;
   }
 
   scheduleMetro() {
-    if (!this.metroOn || !this.isPlaying) {
-      // keep the clock fresh while paused so unpausing starts on time
+    if (!this.metroOn || !(this.isPlaying || this.isRecording)) {
       if (this.ctx) this.metroNext = this.ctx.currentTime + 0.06;
       return;
     }
-    // If we fell behind (event-loop stall, background-tab throttling),
-    // resync instead of scheduling overdue beats. Negative times throw
-    // RangeError (the thrown error fires BEFORE metroNext advances, so
-    // the interval would retry and throw forever), and non-negative
-    // past times all fire immediately — an inaudible pile-up of clicks
-    // at one instant instead of a rhythm.
-    if (this.metroNext < this.ctx.currentTime) {
-      this.metroNext = this.ctx.currentTime + 0.03;
-    }
-    // 0.12s lookahead — immune to setInterval jitter
+    // after a stall, resync instead of scheduling beats in the past
+    if (this.metroNext < this.ctx.currentTime) this.metroNext = this.ctx.currentTime + 0.03;
+    const interval = 60 / (this.bpm || 120) / (this.isPlaying ? this.rate : 1);
     while (this.metroNext < this.ctx.currentTime + 0.12) {
       this.clickMetro(this.metroNext, this.metroBeat % 4 === 0);
-      this.metroNext += 60 / (this.bpm || 120);
+      this.metroNext += interval;
       this.metroBeat++;
     }
   }
@@ -1253,1195 +1016,672 @@ class AudioStudio {
     o.stop(when + 0.06);
   }
 
-  toggleMute(id) {
-    const t = this.tracks.find((t) => t.id === id);
-    if (!t) return;
-    t.muted = !t.muted;
-    t.gainNode.gain.value = t.muted ? 0 : t.volume;
-    this.renderTracks();
+  // ── one animation loop for playhead, meters and analyser ─────────────
+  startFrameLoop() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame((t) => this._frame(t));
   }
 
-  toggleSolo(id) {
-    const t = this.tracks.find((t) => t.id === id);
-    if (!t) return;
-    t.soloed = !t.soloed;
-    this.renderTracks();
-  }
-
-  setTrackVolume(id, val) {
-    const t = this.tracks.find((t) => t.id === id);
-    if (!t) return;
-    t.volume = val / 100;
-    if (!t.muted) t.gainNode.gain.value = t.volume;
-    this.renderMixer();
-  }
-
-  updatePlayBtn() {
-    const btn = document.getElementById("play-btn");
-    if (btn) {
-      btn.classList.toggle("playing", this.isPlaying);
-      btn.setAttribute("aria-pressed", this.isPlaying);
-      const icon = btn.querySelector("i, svg");
-      if (icon)
-        icon.setAttribute("data-lucide", this.isPlaying ? "pause" : "play");
-      if (typeof lucide !== "undefined") lucide.createIcons();
-    }
-  }
-
-  updatePlayhead() {
-    const ph = document.getElementById("playhead");
-    if (!ph) return;
-    if (this.totalDuration === 0) {
-      ph.style.left = "0px";
+  _frame() {
+    this._raf = null;
+    const active = this.isPlaying || this.isRecording;
+    if (!active) {
+      this.clearMeters();
+      this.drawEmptyVisualizer();
       return;
     }
-    ph.style.left = this.pauseTime * this.pps + "px";
-    // auto-follow during playback
-    if (this.isPlaying && !this.isSelecting) {
-      const scroll = document.getElementById("lanes-scroll");
-      if (scroll) {
-        const x = this.pauseTime * this.pps;
-        const viewL = scroll.scrollLeft;
-        const viewR = viewL + scroll.clientWidth;
-        if (x > viewR - 80 || x < viewL) {
-          scroll.scrollLeft = Math.max(0, x - scroll.clientWidth * 0.15);
-        }
+    this._raf = requestAnimationFrame((t) => this._frame(t));
+
+    if (this.isPlaying) {
+      const p = this.position;
+      if (!this._playLoop && p >= this.totalDuration) {
+        this._stopVoices();
+        this.isPlaying = false;
+        this.pos = this.totalDuration;
+        this.updatePlayBtn();
+        this.afterTransport();
+      } else {
+        this.updatePlayhead(p);
+        this.updateTimeDisplay(p);
+        this.followPlayhead(p);
       }
     }
-  }
-
-  animatePlayhead() {
-    if (!this.isPlaying) return;
-    this.pauseTime = this.ctx.currentTime - this.startTime;
-    if (this.pauseTime >= this.totalDuration && !this.isLooping) {
-      this.stop();
-      return;
-    }
-    this.updatePlayhead();
-    this.updateTimeDisplay();
-    requestAnimationFrame(() => this.animatePlayhead());
-  }
-
-  updateTimeDisplay() {
-    const cur = document.getElementById("current-time");
-    const tot = document.getElementById("total-time");
-    if (cur) cur.textContent = this.fmtTime(this.pauseTime, true);
-    if (tot) tot.textContent = this.fmtTime(this.totalDuration, true);
-    this.drawTimeRuler();
-    this.updateStatus();
-  }
-
-  updateStatus() {
-    const sel = document.getElementById("status-selection");
-    if (sel) {
-      sel.textContent = this.hasSelection
-        ? `sel ${this.fmtTime(Math.min(this.selection.start, this.selection.end), true)} → ${this.fmtTime(Math.max(this.selection.start, this.selection.end), true)} (${Math.abs(this.selection.end - this.selection.start).toFixed(2)}s)`
-        : `cursor ${this.fmtTime(this.pauseTime, true)}${this.snapEnabled ? " · snap" : ""}`;
-    }
-    const z = document.getElementById("status-zoom");
-    if (z) z.textContent = Math.round(this.pps) + " px/s";
-    const sr = document.getElementById("status-sr");
-    if (sr)
-      sr.textContent = this.tracks.length
-        ? (this.tracks[0].buffer.sampleRate / 1000).toFixed(1) + " kHz"
-        : "no audio";
-    const tc = document.getElementById("status-tracks");
-    if (tc)
-      tc.textContent =
-        this.tracks.length + (this.tracks.length === 1 ? " track" : " tracks");
-    const td = document.getElementById("status-duration");
-    if (td) td.textContent = this.fmtTime(this.totalDuration, false) + ".0";
-  }
-
-  // ═══════════════════════════════════════════
-  // RECORDING (with live waveform)
-  // ═══════════════════════════════════════════
-
-  async toggleRecord() {
-    if (this.isRecording) this.stopRecording();
-    else await this.startRecording();
-  }
-
-  async startRecording() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const source = this.ctx.createMediaStreamSource(stream);
-      this.inputAnalyser = this.ctx.createAnalyser();
-      this.inputAnalyser.fftSize = 2048;
-      this.inputAnalyser.smoothingTimeConstant = 0.8;
-      source.connect(this.inputAnalyser);
-
-      this.recordStream = stream;
-      this.mediaRecorder = new MediaRecorder(stream, {
-        mimeType: MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-          ? "audio/webm;codecs=opus"
-          : MediaRecorder.isTypeSupported("audio/webm")
-            ? "audio/webm"
-            : "audio/mp4",
-      });
-      this.recordedChunks = [];
-      this.mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) this.recordedChunks.push(e.data);
-      };
-      this.mediaRecorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(this.recordedChunks, {
-          type: this.mediaRecorder.mimeType,
-        });
-        const arrayBuf = await blob.arrayBuffer();
-        const audioBuf = await this.ctx.decodeAudioData(arrayBuf);
-        const id = this.nextTrackId++;
-        const track = new AudioTrack(
-          id,
-          `Recording ${id + 1}`,
-          audioBuf,
-          this.ctx,
-        );
-        this.tracks.push(track);
-        this.selectedTrackId = id;
-        this.saveHistory();
-        this.renderTracks();
-        this.renderMixer();
-        this.drawTrackCanvases();
-        this.updateTimeDisplay();
-        this.notify("Recording added", "success");
-      };
-
-      this.mediaRecorder.start(100);
-      this.isRecording = true;
-      this.recordingStartTime = Date.now();
-
-      const btn = document.getElementById("record-btn");
-      if (btn) {
-        btn.classList.add("recording");
-        btn.setAttribute("aria-pressed", "true");
-      }
-
-      // Start live waveform visualization
+    if (this.isRecording) {
       this.drawLiveWaveform();
-      this.startVisualizer();
-    } catch (e) {
-      console.error("Record error:", e);
-      this.notify("Recording failed: " + e.message, "error");
-    }
-  }
-
-  drawLiveWaveform() {
-    if (
-      !this.isRecording ||
-      !this.inputAnalyser ||
-      !this.vizCtx ||
-      !this.vizCanvas
-    )
-      return;
-
-    const ctx = this.vizCtx;
-    const w = this.vizCanvas.width / (window.devicePixelRatio || 1);
-    const h = this.vizCanvas.height / (window.devicePixelRatio || 1);
-
-    const data = new Float32Array(this.inputAnalyser.fftSize);
-    this.inputAnalyser.getFloatTimeDomainData(data);
-
-    ctx.clearRect(0, 0, w, h);
-
-    // Background
-    ctx.fillStyle = studioToken("--surface-2", "#eef0f3");
-    ctx.fillRect(0, 0, w, h);
-
-    // Center line
-    ctx.strokeStyle = studioToken("--rule", "#dadde3");
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, h / 2);
-    ctx.lineTo(w, h / 2);
-    ctx.stroke();
-
-    // Live waveform
-    ctx.lineWidth = 2;
-    const recColor = studioToken("--oxygen", "#c92a39");
-    ctx.strokeStyle = recColor;
-    ctx.beginPath();
-
-    const sliceW = w / data.length;
-    for (let i = 0; i < data.length; i++) {
-      const x = i * sliceW;
-      const y = ((1 + data[i]) * h) / 2;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    // Recording time indicator
-    const elapsed = (Date.now() - this.recordingStartTime) / 1000;
-    ctx.fillStyle = recColor;
-    ctx.font = "12px IBM Plex Mono, monospace";
-    ctx.textAlign = "right";
-    ctx.fillText("REC " + this.fmtTime(elapsed, true), w - 8, 16);
-
-    this._recRAF = requestAnimationFrame(() => this.drawLiveWaveform());
-  }
-
-  stopRecording() {
-    if (this.mediaRecorder && this.isRecording) {
-      this.mediaRecorder.stop();
-      this.isRecording = false;
-      if (this._recRAF) cancelAnimationFrame(this._recRAF);
-
-      const btn = document.getElementById("record-btn");
-      if (btn) {
-        btn.classList.remove("recording");
-        btn.setAttribute("aria-pressed", "false");
+      if (this.inputAnalyser) {
+        const { peak } = this._levels(this.inputAnalyser, this._inLevelBuf || (this._inLevelBuf = new Float32Array(this.inputAnalyser.fftSize)));
+        const fill = $("rec-meter-fill");
+        const db = peak > 0 ? 20 * Math.log10(peak) : -120;
+        if (fill) fill.style.width = Math.max(0, Math.min(100, ((db + 60) / 60) * 100)) + "%";
       }
-      this.inputAnalyser = null;
+      const el = $("rec-time");
+      if (el) el.textContent = this.fmtTime((performance.now() - this.recordingStartTime) / 1000, false) + "." + Math.floor(((performance.now() - this.recordingStartTime) / 100) % 10);
     }
-  }
-
-  // ═══════════════════════════════════════════
-  // VISUALIZERS
-  // ═══════════════════════════════════════════
-
-  startVisualizer() {
-    if (this._visRAF) cancelAnimationFrame(this._visRAF);
-    const draw = () => {
-      if (!this.isPlaying && !this.isRecording) return;
-      this._visRAF = requestAnimationFrame(draw);
+    if (this.isPlaying || this.isRecording) {
+      // level history for the waveform view
+      const m = this._meter;
+      const lvl = this.isRecording && this.inputAnalyser ? Math.max(0, 1 + Math.log10(Math.max(1e-4, this._levels(this.inputAnalyser, this._inLevelBuf).peak)) / 3) : Math.max(m.lvl[0], m.lvl[1]) / 100;
+      this._hist.push(clamp(lvl, 0, 1));
+      if (this._hist.length > 900) this._hist.splice(0, this._hist.length - 900);
       if (!this.isRecording) this.drawVisualizer();
       this.drawMeters();
-    };
-    draw();
-  }
-
-  drawVisualizer() {
-    if (!this.vizCtx || !this.vizCanvas) return;
-    const ctx = this.vizCtx;
-    const w = this.vizCanvas.width / (window.devicePixelRatio || 1);
-    const h = this.vizCanvas.height / (window.devicePixelRatio || 1);
-    ctx.clearRect(0, 0, w, h);
-
-    const analyser = this.analyser;
-    if (!analyser) return;
-
-    const bufLen = analyser.frequencyBinCount;
-
-    if (this.visMode === "spectrum") {
-      const data = new Uint8Array(bufLen);
-      analyser.getByteFrequencyData(data);
-      const barW = (w / bufLen) * 2.5;
-      let x = 0;
-      for (let i = 0; i < bufLen; i++) {
-        const barH = (data[i] / 255) * h;
-        const hue = 180 + (data[i] / 255) * 60;
-        ctx.fillStyle = `hsla(${hue}, 80%, 55%, ${Math.max(0.3, data[i] / 255)})`;
-        ctx.fillRect(x, h - barH, barW, barH);
-        x += barW + 1;
+      this.chain?.tick();
+      const comp = this.chain?.mods.compressor;
+      if (comp && this.fxSettings.compressor.enabled && this._fxTab === "compressor") {
+        const red = -comp.reduction();
+        const fill = $("comp-reduction-fill");
+        if (fill) fill.style.width = Math.min(100, (red / 24) * 100) + "%";
+        const v = $("comp-reduction-val");
+        if (v) v.textContent = `${red.toFixed(1)} dB`;
       }
-    } else if (this.visMode === "waveform") {
-      const data = new Uint8Array(bufLen);
-      analyser.getByteTimeDomainData(data);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#06b6d4";
-      ctx.beginPath();
-      const sliceW = w / bufLen;
-      let x = 0;
-      for (let i = 0; i < bufLen; i++) {
-        const y = (data[i] / 255) * h;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-        x += sliceW;
-      }
-      ctx.stroke();
-    } else if (this.visMode === "oscilloscope") {
-      const data = new Float32Array(bufLen);
-      analyser.getFloatTimeDomainData(data);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#10b981";
-      ctx.beginPath();
-      const sliceW = w / bufLen;
-      let x = 0;
-      for (let i = 0; i < bufLen; i++) {
-        const y = (0.5 - data[i] * 0.5) * h;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-        x += sliceW;
-      }
-      ctx.stroke();
     }
   }
 
-  drawMeters() {
-    if (!this.analyser) return;
-    const data = new Uint8Array(this.analyser.frequencyBinCount);
-    this.analyser.getByteFrequencyData(data);
-    const avg = data.reduce((a, b) => a + b, 0) / data.length;
-    const level = Math.min(100, (avg / 255) * 120);
+  // ═══════════════════════════════════════════
+  // TIMELINE POINTER
+  // ═══════════════════════════════════════════
 
-    const mL = document.getElementById("master-meter-l");
-    const mR = document.getElementById("master-meter-r");
-    if (mL) mL.style.height = level + "%";
-    if (mR) mR.style.height = level * 0.95 + "%";
-
-    // per-track RMS meters
-    const buf = new Uint8Array(128);
-    this.tracks.forEach((track) => {
-      if (!track.analyser) return;
-      track.analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (let i = 0; i < buf.length; i++) {
-        const v = (buf[i] - 128) / 128;
-        sum += v * v;
-      }
-      const rms = Math.sqrt(sum / buf.length);
-      const pct = Math.min(100, rms * 220);
-      const l = document.getElementById(`meter-${track.id}-l`);
-      const r = document.getElementById(`meter-${track.id}-r`);
-      if (l) l.style.height = pct + "%";
-      if (r) r.style.height = pct * 0.96 + "%";
+  onLanesScroll() {
+    if (this._scrollRAF) return;
+    this._scrollRAF = requestAnimationFrame(() => {
+      this._scrollRAF = null;
+      const scroll = $("lanes-scroll");
+      if (!scroll) return;
+      if (this._programmaticScroll) this._programmaticScroll = false;
+      else this._userScrollAt = performance.now();
+      this.scrollLeft = scroll.scrollLeft;
+      this.drawTrackCanvases();
+      this.drawTimeRuler();
     });
   }
 
-  drawEmptyVisualizer() {
-    if (!this.vizCtx || !this.vizCanvas) return;
-    const ctx = this.vizCtx;
-    const w = this.vizCanvas.width / (window.devicePixelRatio || 1);
-    const h = this.vizCanvas.height / (window.devicePixelRatio || 1);
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = studioToken("--surface-2", "#eef0f3");
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = studioToken("--rule", "#dadde3");
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 5; i++) {
-      ctx.beginPath();
-      ctx.moveTo(0, (h * (i + 1)) / 5);
-      ctx.lineTo(w, (h * (i + 1)) / 5);
-      ctx.stroke();
+  ensureVisible(t) {
+    const scroll = $("lanes-scroll");
+    if (!scroll) return;
+    const x = this.timeToX(t);
+    const left = scroll.scrollLeft + this.listW;
+    const right = scroll.scrollLeft + scroll.clientWidth - 24;
+    if (x < left || x > right) {
+      this._programmaticScroll = true;
+      scroll.scrollLeft = Math.max(0, x - this.listW - (scroll.clientWidth - this.listW) / 2);
     }
   }
 
-  drawEmptyEQ() {
-    if (!this.eqCtx || !this.eqCanvas) return;
-    this.drawEQCurve();
-  }
-
-  drawEQCurve() {
-    if (!this.eqCtx || !this.eqCanvas) return;
-    const ctx = this.eqCtx;
-    const w = this.eqCanvas.width / (window.devicePixelRatio || 1);
-    const h = this.eqCanvas.height / (window.devicePixelRatio || 1);
-    ctx.clearRect(0, 0, w, h);
-
-    ctx.strokeStyle = studioToken("--rule", "#dadde3");
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      ctx.beginPath();
-      ctx.moveTo(0, (h * i) / 4);
-      ctx.lineTo(w, (h * i) / 4);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = studioToken("--rule-strong", "#b9bec7");
-    ctx.beginPath();
-    ctx.moveTo(0, h / 2);
-    ctx.lineTo(w, h / 2);
-    ctx.stroke();
-
-    const gains = this.effects.eq.bands.map((b) => b.gain.value);
-    const maxGain = 12;
-    ctx.strokeStyle = this.effects.eq.enabled
-      ? "#06b6d4"
-      : "rgba(6,182,212,0.4)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i < gains.length; i++) {
-      const x = (i / (gains.length - 1)) * w;
-      const y = h / 2 - (gains[i] / maxGain) * (h / 2);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    for (let i = 0; i < gains.length; i++) {
-      const x = (i / (gains.length - 1)) * w;
-      const y = h / 2 - (gains[i] / maxGain) * (h / 2);
-      ctx.fillStyle = this.effects.eq.enabled
-        ? "#06b6d4"
-        : "rgba(6,182,212,0.4)";
-      ctx.beginPath();
-      ctx.arc(x, y, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  drawTimeRuler() {
-    const ruler = document.getElementById("time-ruler");
-    if (!ruler) return;
-    const w = this.contentWidth();
-    ruler.style.width = w + "px";
-    ruler.innerHTML = "";
-    if (this.totalDuration === 0) return;
-
-    // pick a nice interval so ticks are ≥ 70px apart
-    const steps = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
-    const interval = steps.find((s) => s * this.pps >= 70) || 600;
-    for (let t = 0; t <= this.totalDuration + interval; t += interval) {
-      const tick = document.createElement("div");
-      tick.className = "ruler-tick";
-      tick.style.left = t * this.pps + "px";
-      tick.textContent = this.fmtTime(t);
-      ruler.appendChild(tick);
-    }
-  }
-
-  // ═══════════════════════════════════════════
-  // SELECTION
-  // ═══════════════════════════════════════════
-
-  // x (px, content coords) → seconds
-  _pxToTime(clientX) {
-    const container = document.getElementById("track-canvas-container");
-    const scroll = document.getElementById("lanes-scroll");
-    if (!container) return 0;
-    const rect = container.getBoundingClientRect();
-    const x = clientX - rect.left + (scroll ? scroll.scrollLeft : 0);
-    return Math.max(0, x / this.pps);
-  }
-
-  // Hover cut-position indicator: a vertical line + time badge that
-  // follows the mouse over the lanes (snapped when snap is on), so you
-  // always see where a cut/selection will land before clicking.
   updateLaneCursor(e) {
-    const cur = document.getElementById("lane-cursor");
-    const badge = document.getElementById("lane-cursor-badge");
+    const cur = $("lane-cursor");
+    const badge = $("lane-cursor-badge");
     if (!cur) return;
-    if (e.target.closest(".track-list")) return (cur.style.display = "none");
-    const t = this._snapTime(this._pxToTime(e.clientX));
+    if (e.target.closest(".track-list, .ruler-corner") || !this.tracks.length) {
+      cur.style.display = "none";
+      return;
+    }
+    const t = this._snapTime(this.clientXToTime(e.clientX));
     cur.style.display = "block";
-    cur.style.left = t * this.pps + "px";
+    cur.style.left = this.timeToX(t) + "px";
     if (badge) badge.textContent = this.fmtTime(t, true);
   }
 
   hideLaneCursor() {
-    const cur = document.getElementById("lane-cursor");
+    const cur = $("lane-cursor");
     if (cur) cur.style.display = "none";
   }
 
-  onTimelineMouseDown(e) {
-    if (this.totalDuration === 0) return;
-    if (e.target.closest(".track-list")) return; // headers are not timeline
-    if (e.target.closest(".marker")) return;
-    const t = this._pxToTime(e.clientX);
+  onTimelinePointerDown(e) {
+    if (this.totalDuration === 0 || e.button !== 0) return;
+    if (e.target.closest(".track-list, .ruler-corner, .marker-label")) return;
+    const startX = e.clientX;
+    const touch = e.pointerType !== "mouse";
+    let moved = false;
+    const scroll = $("lanes-scroll");
 
-    if (e.shiftKey) {
-      this.selection.end = this._snapTime(t);
-    } else {
-      this.selection.start = this._snapTime(t);
-      this.selection.end = this.selection.start;
-      this.pauseTime = this.selection.start;
+    if (!touch) {
+      const t = this._snapTime(this.clientXToTime(e.clientX));
+      if (e.shiftKey && (this.hasSelection || this.pos > 0)) {
+        const anchor = this.hasSelection ? this.selection.start : this.position;
+        this.selection = { start: Math.min(anchor, t), end: Math.max(anchor, t) };
+        this.hasSelection = this.selection.end - this.selection.start > 0.01;
+        this._selAnchor = anchor;
+      } else {
+        this.selection = { start: t, end: t };
+        this.hasSelection = false;
+        this._selAnchor = t;
+        if (this.isPlaying) this.playFrom(t);
+        else this.pos = t;
+      }
+      this._dragging = true;
+      this.updatePlayhead();
+      this.updateTimeDisplay();
+      this.updateSelection();
+      e.preventDefault();
     }
-    this.isSelecting = true;
-    this.hasSelection = false;
-    this.updatePlayhead();
-    this.updateTimeDisplay();
-  }
 
-  onTimelineMouseMove(e) {
-    if (!this.isSelecting || this.totalDuration === 0) return;
-    const t = this._snapTime(this._pxToTime(e.clientX));
-    this.selection.end = t;
-    this.hasSelection =
-      Math.abs(this.selection.end - this.selection.start) > 0.01;
-    this.updateSelection();
-  }
-
-  onTimelineMouseUp() {
-    if (!this.isSelecting) return;
-    this.isSelecting = false;
-    if (this.selection.start > this.selection.end) {
-      [this.selection.start, this.selection.end] = [
-        this.selection.end,
-        this.selection.start,
-      ];
-    }
-    this.updateSelection();
-  }
-
-  updateSelection() {
-    const overlay = document.getElementById("selection-overlay");
-    if (!overlay) return;
-    if (this.hasSelection && this.totalDuration > 0) {
-      overlay.style.display = "block";
-      overlay.style.left =
-        Math.min(this.selection.start, this.selection.end) * this.pps + "px";
-      overlay.style.width =
-        Math.abs(this.selection.end - this.selection.start) * this.pps + "px";
-    } else {
-      overlay.style.display = "none";
-    }
-    this.updateStatus();
+    const move = (ev) => {
+      if (Math.abs(ev.clientX - startX) > 4) moved = true;
+      if (touch) return;
+      const rect = scroll.getBoundingClientRect();
+      if (ev.clientX > rect.right - 28) scroll.scrollLeft += 14;
+      else if (ev.clientX < rect.left + this.listW + 28) scroll.scrollLeft -= 14;
+      const t = this._snapTime(this.clientXToTime(ev.clientX));
+      const a = this._selAnchor;
+      this.selection = { start: Math.min(a, t), end: Math.max(a, t) };
+      this.hasSelection = this.selection.end - this.selection.start > 0.01;
+      this.updateSelection();
+    };
+    const up = (ev) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      this._dragging = false;
+      if (touch) {
+        if (!moved && ev.type === "pointerup") {
+          const t = this._snapTime(this.clientXToTime(ev.clientX));
+          this.selection = { start: t, end: t };
+          this.hasSelection = false;
+          this.seek(t);
+          this.updateSelection();
+        }
+        return;
+      }
+      if (this.hasSelection) {
+        this.pos = this.selection.start;
+        if (this.isPlaying) this.playFrom(this.selection.start);
+        this.updatePlayhead();
+        this.updateTimeDisplay();
+      }
+      this.updateSelection();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   }
 
   selectAll() {
     if (this.totalDuration === 0) return;
-    this.selection.start = 0;
-    this.selection.end = this.totalDuration;
+    this.selection = { start: 0, end: this.totalDuration };
     this.hasSelection = true;
     this.updateSelection();
-    this.drawTrackCanvases();
+    if (this.isPlaying && this.isLooping) this.playFrom(this.position);
+  }
+
+  setSelectionEdge(which) {
+    const p = this.position;
+    if (!this.totalDuration) return;
+    const s = this.hasSelection ? { ...this.selection } : { start: p, end: this.totalDuration };
+    if (which === "start") s.start = p;
+    else s.end = p;
+    if (s.end < s.start) [s.start, s.end] = [s.end, s.start];
+    this.selection = s;
+    this.hasSelection = s.end - s.start > 0.01;
+    this.updateSelection();
   }
 
   // ═══════════════════════════════════════════
-  // EDIT OPERATIONS
+  // EDIT OPERATIONS (every edit builds a new AudioBuffer)
   // ═══════════════════════════════════════════
 
+  newBuffer(channels, length, sr) {
+    return this.ctx.createBuffer(channels, Math.max(1, length), sr);
+  }
+
+  // selection (or the whole track) as sample indices
+  _range(track) {
+    const sr = track.buffer.sampleRate;
+    if (!this.hasSelection) return [0, track.buffer.length];
+    const a = Math.min(this.selection.start, this.selection.end);
+    const b = Math.max(this.selection.start, this.selection.end);
+    const s = clamp(Math.floor(a * sr), 0, track.buffer.length);
+    const e = clamp(Math.floor(b * sr), 0, track.buffer.length);
+    return [s, Math.max(s, e)];
+  }
+
   cut() {
-    this.copy();
-    this.deleteSelection();
+    if (this.copy()) this.deleteSelection();
   }
 
   copy() {
-    if (!this.hasSelection || !this.selectedTrack) return;
     const track = this.selectedTrack;
-    const sr = track.buffer.sampleRate;
-    const ss = Math.floor(this.selection.start * sr);
-    const es = Math.floor(this.selection.end * sr);
-    const len = es - ss;
-    if (len <= 0) return;
-
-    this.clipboard = this.ctx.createBuffer(
-      track.buffer.numberOfChannels,
-      len,
-      sr,
-    );
-    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
-      const src = track.buffer.getChannelData(ch);
-      const dst = this.clipboard.getChannelData(ch);
-      for (let i = 0; i < len; i++) dst[i] = src[ss + i] || 0;
+    if (!track) return false;
+    if (!this.hasSelection) {
+      this.notify("Select a range on the timeline first", "info");
+      return false;
     }
-    this.notify("Copied selection", "info");
+    const [s, e] = this._range(track);
+    if (e - s <= 0) return false;
+    const clip = this.newBuffer(track.buffer.numberOfChannels, e - s, track.buffer.sampleRate);
+    for (let ch = 0; ch < clip.numberOfChannels; ch++) clip.getChannelData(ch).set(track.buffer.getChannelData(ch).subarray(s, e));
+    this.clipboard = clip;
+    this.notify(`Copied ${this.fmtDuration(clip.duration)}`, "info");
+    return true;
   }
 
   paste() {
-    if (!this.clipboard || !this.selectedTrack) return;
-    const track = this.selectedTrack;
-    const sr = track.buffer.sampleRate;
-    const insertPos = Math.floor(this.pauseTime * sr);
-    const newLen = track.buffer.length + this.clipboard.length;
-    const newBuf = this.ctx.createBuffer(
-      track.buffer.numberOfChannels,
-      newLen,
-      sr,
-    );
-
-    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
-      const src = track.buffer.getChannelData(ch);
-      const clip = this.clipboard.getChannelData(ch);
-      const dst = newBuf.getChannelData(ch);
-      for (let i = 0; i < insertPos; i++) dst[i] = src[i];
-      for (let i = 0; i < this.clipboard.length; i++)
-        dst[insertPos + i] = clip[i];
-      for (let i = insertPos; i < track.buffer.length; i++)
-        dst[this.clipboard.length + i] = src[i];
+    if (!this.clipboard) {
+      this.notify("The clipboard is empty", "info");
+      return;
     }
-
-    track.buffer = newBuf;
-    this.saveHistory();
-    this.renderTracks();
-    this.drawTrackCanvases();
-    this.updateTimeDisplay();
+    const clip = this.clipboard;
+    const track = this.selectedTrack;
+    if (!track) {
+      this.addTrackFromBuffer(clip, "Pasted audio", "Paste into a new track");
+      return;
+    }
+    const sr = track.buffer.sampleRate;
+    const chs = track.buffer.numberOfChannels;
+    const at = Math.max(0, Math.floor(this.position * sr));
+    const len = Math.max(track.buffer.length, at) + clip.length;
+    const out = this.newBuffer(chs, len, sr);
+    for (let ch = 0; ch < chs; ch++) {
+      const src = track.buffer.getChannelData(ch);
+      const dst = out.getChannelData(ch);
+      const clipCh = clip.getChannelData(Math.min(ch, clip.numberOfChannels - 1));
+      dst.set(src.subarray(0, Math.min(at, src.length)), 0);
+      dst.set(clipCh, at);
+      if (at < src.length) dst.set(src.subarray(at), at + clip.length);
+    }
+    track.buffer = out;
+    this.pos = (at + clip.length) / sr;
+    this.hasSelection = false;
+    this.afterEdit("Paste");
   }
 
   deleteSelection() {
-    if (!this.hasSelection || !this.selectedTrack) return;
     const track = this.selectedTrack;
-    const sr = track.buffer.sampleRate;
-    const ss = Math.floor(this.selection.start * sr);
-    const es = Math.floor(this.selection.end * sr);
-    const newLen = track.buffer.length - (es - ss);
-    if (newLen <= 0) return;
-
-    const newBuf = this.ctx.createBuffer(
-      track.buffer.numberOfChannels,
-      newLen,
-      sr,
-    );
-    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
-      const src = track.buffer.getChannelData(ch);
-      const dst = newBuf.getChannelData(ch);
-      let w = 0;
-      for (let i = 0; i < track.buffer.length; i++) {
-        if (i < ss || i >= es) dst[w++] = src[i];
-      }
+    if (!this.hasSelection || !track) return;
+    const [s, e] = this._range(track);
+    const newLen = track.buffer.length - (e - s);
+    if (e - s <= 0) return;
+    if (newLen <= 0) {
+      this.notify("That would remove the whole track. Use the remove button instead.", "info");
+      return;
     }
-
-    track.buffer = newBuf;
+    const out = this.newBuffer(track.buffer.numberOfChannels, newLen, track.buffer.sampleRate);
+    for (let ch = 0; ch < out.numberOfChannels; ch++) {
+      const src = track.buffer.getChannelData(ch);
+      const dst = out.getChannelData(ch);
+      dst.set(src.subarray(0, s), 0);
+      dst.set(src.subarray(e), s);
+    }
+    track.buffer = out;
+    this.pos = s / track.buffer.sampleRate;
     this.hasSelection = false;
-    this.saveHistory();
-    this.renderTracks();
-    this.drawTrackCanvases();
-    this.updateTimeDisplay();
-    this.updateSelection();
+    this.afterEdit("Delete selection");
   }
 
   trimToSelection() {
-    if (!this.hasSelection || !this.selectedTrack) return;
     const track = this.selectedTrack;
-    const sr = track.buffer.sampleRate;
-    const ss = Math.floor(this.selection.start * sr);
-    const es = Math.floor(this.selection.end * sr);
-    const len = es - ss;
-
-    const newBuf = this.ctx.createBuffer(
-      track.buffer.numberOfChannels,
-      len,
-      sr,
-    );
-    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
-      const src = track.buffer.getChannelData(ch);
-      const dst = newBuf.getChannelData(ch);
-      for (let i = 0; i < len; i++) dst[i] = src[ss + i] || 0;
+    if (!this.hasSelection || !track) {
+      this.notify("Select the part to keep first", "info");
+      return;
     }
-
-    track.buffer = newBuf;
+    const [s, e] = this._range(track);
+    if (e - s <= 0) return;
+    const out = this.newBuffer(track.buffer.numberOfChannels, e - s, track.buffer.sampleRate);
+    for (let ch = 0; ch < out.numberOfChannels; ch++) out.getChannelData(ch).set(track.buffer.getChannelData(ch).subarray(s, e));
+    track.buffer = out;
+    this.pos = 0;
     this.hasSelection = false;
-    this.pauseTime = 0;
-    this.saveHistory();
-    this.renderTracks();
-    this.drawTrackCanvases();
-    this.updateTimeDisplay();
-    this.updateSelection();
+    this.afterEdit("Trim to selection");
+  }
+
+  // Copy of the track's buffer with fn(channelData, start, end) applied
+  _editCopy(track, fn, [s, e]) {
+    const b = track.buffer;
+    const out = this.newBuffer(b.numberOfChannels, b.length, b.sampleRate);
+    for (let ch = 0; ch < out.numberOfChannels; ch++) {
+      const d = out.getChannelData(ch);
+      d.set(b.getChannelData(ch));
+      fn(d, s, e);
+    }
+    return out;
   }
 
   applyFade(dir) {
-    if (!this.selectedTrack) return;
     const track = this.selectedTrack;
-    const dur = this.hasSelection
-      ? this.selection.end - this.selection.start
-      : 1.0;
+    if (!track) return;
     const sr = track.buffer.sampleRate;
-    const fadeSamples = Math.floor(dur * sr);
-    const ss = this.hasSelection
-      ? Math.floor(this.selection.start * sr)
-      : dir === "in"
-        ? 0
-        : track.buffer.length - fadeSamples;
+    let [s, e] = this._range(track);
+    if (!this.hasSelection) {
+      const n = Math.min(track.buffer.length, sr); // one second
+      [s, e] = dir === "in" ? [0, n] : [track.buffer.length - n, track.buffer.length];
+    }
+    const n = e - s;
+    if (n < 2) return;
+    track.buffer = this._editCopy(
+      track,
+      (d, a, b) => {
+        for (let i = 0; i < b - a; i++) d[a + i] *= dir === "in" ? i / (b - a) : 1 - i / (b - a);
+      },
+      [s, e],
+    );
+    this.afterEdit(`Fade ${dir}`);
+    this.notify(`Fade ${dir} over ${(n / sr).toFixed(2)} s`, "success");
+  }
 
+  normalize(targetDb = -1) {
+    const track = this.selectedTrack;
+    if (!track) return;
+    const [s, e] = this._range(track);
+    let peak = 0;
     for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
-      const data = track.buffer.getChannelData(ch);
-      for (let i = 0; i < fadeSamples; i++) {
-        const idx = dir === "in" ? ss + i : ss + i;
-        if (idx < 0 || idx >= data.length) continue;
-        const gain = dir === "in" ? i / fadeSamples : 1 - i / fadeSamples;
-        data[idx] *= gain;
+      const d = track.buffer.getChannelData(ch);
+      for (let i = s; i < e; i++) {
+        const a = d[i] < 0 ? -d[i] : d[i];
+        if (a > peak) peak = a;
       }
     }
-
-    this.saveHistory();
-    this.drawTrackCanvases();
-    this.notify(`Fade ${dir} applied`, "success");
+    if (peak === 0) {
+      this.notify("That part is silent, so there is nothing to normalise", "info");
+      return;
+    }
+    const gain = Math.pow(10, targetDb / 20) / peak;
+    const change = 20 * Math.log10(gain);
+    if (Math.abs(change) < 0.05) {
+      this.notify(`Already peaks at ${targetDb} dBFS`, "info");
+      return;
+    }
+    track.buffer = this._editCopy(
+      track,
+      (d, a, b) => {
+        for (let i = a; i < b; i++) d[i] *= gain;
+      },
+      [s, e],
+    );
+    this.afterEdit("Normalise");
+    this.notify(`Normalised ${this.hasSelection ? "the selection" : "the track"}: ${change > 0 ? "+" : ""}${change.toFixed(1)} dB, peak now ${targetDb} dBFS`, "success");
   }
 
-  normalize() {
-    if (!this.selectedTrack) return;
-    const track = this.selectedTrack;
-    let maxPeak = 0;
-    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
-      const data = track.buffer.getChannelData(ch);
-      for (let i = 0; i < data.length; i++)
-        maxPeak = Math.max(maxPeak, Math.abs(data[i]));
-    }
-    if (maxPeak === 0) return;
-
-    const gain = 0.95 / maxPeak;
-    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
-      const data = track.buffer.getChannelData(ch);
-      for (let i = 0; i < data.length; i++) data[i] *= gain;
-    }
-
-    this.saveHistory();
-    this.drawTrackCanvases();
-    this.notify("Normalized", "success");
-  }
-
-  // ── new: reverse / speed / silence-strip ────────────────────────────
   reverse() {
-    if (!this.selectedTrack) return;
     const track = this.selectedTrack;
-    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
-      const data = track.buffer.getChannelData(ch);
-      for (let i = 0; i < data.length / 2; i++) {
-        const j = data.length - 1 - i;
-        [data[i], data[j]] = [data[j], data[i]];
-      }
-    }
-    this.saveHistory();
-    this.drawTrackCanvases();
-    this.notify("Reversed", "success");
-  }
-
-  setSpeed(factor) {
-    if (!this.selectedTrack || !factor || factor <= 0) return;
-    this.playbackRate = factor;
-    this.notify(`Playback speed: ${factor}×`, "info");
+    if (!track) return;
+    const range = this._range(track);
+    track.buffer = this._editCopy(
+      track,
+      (d, a, b) => {
+        for (let i = a, j = b - 1; i < j; i++, j--) {
+          const t = d[i];
+          d[i] = d[j];
+          d[j] = t;
+        }
+      },
+      range,
+    );
+    this.afterEdit("Reverse");
+    this.notify(`Reversed ${this.hasSelection ? "the selection" : "the track"}`, "success");
   }
 
   stripSilence(thresholdDb = -50, minSilenceMs = 300) {
-    if (!this.selectedTrack) return;
     const track = this.selectedTrack;
-    const sr = track.buffer.sampleRate;
+    if (!track) return;
+    const b = track.buffer;
+    const sr = b.sampleRate;
     const threshold = Math.pow(10, thresholdDb / 20);
     const minSilence = Math.floor((minSilenceMs / 1000) * sr);
-    const chCount = track.buffer.numberOfChannels;
-
-    // find keep-ranges on channel 0
-    const data = track.buffer.getChannelData(0);
+    const chs = [];
+    for (let c = 0; c < b.numberOfChannels; c++) chs.push(b.getChannelData(c));
+    const loud = (i) => {
+      for (const d of chs) if (Math.abs(d[i]) > threshold) return true;
+      return false;
+    };
     const ranges = [];
     let start = -1;
     let quiet = 0;
-    for (let i = 0; i < data.length; i++) {
-      const loud = Math.abs(data[i]) > threshold;
-      if (loud) {
+    for (let i = 0; i < b.length; i++) {
+      if (loud(i)) {
         if (start === -1) start = i;
         quiet = 0;
       } else if (start !== -1) {
         quiet++;
         if (quiet >= minSilence) {
-          ranges.push([start, i - quiet]);
+          ranges.push([start, i - quiet + 1]);
           start = -1;
           quiet = 0;
         }
       }
     }
-    if (start !== -1) ranges.push([start, data.length]);
-
+    if (start !== -1) ranges.push([start, b.length]);
+    const keep = ranges.reduce((sum, [x, y]) => sum + (y - x), 0);
     if (!ranges.length) {
       this.notify("No audible content found", "info");
       return;
     }
-
-    const totalLen = ranges.reduce((s, [a, b]) => s + (b - a), 0);
-    if (totalLen <= 0) return;
-
-    const newBuf = this.ctx.createBuffer(chCount, totalLen, sr);
-    for (let ch = 0; ch < chCount; ch++) {
-      const src = track.buffer.getChannelData(ch);
-      const dst = newBuf.getChannelData(ch);
+    if (keep >= b.length - 16) {
+      this.notify("No silences of 300 ms or longer to strip", "info");
+      return;
+    }
+    const out = this.newBuffer(b.numberOfChannels, keep, sr);
+    for (let c = 0; c < chs.length; c++) {
+      const dst = out.getChannelData(c);
       let w = 0;
-      for (const [a, b] of ranges) {
-        for (let i = a; i < b; i++) dst[w++] = src[i];
+      for (const [x, y] of ranges) {
+        dst.set(chs[c].subarray(x, y), w);
+        w += y - x;
       }
     }
-
-    track.buffer = newBuf;
-    this.saveHistory();
-    this.renderTracks();
-    this.drawTrackCanvases();
-    this.updateTimeDisplay();
-    this.notify(
-      `Silence stripped: ${fmtTimeLong(data.length - totalLen, sr)} removed`,
-      "success",
-    );
-
-    function fmtTimeLong(samples, rate) {
-      const s = samples / rate;
-      return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-    }
+    track.buffer = out;
+    this.hasSelection = false;
+    this.afterEdit("Strip silence");
+    this.notify(`Removed ${((b.length - keep) / sr).toFixed(1)} s of silence`, "success");
   }
 
+  // ── markers ──────────────────────────────────────────────────────────
   addMarker() {
-    this.markers.push({
-      time: this.pauseTime,
-      label: `M${this.markers.length + 1}`,
-    });
+    const t = this.position;
+    let n = this.markers.length + 1;
+    while (this.markers.some((m) => m.label === `M${n}`)) n++;
+    this.markers.push({ time: t, label: `M${n}` });
+    this.markers.sort((a, b) => a.time - b.time);
     this.drawMarkers();
-    this.notify(
-      `Marker added at ${this.fmtTime(this.pauseTime, true)}`,
-      "info",
-    );
+    this.commit("Add marker");
+    this.notify(`Marker added at ${this.fmtTime(t, true)}`, "info");
   }
 
-  drawMarkers() {
-    const layer = document.getElementById("markers-layer");
-    if (!layer) return;
-    layer.innerHTML = "";
-    this.markers.forEach((m) => {
-      const el = document.createElement("div");
-      el.className = "marker";
-      el.dataset.label = m.label;
-      el.style.left = m.time * this.pps + "px";
-      layer.appendChild(el);
-    });
+  removeMarker(i) {
+    const [m] = this.markers.splice(i, 1);
+    if (!m) return;
+    this.drawMarkers();
+    this.commit("Remove marker");
+    this.notify(`Removed marker ${m.label}`, "info");
+  }
+
+  jumpMarker(dir) {
+    if (!this.markers.length) return;
+    const p = this.position;
+    const eps = 0.02;
+    const target = dir > 0 ? this.markers.find((m) => m.time > p + eps) : [...this.markers].reverse().find((m) => m.time < p - eps);
+    if (target) this.seek(target.time);
   }
 
   // ═══════════════════════════════════════════
-  // HISTORY
+  // HISTORY (snapshots share immutable buffers)
   // ═══════════════════════════════════════════
 
-  saveHistory() {
+  snapshot(label) {
+    return {
+      label,
+      selectedId: this.selectedTrackId,
+      markers: this.markers.map((m) => ({ ...m })),
+      tracks: this.tracks.map((t) => ({
+        id: t.id,
+        name: t.name,
+        colorIdx: t.colorIdx,
+        height: t.height,
+        buffer: t.buffer,
+        mix: { volume: t.volume, pan: t.pan, muted: t.muted, soloed: t.soloed },
+      })),
+    };
+  }
+
+  commit(label) {
     this.history = this.history.slice(0, this.historyIndex + 1);
-    const snapshot = this.tracks.map((t) => ({
-      id: t.id,
-      name: t.name,
-      color: t.color,
-      volume: t.volume,
-      muted: t.muted,
-      soloed: t.soloed,
-      buffer: this.cloneBuffer(t.buffer),
-    }));
-    this.history.push(snapshot);
-    if (this.history.length > this.maxHistory) this.history.shift();
+    this.history.push(this.snapshot(label));
+    // bound memory: count each distinct buffer once, newest snapshots first
+    let bytes = 0;
+    const seen = new Set();
+    let keepFrom = 0;
+    for (let i = this.history.length - 1; i >= 0; i--) {
+      for (const t of this.history[i].tracks) {
+        if (seen.has(t.buffer)) continue;
+        seen.add(t.buffer);
+        bytes += t.buffer.length * t.buffer.numberOfChannels * 4;
+      }
+      if ((bytes > MAX_HISTORY_BYTES || this.history.length - i > MAX_HISTORY) && i < this.history.length - 2) {
+        keepFrom = i + 1;
+        break;
+      }
+    }
+    if (keepFrom > 0) this.history = this.history.slice(keepFrom);
     this.historyIndex = this.history.length - 1;
+    this.updateUndoState();
   }
 
-  cloneBuffer(buf) {
-    const clone = this.ctx.createBuffer(
-      buf.numberOfChannels,
-      buf.length,
-      buf.sampleRate,
-    );
-    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
-      clone.copyToChannel(new Float32Array(buf.getChannelData(ch)), ch);
+  afterEdit(label, { restart = true } = {}) {
+    this.commit(label);
+    this.renderTracks();
+    this.renderMixer();
+    this.drawMarkers();
+    this.updateTimeDisplay();
+    this.updateSelection();
+    this.updateExportSummary();
+    if (restart) this._refreshPlayback();
+  }
+
+  updateUndoState() {
+    const u = $("undo-btn");
+    const r = $("redo-btn");
+    const canUndo = this.historyIndex > 0;
+    const canRedo = this.historyIndex < this.history.length - 1;
+    if (u) {
+      u.disabled = !canUndo;
+      u.title = canUndo ? `Undo ${this.history[this.historyIndex].label} (Ctrl+Z)` : "Nothing to undo";
     }
-    return clone;
+    if (r) {
+      r.disabled = !canRedo;
+      r.title = canRedo ? `Redo ${this.history[this.historyIndex + 1].label} (Ctrl+Shift+Z)` : "Nothing to redo";
+    }
   }
 
   undo() {
     if (this.historyIndex <= 0) return;
+    const undone = this.history[this.historyIndex].label;
     this.historyIndex--;
-    this.restoreHistory();
+    this.restore(this.history[this.historyIndex]);
+    this.notify(`Undid: ${undone}`, "info");
   }
 
   redo() {
     if (this.historyIndex >= this.history.length - 1) return;
     this.historyIndex++;
-    this.restoreHistory();
+    this.restore(this.history[this.historyIndex]);
+    this.notify(`Redid: ${this.history[this.historyIndex].label}`, "info");
   }
 
-  restoreHistory() {
-    const snapshot = this.history[this.historyIndex];
-    if (!snapshot) return;
-    this.tracks = snapshot.map((s) => {
-      const t = new AudioTrack(s.id, s.name, s.buffer, this.ctx);
-      t.color = s.color;
-      t.volume = s.volume;
-      t.muted = s.muted;
-      t.soloed = s.soloed;
-      return t;
-    });
-    this.selectedTrackId = this.tracks.length > 0 ? this.tracks[0].id : null;
+  // Rebuild the track list from a snapshot, reusing live tracks (and their
+  // audio nodes) where the id still exists. Mixer settings stay as they are.
+  restore(snap) {
+    const existing = new Map(this.tracks.map((t) => [t.id, t]));
+    const next = [];
+    for (const s of snap.tracks) {
+      let t = existing.get(s.id);
+      if (t) existing.delete(s.id);
+      else {
+        t = new AudioTrack(s.id, s.name, s.buffer, this.ctx, this.bus);
+        Object.assign(t, s.mix);
+        t.panNode.pan.value = t.pan;
+      }
+      t.name = s.name;
+      t.buffer = s.buffer;
+      t.colorIdx = s.colorIdx;
+      t.height = s.height;
+      next.push(t);
+    }
+    existing.forEach((t) => t.dispose());
+    this.tracks = next;
+    this.markers = snap.markers.map((m) => ({ ...m }));
+    this.selectedTrackId = next.some((t) => t.id === snap.selectedId) ? snap.selectedId : (next[0]?.id ?? null);
+    const total = this.totalDuration;
+    if (this.hasSelection && Math.min(this.selection.start, this.selection.end) >= total) this.hasSelection = false;
+    this.applyTrackGains();
     this.renderTracks();
     this.renderMixer();
-    this.drawTrackCanvases();
+    this.drawMarkers();
     this.updateTimeDisplay();
-  }
-
-  // ═══════════════════════════════════════════
-  // EXPORT (WAV 16/24/32, FLAC, OGG, MP3, AIFF)
-  // ═══════════════════════════════════════════
-
-  async exportAudio() {
-    if (this.tracks.length === 0) {
-      this.notify("No tracks to export", "error");
-      return;
-    }
-    this.showModal("Exporting...");
-
-    try {
-      const duration = this.totalDuration;
-      const sr = parseInt(
-        document.getElementById("sample-rate")?.value || 44100,
-      );
-      const format = document.getElementById("export-format")?.value || "wav16";
-      const offline = new OfflineAudioContext(2, Math.ceil(duration * sr), sr);
-
-      const hasSolo = this.tracks.some((t) => t.soloed);
-
-      this.tracks.forEach((track) => {
-        if (hasSolo && !track.soloed) return;
-        if (track.muted) return;
-        const source = offline.createBufferSource();
-        source.buffer = track.buffer;
-        const gain = offline.createGain();
-        gain.gain.value = track.volume;
-        source.connect(gain);
-        gain.connect(offline.destination);
-        source.start();
-      });
-
-      const rendered = await offline.startRendering();
-      let blob;
-      let ext;
-
-      if (format.startsWith("wav")) {
-        const bits = parseInt(format.replace("wav", ""));
-        blob = this.encodeWAV(rendered, bits);
-        ext = "wav";
-      } else if (format === "aiff") {
-        blob = this.encodeAIFF(rendered);
-        ext = "aiff";
-      } else if (format === "flac") {
-        blob = this.encodeWAV(rendered, 24); // FLAC via WAV fallback
-        ext = "wav";
-        this.notify("FLAC export uses WAV 24-bit (browser limitation)", "info");
-      } else if (format === "mp3") {
-        // Real MP3 encoding via lamejs (pure JS, lazy-loaded).
-        blob = await this.encodeMP3(rendered);
-        ext = "mp3";
-      } else {
-        // OGG etc. need a REALTIME MediaRecorder pass (a MediaStream
-        // destination cannot be created on an OfflineAudioContext — the
-        // previous code crashed here on every mp3/ogg export).
-        try {
-          blob = await this.encodeMedia(rendered, format);
-          ext = format;
-        } catch (err) {
-          this.notify(
-            `${format.toUpperCase()} is not supported by this browser. Exported MP3 instead.`,
-            "info",
-          );
-          blob = await this.encodeMP3(rendered);
-          ext = "mp3";
-        }
-      }
-
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      // Derive the filename from the first audible track instead of a
-      // generic "export" so multi-session downloads don't overwrite
-      // each other in the user's Downloads folder.
-      const soloedTrack = this.tracks.find((t) => t.soloed);
-      const baseTrack = hasSolo
-        ? soloedTrack
-        : this.tracks.find((t) => !t.muted) || this.tracks[0];
-      const baseName =
-        (baseTrack?.name || "export")
-          .replace(/[\\/:*?"<>|]/g, "_")
-          .slice(0, 60)
-          .trim() || "export";
-      a.href = url;
-      a.download = `${baseName}-mix.${ext}`;
-      a.click();
-      URL.revokeObjectURL(url);
-      this.notify(`Export complete: ${baseName}-mix.${ext}`, "success");
-    } catch (e) {
-      console.error("Export error:", e);
-      this.notify("Export failed: " + e.message, "error");
-    }
-
-    this.hideModal();
-  }
-
-  encodeWAV(buffer, bitsPerSample = 16) {
-    const numCh = buffer.numberOfChannels;
-    const sr = buffer.sampleRate;
-    const bytesPerSample = bitsPerSample / 8;
-    const blockAlign = numCh * bytesPerSample;
-    const dataLen = buffer.length * blockAlign;
-    const ab = new ArrayBuffer(44 + dataLen);
-    const v = new DataView(ab);
-    const ws = (o, s) => {
-      for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
-    };
-
-    ws(0, "RIFF");
-    v.setUint32(4, ab.byteLength - 8, true);
-    ws(8, "WAVE");
-    ws(12, "fmt ");
-    v.setUint32(16, 16, true);
-
-    const audioFormat = bitsPerSample === 32 ? 3 : 1; // 3 = IEEE float
-    v.setUint16(20, audioFormat, true);
-    v.setUint16(22, numCh, true);
-    v.setUint32(24, sr, true);
-    v.setUint32(28, sr * blockAlign, true);
-    v.setUint16(32, blockAlign, true);
-    v.setUint16(34, bitsPerSample, true);
-    ws(36, "data");
-    v.setUint32(40, dataLen, true);
-
-    const chs = [];
-    for (let i = 0; i < numCh; i++) chs.push(buffer.getChannelData(i));
-    let off = 44;
-
-    for (let i = 0; i < buffer.length; i++) {
-      for (let ch = 0; ch < numCh; ch++) {
-        const s = Math.max(-1, Math.min(1, chs[ch][i]));
-        if (bitsPerSample === 16) {
-          v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-        } else if (bitsPerSample === 24) {
-          const val = Math.round(s * 0x7fffff);
-          v.setUint8(off, val & 0xff);
-          v.setUint8(off + 1, (val >> 8) & 0xff);
-          v.setUint8(off + 2, (val >> 16) & 0xff);
-        } else if (bitsPerSample === 32) {
-          v.setFloat32(off, s, true);
-        }
-        off += bytesPerSample;
-      }
-    }
-    return new Blob([ab], { type: "audio/wav" });
-  }
-
-  encodeAIFF(buffer) {
-    const numCh = buffer.numberOfChannels;
-    const sr = buffer.sampleRate;
-    const bitsPerSample = 16;
-    const bytesPerSample = bitsPerSample / 8;
-    const numFrames = buffer.length;
-    const dataLen = numFrames * numCh * bytesPerSample;
-    const totalLen = 4 + 18 + 8 + dataLen + (dataLen % 2);
-    const ab = new ArrayBuffer(12 + totalLen);
-    const v = new DataView(ab);
-    const ws = (o, s) => {
-      for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
-    };
-
-    // FORM chunk
-    ws(0, "FORM");
-    v.setUint32(4, totalLen, false);
-    ws(8, "AIFF");
-
-    // COMM chunk
-    ws(12, "COMM");
-    v.setUint32(16, 18, false);
-    v.setUint16(20, numCh, false);
-    v.setUint32(22, numFrames, false);
-    v.setUint16(26, bitsPerSample, false);
-
-    // Sample rate as 80-bit extended precision
-    const exp = 16383 + Math.log2(sr);
-    v.setUint16(28, exp, false);
-    v.setUint32(30, sr * 65536, false);
-    v.setUint32(34, 0, false);
-
-    // SSND chunk
-    const ssndOff = 38;
-    ws(ssndOff, "SSND");
-    v.setUint32(ssndOff + 4, dataLen + 8, false);
-    v.setUint32(ssndOff + 8, 0, false);
-    v.setUint32(ssndOff + 12, 0, false);
-
-    const chs = [];
-    for (let i = 0; i < numCh; i++) chs.push(buffer.getChannelData(i));
-    let off = ssndOff + 16;
-
-    for (let i = 0; i < numFrames; i++) {
-      for (let ch = 0; ch < numCh; ch++) {
-        const s = Math.max(-1, Math.min(1, chs[ch][i]));
-        v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, false);
-        off += 2;
-      }
-    }
-
-    return new Blob([ab], { type: "audio/aiff" });
-  }
-
-  async encodeMedia(buffer, format) {
-    return new Promise((resolve, reject) => {
-      // MediaStreamDestination only exists on a REAL AudioContext, so this
-      // pass records in realtime (track duration = export wait time).
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      const dest = ctx.createMediaStreamDestination();
-      source.connect(dest);
-      source.start();
-
-      let mime;
-      if (format === "ogg") mime = "audio/ogg; codecs=vorbis";
-      else if (format === "mp3") mime = "audio/mpeg";
-      else mime = `audio/${format}`;
-
-      if (!window.MediaRecorder || !MediaRecorder.isTypeSupported(mime)) {
-        ctx.close();
-        reject(
-          new Error(`${format} recording is not supported by this browser`),
-        );
-        return;
-      }
-
-      const rec = new MediaRecorder(dest.stream, { mimeType: mime });
-      const chunks = [];
-      rec.ondataavailable = (e) => chunks.push(e.data);
-      rec.onstop = () => {
-        ctx.close();
-        resolve(new Blob(chunks, { type: mime }));
-      };
-      rec.onerror = (e) => {
-        ctx.close();
-        reject(e.error || new Error("MediaRecorder failed"));
-      };
-      rec.start();
-      source.onended = () =>
-        setTimeout(() => rec.state !== "inactive" && rec.stop(), 100);
-    });
-  }
-
-  // ── MP3 encoding via lamejs ─────────────────────────────────────────
-  loadScriptOnce(src) {
-    this._loadedScripts = this._loadedScripts || {};
-    if (!this._loadedScripts[src]) {
-      this._loadedScripts[src] = new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = src;
-        s.onload = resolve;
-        s.onerror = () =>
-          reject(new Error("Failed to load encoder from " + src));
-        document.head.appendChild(s);
-      });
-    }
-    return this._loadedScripts[src];
-  }
-
-  async encodeMP3(buffer) {
-    // lamejs is ~150 KB — fetch it only when an MP3 export is requested.
-    await this.loadScriptOnce(
-      "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js",
-    );
-    if (typeof lamejs === "undefined")
-      throw new Error("MP3 encoder failed to initialize");
-
-    const channels = Math.min(2, buffer.numberOfChannels);
-    const enc = new lamejs.Mp3Encoder(channels, buffer.sampleRate, 192);
-
-    const toInt16 = (chData) => {
-      const out = new Int16Array(chData.length);
-      for (let i = 0; i < chData.length; i++) {
-        const v = Math.max(-1, Math.min(1, chData[i]));
-        out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
-      }
-      return out;
-    };
-
-    const left = toInt16(buffer.getChannelData(0));
-    const right = channels > 1 ? toInt16(buffer.getChannelData(1)) : null;
-
-    const blockSize = 1152;
-    const chunks = [];
-    for (let i = 0; i < left.length; i += blockSize) {
-      const l = left.subarray(i, i + blockSize);
-      const r = right ? right.subarray(i, i + blockSize) : null;
-      const buf = channels > 1 ? enc.encodeBuffer(l, r) : enc.encodeBuffer(l);
-      if (buf.length > 0) chunks.push(new Int8Array(buf));
-    }
-    const end = enc.flush();
-    if (end.length > 0) chunks.push(new Int8Array(end));
-    return new Blob(chunks, { type: "audio/mpeg" });
+    this.updateSelection();
+    this.updateExportSummary();
+    this.updateUndoState();
+    this._refreshPlayback();
+    this.updatePlayhead();
   }
 
   // ═══════════════════════════════════════════
   // ZOOM
   // ═══════════════════════════════════════════
 
-  setZoom(val) {
-    // val is a pps multiplier relative to the 100px/s base (slider maps /20)
-    this.pps = Math.max(10, Math.min(1000, val));
-    const slider = document.getElementById("zoom-slider");
-    if (slider) slider.value = Math.round(this.pps / 10);
+  sliderToPps(v) {
+    return 10 * Math.pow(200, v / 100);
+  }
+
+  ppsToSlider(p) {
+    return (100 * Math.log(p / 10)) / Math.log(200);
+  }
+
+  setZoomSlider() {
+    const slider = $("zoom-slider");
+    if (slider) {
+      slider.value = this.ppsToSlider(this.pps).toFixed(1);
+      slider.setAttribute("aria-valuetext", `${Math.round(this.pps)} pixels per second`);
+    }
+  }
+
+  // Zoom keeping the time under `anchor` (clientX, default the playhead or
+  // the middle of the lanes) where it is on screen.
+  setZoom(next, { clientX } = {}) {
+    const scroll = $("lanes-scroll");
+    const maxPps = this.totalDuration > 0 ? Math.min(4000, 2e7 / this.totalDuration) : 4000;
+    next = clamp(next, 10, Math.max(10, maxPps));
+    if (next === this.pps) return;
+    let ax;
+    let at;
+    if (scroll) {
+      const rect = scroll.getBoundingClientRect();
+      if (clientX !== undefined) ax = clientX - rect.left;
+      else {
+        const ph = this.timeToX(this.position) - scroll.scrollLeft;
+        ax = ph > this.listW && ph < scroll.clientWidth ? ph : this.listW + (scroll.clientWidth - this.listW) / 2;
+      }
+      at = (scroll.scrollLeft + ax - this.listW) / this.pps;
+    }
+    this.pps = next;
     this.updateLanesWidth();
+    if (scroll) {
+      this._programmaticScroll = true;
+      scroll.scrollLeft = Math.max(0, at * this.pps + this.listW - ax);
+      this.scrollLeft = scroll.scrollLeft;
+    }
+    this.setZoomSlider();
     this.drawTrackCanvases();
-    this.updatePlayhead();
-    this.updateSelection();
-    this.drawMarkers();
+    this.drawTimeRuler();
     this.updateStatus();
+  }
+
+  // whole project, or the selection when there is one
+  zoomToFit() {
+    const scroll = $("lanes-scroll");
+    if (!scroll || !this.totalDuration) return;
+    let a = 0;
+    let b = this.totalDuration;
+    if (this.hasSelection) {
+      a = Math.min(this.selection.start, this.selection.end);
+      b = Math.max(this.selection.start, this.selection.end);
+    }
+    const room = scroll.clientWidth - this.listW - 40;
+    if (room < 40) return;
+    this.pps = 10;
+    this.setZoom(clamp(room / Math.max(0.05, b - a), 10, 4000));
+    this._programmaticScroll = true;
+    scroll.scrollLeft = Math.max(0, a * this.pps);
+    this.scrollLeft = scroll.scrollLeft;
+    this.drawTrackCanvases();
+    this.drawTimeRuler();
   }
 
   // ═══════════════════════════════════════════
@@ -2449,14 +1689,21 @@ class AudioStudio {
   // ═══════════════════════════════════════════
 
   onKeyDown(e) {
-    if (
-      e.target.tagName === "INPUT" ||
-      e.target.tagName === "TEXTAREA" ||
-      e.target.tagName === "SELECT"
-    )
+    if (e.defaultPrevented || e.isComposing) return;
+    if (this._modal) {
+      this.onModalKey(e);
       return;
+    }
+    const t = e.target;
+    const tag = t.tagName;
+    const type = (t.type || "").toLowerCase();
+    const textEntry = t.isContentEditable || tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && !["range", "checkbox", "radio", "button"].includes(type));
+    if (textEntry) return;
+    const onRange = tag === "INPUT" && type === "range";
+    const onControl = !!t.closest?.("button, a, summary, [role=tab]") || (tag === "INPUT" && ["checkbox", "radio"].includes(type));
+    const mod = e.ctrlKey || e.metaKey;
 
-    if (e.ctrlKey || e.metaKey) {
+    if (mod) {
       switch (e.key.toLowerCase()) {
         case "z":
           e.preventDefault();
@@ -2487,103 +1734,198 @@ class AudioStudio {
           this.exportAudio();
           break;
       }
-    } else {
-      switch (e.key) {
-        case " ":
+      return;
+    }
+    if (e.altKey) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    switch (k) {
+      case " ":
+        if (onControl) return; // let a focused button activate natively
+        e.preventDefault();
+        this.togglePlay();
+        break;
+      case "Escape":
+        this.stop();
+        break;
+      case "Delete":
+      case "Backspace":
+        if (onControl && tag !== "DIV") return;
+        if (this.hasSelection) {
           e.preventDefault();
-          this.togglePlay();
-          break;
-        case "Escape":
-          this.stop();
-          break;
-        case "Delete":
-        case "Backspace":
           this.deleteSelection();
-          break;
-        case "Home":
-          this.skipToStart();
-          break;
-        case "End":
-          this.skipToEnd();
-          break;
-        case "l":
-          this.toggleLoop();
-          break;
-        case "r":
-          this.toggleRecord();
-          break;
-        case "m":
-          this.addMarker();
-          break;
-        case "d":
-          if (this.selectedTrackId != null)
-            this.duplicateTrack(this.selectedTrackId);
-          break;
-        case "t":
-          this.toggleMetronome();
-          break;
-        case "=":
-        case "+":
-          this.setZoom(this.pps * 1.3);
-          break;
-        case "-":
-          this.setZoom(this.pps / 1.3);
-          break;
-        case "s":
-          this.toggleSnap();
-          break;
-      }
+        }
+        break;
+      case "Home":
+        if (onRange) return;
+        e.preventDefault();
+        this.seek(0);
+        break;
+      case "End":
+        if (onRange) return;
+        e.preventDefault();
+        this.seek(this.totalDuration);
+        break;
+      case "ArrowLeft":
+      case "ArrowRight":
+        if (onRange || t.closest?.(".track-item")) return;
+        e.preventDefault();
+        this.seek(this.position + (k === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1));
+        break;
+      case "[":
+        this.setSelectionEdge("start");
+        break;
+      case "]":
+        this.setSelectionEdge("end");
+        break;
+      case ",":
+        this.jumpMarker(-1);
+        break;
+      case ".":
+        this.jumpMarker(1);
+        break;
+      case "l":
+        this.toggleLoop();
+        break;
+      case "r":
+        this.toggleRecord();
+        break;
+      case "m":
+        this.addMarker();
+        break;
+      case "d":
+        if (this.selectedTrackId != null) this.duplicateTrack(this.selectedTrackId);
+        break;
+      case "t":
+        this.toggleMetronome();
+        break;
+      case "f":
+        this.zoomToFit();
+        break;
+      case "=":
+      case "+":
+        this.setZoom(this.pps * 1.3);
+        break;
+      case "-":
+        this.setZoom(this.pps / 1.3);
+        break;
+      case "s":
+        this.toggleSnap();
+        break;
+      case "?":
+        e.preventDefault();
+        this.openModal("help-modal", document.activeElement);
+        break;
     }
   }
 
   // ═══════════════════════════════════════════
-  // HELPERS
+  // DIALOGS, TOASTS, HELPERS
   // ═══════════════════════════════════════════
 
+  openModal(id, opener, onCancel) {
+    const modal = $(id);
+    if (!modal || this._modal) return;
+    this._modal = { id, modal, opener, onCancel, prev: document.activeElement };
+    modal.classList.add("show");
+    (modal.querySelector("button") || modal.querySelector("[role=dialog]"))?.focus();
+    if (!this._modalBackdrop) {
+      this._modalBackdrop = (e) => {
+        if (e.target === e.currentTarget && this._modal?.id === "help-modal") this.closeModal();
+      };
+    }
+    modal.addEventListener("pointerdown", this._modalBackdrop);
+  }
+
+  closeModal() {
+    const m = this._modal;
+    if (!m) return;
+    m.modal.classList.remove("show");
+    this._modal = null;
+    const back = [m.opener, m.prev].find((el) => el && el.isConnected && el !== document.body);
+    back?.focus?.();
+  }
+
+  onModalKey(e) {
+    const m = this._modal;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (m.onCancel) m.onCancel();
+      else this.closeModal();
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const items = [...m.modal.querySelectorAll("button, [href], input, select, [tabindex]:not([tabindex='-1'])")].filter((el) => !el.disabled && el.offsetParent !== null);
+    const dlg = m.modal.querySelector("[role=dialog]");
+    if (!items.length) {
+      e.preventDefault();
+      dlg?.focus();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === dlg)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
   fmtTime(sec, ms = false) {
+    sec = Math.max(0, sec || 0);
     const m = Math.floor(sec / 60);
     const s = Math.floor(sec % 60);
-    if (ms) {
-      const ml = Math.floor((sec % 1) * 1000);
-      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ml).padStart(3, "0")}`;
-    }
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    const base = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    if (!ms) return base;
+    return `${base}.${String(Math.floor((sec % 1) * 1000)).padStart(3, "0")}`;
+  }
+
+  fmtDuration(sec) {
+    sec = Math.max(0, sec || 0);
+    if (sec < 60) return `${sec.toFixed(1)} s`;
+    const m = Math.floor(sec / 60);
+    return `${m}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
   }
 
   toDB(val) {
     if (val <= 0) return "-inf dB";
-    const db = 20 * Math.log10(val);
-    return db.toFixed(1) + " dB";
-  }
-
-  esc(str) {
-    const d = document.createElement("div");
-    d.textContent = str;
-    return d.innerHTML;
-  }
-
-  showModal(title) {
-    const m = document.getElementById("processing-modal");
-    const t = document.getElementById("processing-title");
-    if (m) m.classList.add("show");
-    if (t) t.textContent = title;
-  }
-
-  hideModal() {
-    document.getElementById("processing-modal")?.classList.remove("show");
+    return (20 * Math.log10(val)).toFixed(1) + " dB";
   }
 
   notify(msg, type = "info") {
+    const host = $("studio-toasts");
+    if (!host) return;
     const el = document.createElement("div");
     el.className = `studio-toast ${type}`;
     el.textContent = msg;
-    document.body.appendChild(el);
-    setTimeout(() => {
-      el.style.animation = "toast-out 0.3s ease forwards";
-      setTimeout(() => el.remove(), 300);
-    }, 3000);
+    host.appendChild(el);
+    while (host.children.length > 4) host.firstChild.remove();
+    setTimeout(
+      () => {
+        el.style.animation = "toast-out 0.3s ease forwards";
+        setTimeout(() => el.remove(), 300);
+      },
+      type === "error" ? 6000 : 3500,
+    );
+  }
+
+  // Stop everything and release hardware when the page goes away.
+  dispose() {
+    this._stopVoices();
+    this.stopMetroTimer();
+    clearInterval(this.metroTimer);
+    if (this.isPlaying) {
+      this.pos = this.position;
+      this.isPlaying = false;
+    }
+    if (this.isRecording) this.teardownRecording();
+    this.recordStream?.getTracks().forEach((t) => t.stop());
+    this.ctx?.suspend?.().catch(() => {});
   }
 }
+
+Object.assign(AudioStudio.prototype, viewMethods, ioMethods);
 
 // Initialize
 document.addEventListener("DOMContentLoaded", () => {
@@ -2591,14 +1933,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ── boot the docking panel system ─────────────────────────────────────
   import("./studio-dock.js").then(() => {
-    const root = document.getElementById("studio-dock-root");
+    const root = $("studio-dock-root");
     if (!root || typeof StudioDock === "undefined") return;
     const panels = {};
     root.querySelectorAll(":scope > .dock-panel").forEach((el) => {
       const id = el.dataset.panel;
       const titles = {
-        tracks: ["Layers", "layers"],
-        mixer: ["Mixer", "sliders"],
+        tracks: ["Tracks", "layers"],
+        mixer: ["Mixer", "sliders-vertical"],
         effects: ["Effects", "sparkles"],
         export: ["Export", "download"],
         visualizer: ["Analyzer", "activity"],
@@ -2611,14 +1953,18 @@ document.addEventListener("DOMContentLoaded", () => {
       window.studioDock = new StudioDock(root, panels, {
         storageKey: "sbs-audio-studio-layout-v1",
       });
-      // panel geometry changed → canvases must re-measure
-      root.addEventListener("docklayout", () => {
-        window.studio?.drawTrackCanvases();
-        window.dispatchEvent(new Event("resize"));
+      // panel geometry changed: canvases must re-measure
+      root.addEventListener("docklayout", (e) => {
+        const studio = window.studio;
+        if (!studio) return;
+        // a full re-dock (not a splitter drag) can detach panels: refresh their content
+        if (e.detail && e.detail.dock) {
+          studio.renderMixer();
+          studio.renderTracks();
+        }
+        studio.relayout();
       });
-      document
-        .getElementById("layout-reset-btn")
-        ?.addEventListener("click", () => window.studioDock.resetLayout());
+      $("layout-reset-btn")?.addEventListener("click", () => window.studioDock.resetLayout());
     } catch (e) {
       console.error("Dock init failed:", e);
     }

@@ -23,17 +23,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Fullscreen presenter timer with overtime counting, a time-up buzzer and Talk / Q&A segment sequences."
+      content="Fullscreen presenter timer that counts past zero, with a time-up buzzer, Pomodoro and talk then Q&A sequences, laps and saved presets."
     />
     <link
       rel="canonical"
       href="https://shuvam-banerji-seal.github.io/pages/tools/fullscreen-timer.html"
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Fullscreen Timer - SBS Tools" />
+    <meta property="og:title" content="Fullscreen timer - SBS Tools" />
     <meta
       property="og:description"
-      content="Presenter timer with negative overtime tracking, buzzer and Talk / Q&A sequences."
+      content="Presenter timer that counts past zero, with a buzzer, Pomodoro and talk then Q&A sequences."
     />
     <meta
       property="og:url"
@@ -44,17 +44,17 @@
       content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Fullscreen Timer - SBS Tools" />
+    <meta name="twitter:title" content="Fullscreen timer - SBS Tools" />
     <meta
       name="twitter:description"
-      content="Presenter timer with negative overtime tracking, buzzer and Talk / Q&A sequences."
+      content="Presenter timer that counts past zero, with a buzzer, Pomodoro and talk then Q&A sequences."
     />
     <meta
       name="twitter:image"
       content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
     />
     <meta name="robots" content="index, follow" />
-    <title>Fullscreen Timer - SBS Tools</title>
+    <title>Fullscreen timer - SBS Tools</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <script
       defer
@@ -78,17 +78,30 @@
     <div id="navbar-container"></div>
     <script type="module" src="../../assets/js/navbar.js"></script>
 
-    <main class="tool-page ft-page">
+    <main class="tool-page ft-page" id="ft-main">
       <div class="tool-container">
         <div class="tool-header">
-          <h1><i data-lucide="timer"></i> Fullscreen Timer</h1>
+          <h1>Fullscreen timer</h1>
           <p>
-            Presenter timer with negative overtime, a time-up buzzer and
-            Talk&nbsp;&rarr;&nbsp;Q&amp;A sequences
+            A presenter timer that keeps counting after zero, sounds a buzzer
+            at time-up and runs sequences such as talk, then Q&amp;A. Your
+            sequence and settings are saved in this browser.
           </p>
         </div>
 
-        <div class="tool-card ft-setup" id="ft-setup">
+        <div class="ft-resume" id="ft-resume" role="status" hidden>
+          <p class="ft-resume-text" id="ft-resume-text"></p>
+          <div class="ft-resume-actions">
+            <button class="btn btn-primary" id="ft-resume-btn" type="button">
+              Resume timer
+            </button>
+            <button class="btn" id="ft-discard-btn" type="button">
+              Discard
+            </button>
+          </div>
+        </div>
+
+        <div class="ft-setup" id="ft-setup">
           <div class="ft-grid">
             <section aria-labelledby="ft-seq-title">
               <h2 class="ft-block-title" id="ft-seq-title">Sequence</h2>
@@ -103,75 +116,148 @@
                 <span>#</span>
                 <span>Label</span>
                 <span>Duration</span>
-                <span>Actions</span>
+                <span></span>
               </div>
               <div class="ft-seg-list" id="ft-seg-list"></div>
 
               <div class="ft-add-row">
                 <button
-                  class="tool-btn tool-btn-secondary"
+                  class="btn"
                   id="ft-add-seg"
                   type="button"
                   title="Add a segment"
                 >
                   <i data-lucide="plus" aria-hidden="true"></i> Add segment
                 </button>
+                <form class="ft-save" id="ft-save-form">
+                  <label class="ft-sr" for="ft-preset-name">Preset name</label>
+                  <input
+                    id="ft-preset-name"
+                    type="text"
+                    maxlength="40"
+                    placeholder="Name this sequence"
+                    autocomplete="off"
+                  />
+                  <button class="btn" type="submit">Save as preset</button>
+                </form>
               </div>
 
               <p class="ft-help">
-                Durations accept <code>15</code> (minutes),
-                <code>15:00</code> or <code>0:06</code>. Keyboard:
-                <kbd>Space</kbd> start/pause, <kbd>N</kbd> next,
-                <kbd>B</kbd> previous, <kbd>R</kbd> reset,
-                <kbd>S</kbd> countdown/stopwatch, <kbd>F</kbd> fullscreen,
-                <kbd>M</kbd> mute, <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> adjust
-                the selected segment (&plusmn;1&nbsp;min, <kbd>Shift</kbd> for
-                &plusmn;10&nbsp;s).
+                Type a duration as <code>15</code> (minutes), <code>15:00</code>
+                or <code>0:06</code>. Use <kbd>&uarr;</kbd>/<kbd>&darr;</kbd> in
+                a duration box to change it by a minute (<kbd>Shift</kbd> for
+                10&nbsp;seconds).
               </p>
+
+              <details class="ft-keys">
+                <summary>Keyboard shortcuts while the timer runs</summary>
+                <dl>
+                  <dt><kbd>Space</kbd></dt>
+                  <dd>Start or pause</dd>
+                  <dt><kbd>N</kbd> / <kbd>B</kbd></dt>
+                  <dd>Next or previous segment</dd>
+                  <dt><kbd>R</kbd></dt>
+                  <dd>Reset the current segment</dd>
+                  <dt><kbd>L</kbd></dt>
+                  <dd>Record a lap</dd>
+                  <dt><kbd>+</kbd> / <kbd>-</kbd></dt>
+                  <dd>Add or remove a minute</dd>
+                  <dt><kbd>&uarr;</kbd> / <kbd>&darr;</kbd></dt>
+                  <dd>Add or remove a minute (<kbd>Shift</kbd> for 10 s)</dd>
+                  <dt><kbd>S</kbd></dt>
+                  <dd>Switch between countdown and stopwatch</dd>
+                  <dt><kbd>F</kbd></dt>
+                  <dd>Fullscreen</dd>
+                  <dt><kbd>M</kbd></dt>
+                  <dd>Mute or unmute the buzzer</dd>
+                  <dt><kbd>Esc</kbd></dt>
+                  <dd>Leave the timer</dd>
+                </dl>
+              </details>
             </section>
 
             <aside aria-labelledby="ft-opts-title">
               <h2 class="ft-block-title" id="ft-opts-title">Options</h2>
 
-              <label class="ft-option" for="ft-opt-sound">
-                <input type="checkbox" id="ft-opt-sound" checked />
-                <span class="ft-option-text">
-                  <span class="ft-option-label">Time-up buzzer</span>
-                  <span class="ft-option-hint"
-                    >Three-beep alarm when a segment hits zero (synth, no
-                    download).</span
-                  >
-                </span>
-              </label>
+              <div class="ft-options">
+                <label class="ft-option" for="ft-opt-sound">
+                  <input type="checkbox" id="ft-opt-sound" checked />
+                  <span class="ft-option-text">
+                    <span class="ft-option-label">Time-up buzzer</span>
+                    <span class="ft-option-hint"
+                      >Three beeps when a segment reaches zero. Generated in
+                      the browser, nothing to download.</span
+                    >
+                  </span>
+                </label>
 
-              <label class="ft-option" for="ft-opt-ticks">
-                <input type="checkbox" id="ft-opt-ticks" checked />
-                <span class="ft-option-text">
-                  <span class="ft-option-label">Final 10-second ticks</span>
-                  <span class="ft-option-hint"
-                    >Quiet blips and an amber clock in the last 10
-                    seconds.</span
-                  >
-                </span>
-              </label>
+                <label class="ft-option" for="ft-opt-ticks">
+                  <input type="checkbox" id="ft-opt-ticks" checked />
+                  <span class="ft-option-text">
+                    <span class="ft-option-label">Final 10-second ticks</span>
+                    <span class="ft-option-hint"
+                      >A quiet tick each second in the last 10 seconds.</span
+                    >
+                  </span>
+                </label>
 
-              <label class="ft-option" for="ft-opt-auto">
-                <input type="checkbox" id="ft-opt-auto" />
-                <span class="ft-option-text">
-                  <span class="ft-option-label">Auto-advance segments</span>
-                  <span class="ft-option-hint"
-                    >Jump to the next segment at zero. Leave off to keep
-                    displaying the negative overtime timer.</span
-                  >
-                </span>
-              </label>
+                <label class="ft-option" for="ft-opt-auto">
+                  <input type="checkbox" id="ft-opt-auto" />
+                  <span class="ft-option-text">
+                    <span class="ft-option-label">Auto-advance segments</span>
+                    <span class="ft-option-hint"
+                      >Move to the next segment at zero. Leave this off to keep
+                      showing the negative overtime clock.</span
+                    >
+                  </span>
+                </label>
+
+                <label class="ft-option" for="ft-opt-loop">
+                  <input type="checkbox" id="ft-opt-loop" />
+                  <span class="ft-option-text">
+                    <span class="ft-option-label">Repeat the sequence</span>
+                    <span class="ft-option-hint"
+                      >After the last segment, start again from the first.
+                      Needs auto-advance (for example Pomodoro cycles).</span
+                    >
+                  </span>
+                </label>
+
+                <div class="ft-field">
+                  <label for="ft-opt-warn">Warning colour starts at</label>
+                  <select id="ft-opt-warn">
+                    <option value="10">10 seconds left</option>
+                    <option value="30">30 seconds left</option>
+                    <option value="60">1 minute left</option>
+                    <option value="120">2 minutes left</option>
+                    <option value="300">5 minutes left</option>
+                  </select>
+                </div>
+
+                <div class="ft-field">
+                  <label for="ft-opt-volume">Buzzer volume</label>
+                  <div class="ft-field-row">
+                    <input
+                      type="range"
+                      id="ft-opt-volume"
+                      min="0"
+                      max="100"
+                      step="5"
+                      value="90"
+                    />
+                    <button class="btn" id="ft-test-sound" type="button">
+                      Play test beeps
+                    </button>
+                  </div>
+                </div>
+              </div>
 
               <div class="ft-summary" id="ft-summary"></div>
 
               <button class="ft-launch" id="ft-start" type="button">
                 <i data-lucide="play" aria-hidden="true"></i> Start timer
               </button>
-              <p class="ft-status" id="ft-status"></p>
+              <p class="ft-status" id="ft-status" role="status"></p>
             </aside>
           </div>
         </div>
@@ -179,7 +265,14 @@
     </main>
 
     <!-- Presenter stage -->
-    <div class="ft-stage" id="ft-stage" hidden>
+    <div
+      class="ft-stage"
+      id="ft-stage"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Presenter timer"
+      hidden
+    >
       <div class="ft-stage-head">
         <p class="ft-seg-name" id="ft-seg-name">Talk</p>
         <p class="ft-seg-index" id="ft-seg-index">Segment 1 of 2</p>
@@ -199,7 +292,17 @@
         >
           <div class="ft-progress-bar" id="ft-progress-bar"></div>
         </div>
+        <p class="ft-ends" id="ft-ends"></p>
         <p class="ft-next" id="ft-next-label"></p>
+        <div class="ft-laps" id="ft-laps" hidden>
+          <div class="ft-laps-head">
+            <span>Laps</span>
+            <button class="ft-link" id="ft-copy-laps" type="button">
+              Copy laps
+            </button>
+          </div>
+          <ol class="ft-lap-list" id="ft-lap-list"></ol>
+        </div>
       </div>
 
       <div class="ft-controls">
@@ -241,6 +344,33 @@
         </button>
         <button
           class="ft-ctl"
+          id="ft-minus-btn"
+          type="button"
+          title="Remove one minute (-)"
+          aria-label="Remove one minute (-)"
+        >
+          <i data-lucide="minus" aria-hidden="true"></i><span>1 min</span>
+        </button>
+        <button
+          class="ft-ctl"
+          id="ft-plus-btn"
+          type="button"
+          title="Add one minute (+)"
+          aria-label="Add one minute (+)"
+        >
+          <i data-lucide="plus" aria-hidden="true"></i><span>1 min</span>
+        </button>
+        <button
+          class="ft-ctl"
+          id="ft-lap-btn"
+          type="button"
+          title="Record a lap (L)"
+          aria-label="Record a lap (L)"
+        >
+          <i data-lucide="flag" aria-hidden="true"></i><span>Lap</span>
+        </button>
+        <button
+          class="ft-ctl"
           id="ft-mode-btn"
           type="button"
           title="Countdown (S)"
@@ -271,8 +401,8 @@
           class="ft-ctl"
           id="ft-exit-btn"
           type="button"
-          title="Exit the timer (Esc)"
-          aria-label="Exit the timer (Esc)"
+          title="Leave the timer (Esc)"
+          aria-label="Leave the timer (Esc)"
         >
           <i data-lucide="x" aria-hidden="true"></i><span>Exit</span>
         </button>

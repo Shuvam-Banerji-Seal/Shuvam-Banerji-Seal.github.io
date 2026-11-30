@@ -23,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Professional web-based DAW with real-time waveform recording, multi-track editing, effects chain, and multi-format export"
+      content="Multitrack audio recorder and editor in the browser. Record from a microphone, cut and mix tracks, add effects and export WAV, FLAC, MP3 or AIFF. Audio stays on your device."
     />
     <link
       rel="canonical"
@@ -33,7 +33,7 @@
     <meta property="og:title" content="Audio Studio - SBS Tools" />
     <meta
       property="og:description"
-      content="Professional web-based DAW with real-time waveform recording, multi-track editing, effects chain, and multi-format export."
+      content="Multitrack audio recorder and editor in the browser. Record from a microphone, cut and mix tracks, add effects and export WAV, FLAC, MP3 or AIFF. Audio stays on your device."
     />
     <meta
       property="og:url"
@@ -47,7 +47,7 @@
     <meta name="twitter:title" content="Audio Studio - SBS Tools" />
     <meta
       name="twitter:description"
-      content="Professional web-based DAW with real-time waveform recording, multi-track editing, effects chain, and multi-format export."
+      content="Multitrack audio recorder and editor in the browser. Record from a microphone, cut and mix tracks, add effects and export WAV, FLAC, MP3 or AIFF. Audio stays on your device."
     />
     <meta
       name="twitter:image"
@@ -79,6 +79,7 @@
     <script type="module" src="../../assets/js/navbar.js"></script>
 
     <main class="tool-page audio-studio">
+      <h1 class="sr-only">Audio Studio</h1>
       <div class="studio-container" id="studio-container">
         <!-- ═══ FIXED TRANSPORT BAR (industry-standard: transport stays put) ═══ -->
         <div class="studio-topbar">
@@ -169,7 +170,7 @@
                 <button
                   class="transport-btn sm"
                   id="zoom-out-btn"
-                  title="Zoom Out (-)"
+                  title="Zoom out (-)"
                   aria-label="Zoom out"
                 >
                   <i data-lucide="zoom-out"></i>
@@ -177,19 +178,28 @@
                 <input
                   type="range"
                   id="zoom-slider"
-                  min="2"
+                  min="0"
                   max="100"
-                  value="10"
+                  step="0.5"
+                  value="43.5"
                   class="zoom-slider"
                   aria-label="Zoom level"
                 />
                 <button
                   class="transport-btn sm"
                   id="zoom-in-btn"
-                  title="Zoom In (+)"
+                  title="Zoom in (+)"
                   aria-label="Zoom in"
                 >
                   <i data-lucide="zoom-in"></i>
+                </button>
+                <button
+                  class="transport-btn sm"
+                  id="zoom-fit-btn"
+                  title="Zoom to fit project (F), or to selection if there is one"
+                  aria-label="Zoom to fit"
+                >
+                  <i data-lucide="scan-line"></i>
                 </button>
               </div>
               <div class="bpm-control">
@@ -211,6 +221,14 @@
               >
                 <i data-lucide="layout-template"></i>
               </button>
+              <button
+                class="transport-btn sm"
+                id="help-btn"
+                title="Keyboard shortcuts (?)"
+                aria-label="Keyboard shortcuts"
+              >
+                <i data-lucide="keyboard"></i>
+              </button>
             </div>
           </div>
         </div>
@@ -228,8 +246,8 @@
                 <button
                   class="icon-btn accent"
                   id="add-track-btn"
-                  title="Add empty track"
-                  aria-label="Add track"
+                  title="Add an empty track"
+                  aria-label="Add empty track"
                 >
                   <i data-lucide="plus"></i>
                 </button>
@@ -249,21 +267,69 @@
                   hidden
                 />
               </div>
-              <div class="tracks-toolbar-hint">
-                drag headers to reorder · double-click a name to rename
+              <div class="tracks-toolbar-group input-group">
+                <label class="sr-only" for="input-device-select"
+                  >Microphone</label
+                >
+                <select id="input-device-select" class="input-select">
+                  <option value="">Default microphone</option>
+                </select>
+                <label class="toolbar-check" title="Turn off echo cancellation, noise suppression and automatic gain">
+                  <input type="checkbox" id="raw-input-toggle" checked />
+                  <span>Raw input</span>
+                </label>
+                <label class="toolbar-check" title="Play the existing tracks while recording (use headphones)">
+                  <input type="checkbox" id="overdub-toggle" />
+                  <span>Play along</span>
+                </label>
               </div>
             </div>
 
+            <div class="studio-alert" id="studio-alert" role="alert" hidden>
+              <span id="studio-alert-text"></span>
+              <button
+                class="studio-alert-close"
+                id="studio-alert-close"
+                type="button"
+                aria-label="Dismiss message"
+              >
+                <i data-lucide="x"></i>
+              </button>
+            </div>
+
+            <div class="rec-banner" id="rec-banner" hidden>
+              <span class="rec-dot" aria-hidden="true"></span>
+              <span class="rec-label">Recording</span>
+              <span class="rec-time" id="rec-time">00:00.0</span>
+              <span class="rec-meter" aria-hidden="true"
+                ><span class="rec-meter-fill" id="rec-meter-fill"></span
+              ></span>
+              <button class="rec-stop" id="rec-stop-btn" type="button">
+                Stop and keep take
+              </button>
+            </div>
+
             <div class="lanes-wrap" id="lanes-wrap">
-              <div class="lanes-scroll" id="lanes-scroll">
+              <div
+                class="lanes-scroll"
+                id="lanes-scroll"
+                role="region"
+                aria-label="Timeline"
+                tabindex="0"
+              >
                 <div class="lanes-inner" id="lanes-inner">
-                  <div
-                    class="time-ruler"
-                    id="time-ruler"
-                    aria-hidden="true"
-                  ></div>
+                  <div class="time-ruler" id="time-ruler" aria-hidden="true">
+                    <div class="ruler-corner" id="ruler-corner"></div>
+                    <div class="ruler-ticks" id="ruler-ticks"></div>
+                    <div class="loop-bar" id="loop-bar" hidden></div>
+                  </div>
                   <div class="lanes-body">
-                    <div class="track-list" id="track-list"></div>
+                    <div
+                      class="track-list"
+                      id="track-list"
+                      role="group"
+                      aria-label="Tracks"
+                    ></div>
                     <div
                       class="track-canvas-container"
                       id="track-canvas-container"
@@ -287,6 +353,26 @@
                     id="markers-layer"
                     aria-hidden="true"
                   ></div>
+                </div>
+              </div>
+              <div class="lanes-empty" id="lanes-empty">
+                <i data-lucide="audio-waveform" aria-hidden="true"></i>
+                <p class="lanes-empty-title">No tracks yet</p>
+                <p class="lanes-empty-hint">
+                  Import audio, record from a microphone or start with an
+                  empty track. You can also drop audio files anywhere on the
+                  studio.
+                </p>
+                <div class="lanes-empty-actions">
+                  <button class="export-btn" id="empty-import-btn" type="button">
+                    <i data-lucide="upload"></i> Import audio
+                  </button>
+                  <button class="ghost-btn" id="empty-record-btn" type="button">
+                    <i data-lucide="mic"></i> Record
+                  </button>
+                  <button class="ghost-btn" id="empty-add-btn" type="button">
+                    <i data-lucide="plus"></i> Add empty track
+                  </button>
                 </div>
               </div>
             </div>
@@ -426,8 +512,8 @@
                 <button
                   class="toolbar-btn"
                   id="normalize-btn"
-                  title="Normalize"
-                  aria-label="Normalize"
+                  title="Normalise to -1 dBFS (selection or whole track)"
+                  aria-label="Normalise"
                 >
                   <i data-lucide="activity"></i>
                 </button>
@@ -448,26 +534,27 @@
                 <button
                   class="toolbar-btn"
                   id="reverse-btn"
-                  title="Reverse track"
-                  aria-label="Reverse track"
+                  title="Reverse selection (or whole track)"
+                  aria-label="Reverse"
                 >
                   <i data-lucide="rewind"></i>
                 </button>
                 <button
                   class="toolbar-btn"
                   id="stripsilence-btn"
-                  title="Strip silence (below −50 dB, 300 ms+)"
+                  title="Strip silence (below -50 dB, 300 ms or longer)"
                   aria-label="Strip silence"
                 >
                   <i data-lucide="volume-x"></i>
                 </button>
                 <button
-                  class="toolbar-btn"
+                  class="toolbar-btn wide"
                   id="speed-btn"
-                  title="Cycle playback speed (0.5× 0.75× 1× 1.25× 1.5× 2×)"
-                  aria-label="Playback speed"
+                  title="Cycle playback speed (0.5, 0.75, 1, 1.25, 1.5, 2 times)"
+                  aria-label="Playback speed: 1 times. Press to change."
                 >
                   <i data-lucide="gauge"></i>
+                  <span id="speed-label">1×</span>
                 </button>
               </div>
             </div>
@@ -486,12 +573,23 @@
                 </div>
                 <div class="channel-meter" aria-hidden="true">
                   <div class="meter-track">
-                    <div class="meter-fill" id="master-meter-l"></div>
+                    <div class="meter-cover" id="master-meter-l"></div>
+                    <div class="meter-peak" id="master-peak-l"></div>
                   </div>
                   <div class="meter-track">
-                    <div class="meter-fill" id="master-meter-r"></div>
+                    <div class="meter-cover" id="master-meter-r"></div>
+                    <div class="meter-peak" id="master-peak-r"></div>
                   </div>
                 </div>
+                <button
+                  class="clip-led"
+                  id="master-clip"
+                  type="button"
+                  title="Lights up when the output reaches 0 dBFS. Click to clear."
+                  aria-label="Clip indicator, off. Press to clear."
+                >
+                  clip
+                </button>
                 <input
                   type="range"
                   id="master-volume"
@@ -502,6 +600,9 @@
                   aria-label="Master volume"
                 />
                 <div class="volume-db" id="master-volume-db">0.0 dB</div>
+                <div class="volume-db peak-readout" id="master-peak-db" title="Highest output peak since the last clear">
+                  peak -inf
+                </div>
               </div>
               <div class="mixer-channels" id="mixer-channels"></div>
             </div>
@@ -548,7 +649,7 @@
               </button>
               <button
                 class="effect-tab"
-                data-effect="noisegate"
+                data-effect="gate"
                 role="tab"
                 aria-selected="false"
               >
@@ -565,6 +666,11 @@
             </div>
 
             <div class="effects-content">
+              <p class="effects-note">
+                Effects act on the master mix, in this order: gate, EQ,
+                compressor, reverb, delay, limiter. Export uses the same
+                settings.
+              </p>
               <div class="effect-panel active" id="eq-panel">
                 <div class="effect-toggle-row">
                   <span class="effect-label">Parametric EQ</span>
@@ -572,7 +678,8 @@
                     class="effect-toggle-btn"
                     data-effect="eq"
                     aria-pressed="false"
-                    title="Enable/Disable EQ"
+                    aria-label="EQ on"
+                    title="Turn EQ on or off"
                   >
                     <span class="toggle-track"
                       ><span class="toggle-thumb"></span
@@ -694,8 +801,8 @@
                 <div class="eq-presets">
                   <select id="eq-preset" aria-label="EQ preset">
                     <option value="flat">Flat</option>
-                    <option value="bass-boost">Bass Boost</option>
-                    <option value="treble-boost">Treble Boost</option>
+                    <option value="bass-boost">Bass boost</option>
+                    <option value="treble-boost">Treble boost</option>
                     <option value="vocal">Vocal</option>
                     <option value="podcast">Podcast</option>
                   </select>
@@ -704,18 +811,26 @@
 
               <div class="effect-panel" id="compressor-panel">
                 <div class="effect-toggle-row">
-                  <span class="effect-label">Dynamics Compressor</span>
+                  <span class="effect-label">Compressor</span>
                   <button
                     class="effect-toggle-btn"
                     data-effect="compressor"
                     aria-pressed="false"
-                    title="Enable/Disable Compressor"
+                    aria-label="Compressor on"
+                    title="Turn Compressor on or off"
                   >
                     <span class="toggle-track"
                       ><span class="toggle-thumb"></span
                     ></span>
                     <span class="toggle-label">OFF</span>
                   </button>
+                </div>
+                <div class="comp-reduction" aria-hidden="true">
+                  <span class="comp-reduction-label">Gain reduction</span>
+                  <span class="comp-reduction-track"
+                    ><span class="comp-reduction-fill" id="comp-reduction-fill"></span
+                  ></span>
+                  <span class="comp-reduction-val" id="comp-reduction-val">0.0 dB</span>
                 </div>
                 <div class="comp-controls">
                   <div class="control-group">
@@ -759,7 +874,7 @@
                     /><span class="val" id="comp-release-val">250 ms</span>
                   </div>
                   <div class="control-group">
-                    <label for="comp-gain">Makeup Gain</label
+                    <label for="comp-gain">Makeup gain</label
                     ><input
                       type="range"
                       id="comp-gain"
@@ -773,12 +888,13 @@
 
               <div class="effect-panel" id="reverb-panel">
                 <div class="effect-toggle-row">
-                  <span class="effect-label">Convolution Reverb</span>
+                  <span class="effect-label">Reverb</span>
                   <button
                     class="effect-toggle-btn"
                     data-effect="reverb"
                     aria-pressed="false"
-                    title="Enable/Disable Reverb"
+                    aria-label="Reverb on"
+                    title="Turn Reverb on or off"
                   >
                     <span class="toggle-track"
                       ><span class="toggle-thumb"></span
@@ -788,7 +904,7 @@
                 </div>
                 <div class="reverb-controls">
                   <div class="control-group">
-                    <label for="reverb-size">Room Size</label
+                    <label for="reverb-size">Room size</label
                     ><input
                       type="range"
                       id="reverb-size"
@@ -808,7 +924,7 @@
                     /><span class="val" id="reverb-damping-val">50%</span>
                   </div>
                   <div class="control-group">
-                    <label for="reverb-mix">Wet/Dry</label
+                    <label for="reverb-mix">Wet / dry</label
                     ><input
                       type="range"
                       id="reverb-mix"
@@ -827,7 +943,8 @@
                     class="effect-toggle-btn"
                     data-effect="delay"
                     aria-pressed="false"
-                    title="Enable/Disable Delay"
+                    aria-label="Delay on"
+                    title="Turn Delay on or off"
                   >
                     <span class="toggle-track"
                       ><span class="toggle-thumb"></span
@@ -869,14 +986,15 @@
                 </div>
               </div>
 
-              <div class="effect-panel" id="noisegate-panel">
+              <div class="effect-panel" id="gate-panel">
                 <div class="effect-toggle-row">
                   <span class="effect-label">Noise Gate</span>
                   <button
                     class="effect-toggle-btn"
-                    data-effect="noisegate"
+                    data-effect="gate"
                     aria-pressed="false"
-                    title="Enable/Disable Noise Gate"
+                    aria-label="Noise Gate on"
+                    title="Turn Noise Gate on or off"
                   >
                     <span class="toggle-track"
                       ><span class="toggle-thumb"></span
@@ -930,12 +1048,13 @@
 
               <div class="effect-panel" id="limiter-panel">
                 <div class="effect-toggle-row">
-                  <span class="effect-label">Brickwall Limiter</span>
+                  <span class="effect-label">Limiter</span>
                   <button
                     class="effect-toggle-btn"
                     data-effect="limiter"
                     aria-pressed="false"
-                    title="Enable/Disable Limiter"
+                    aria-label="Limiter on"
+                    title="Turn Limiter on or off"
                   >
                     <span class="toggle-track"
                       ><span class="toggle-thumb"></span
@@ -966,7 +1085,7 @@
                     /><span class="val" id="limit-release-val">100 ms</span>
                   </div>
                   <div class="control-group">
-                    <label for="limit-gain">Input Gain</label
+                    <label for="limit-gain">Input gain</label
                     ><input
                       type="range"
                       id="limit-gain"
@@ -977,22 +1096,43 @@
                   </div>
                 </div>
               </div>
+              <button
+                class="effect-reset"
+                id="fx-reset-btn"
+                type="button"
+                title="Turn every effect off and restore default settings"
+              >
+                Reset all effects
+              </button>
             </div>
           </section>
 
           <!-- ── EXPORT PANEL ── -->
           <section class="dock-panel" data-panel="export" id="panel-export">
             <div class="export-body">
+              <p class="export-summary" id="export-summary">No tracks to export yet.</p>
               <div class="export-field">
                 <label for="export-format">Format</label>
                 <select id="export-format">
                   <option value="wav16">WAV 16-bit</option>
                   <option value="wav24">WAV 24-bit</option>
-                  <option value="wav32">WAV 32-bit Float</option>
-                  <option value="flac">FLAC</option>
-                  <option value="ogg">OGG Vorbis</option>
+                  <option value="wav32">WAV 32-bit float</option>
+                  <option value="flac16">FLAC 16-bit</option>
+                  <option value="flac24">FLAC 24-bit</option>
                   <option value="mp3">MP3</option>
-                  <option value="aiff">AIFF</option>
+                  <option value="aiff">AIFF 16-bit</option>
+                  <option value="aiff24">AIFF 24-bit</option>
+                  <option value="webm">WebM Opus (real time)</option>
+                  <option value="ogg">OGG Opus (real time)</option>
+                </select>
+              </div>
+              <div class="export-field" id="export-bitrate-field" hidden>
+                <label for="export-bitrate">MP3 bitrate</label>
+                <select id="export-bitrate">
+                  <option value="128">128 kbps</option>
+                  <option value="192" selected>192 kbps</option>
+                  <option value="256">256 kbps</option>
+                  <option value="320">320 kbps</option>
                 </select>
               </div>
               <div class="export-field">
@@ -1003,12 +1143,24 @@
                   <option value="96000">96 kHz</option>
                 </select>
               </div>
+              <div class="export-field">
+                <label for="export-range">Range</label>
+                <select id="export-range">
+                  <option value="mix">Whole project</option>
+                  <option value="selection">Selection only</option>
+                </select>
+              </div>
+              <label class="toolbar-check export-check">
+                <input type="checkbox" id="export-normalize" />
+                <span>Normalise the result to -1 dBFS</span>
+              </label>
               <button class="export-btn" id="export-btn">
                 <i data-lucide="download"></i> Render and export
               </button>
               <p class="export-hint">
-                Exports the audible mix (solo/mute respected). Ctrl+S works
-                anywhere.
+                Exports what you hear: track volume, pan, mute and solo, the
+                master fader and the effects. Reverb and delay tails are
+                included. Ctrl+S exports from anywhere.
               </p>
             </div>
           </section>
@@ -1017,12 +1169,13 @@
         <!-- ═══ FIXED STATUS BAR ═══ -->
         <div class="studio-statusbar" id="studio-statusbar">
           <div class="status-hints">
-            <kbd>Space</kbd> play <kbd>R</kbd> rec <kbd>S</kbd> snap
-            <kbd>Ctrl+Z</kbd> undo <kbd>dbl-click</kbd> maximize panel
+            <kbd>Space</kbd> play <kbd>R</kbd> record <kbd>?</kbd> all shortcuts
           </div>
           <div class="status-selection" id="status-selection">no selection</div>
           <div class="status-project" id="status-project">
-            <span id="status-zoom">100%</span>
+            <span id="status-zoom">100 px/s</span>
+            <span class="status-sep">·</span>
+            <span id="status-speed">1× speed</span>
             <span class="status-sep">·</span>
             <span id="status-sr">no audio</span>
             <span class="status-sep">·</span>
@@ -1034,19 +1187,100 @@
       </div>
     </main>
 
-    <!-- Processing Modal -->
+    <!-- Processing dialog (export, long edits) -->
     <div class="modal" id="processing-modal">
-      <div class="modal-content">
-        <div class="modal-icon">
-          <i data-lucide="loader-2" class="spin"></i>
-        </div>
-        <h3 id="processing-title">Processing...</h3>
-        <div class="progress-bar">
+      <div
+        class="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="processing-title"
+        aria-describedby="processing-status"
+        tabindex="-1"
+        id="processing-dialog"
+      >
+        <h3 id="processing-title">Exporting</h3>
+        <div
+          class="progress-bar"
+          role="progressbar"
+          aria-label="Export progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          id="processing-bar"
+        >
           <div class="progress-fill" id="processing-progress"></div>
         </div>
-        <p id="processing-status">Please wait...</p>
+        <p id="processing-status" aria-live="polite">Preparing</p>
+        <button class="ghost-btn" id="processing-cancel" type="button">
+          Cancel
+        </button>
       </div>
     </div>
+
+    <!-- Keyboard shortcuts -->
+    <div class="modal" id="help-modal">
+      <div
+        class="modal-content help-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="help-title"
+        tabindex="-1"
+        id="help-dialog"
+      >
+        <h3 id="help-title">Keyboard shortcuts</h3>
+        <div class="help-grid">
+          <div>
+            <h4>Transport</h4>
+            <dl>
+              <dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Stop, return to start</dd>
+              <dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>Jump to start or end</dd>
+              <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Move playhead 0.1 s (<kbd>Shift</kbd> 1 s)</dd>
+              <dt><kbd>R</kbd></dt><dd>Record or stop</dd>
+              <dt><kbd>L</kbd></dt><dd>Loop selection or project</dd>
+              <dt><kbd>T</kbd></dt><dd>Metronome</dd>
+              <dt><kbd>M</kbd></dt><dd>Add marker</dd>
+              <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Previous or next marker</dd>
+            </dl>
+          </div>
+          <div>
+            <h4>Editing</h4>
+            <dl>
+              <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
+              <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd>
+              <dt><kbd>Ctrl</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd></dt><dd>Cut, copy, paste</dd>
+              <dt><kbd>Ctrl</kbd> <kbd>A</kbd></dt><dd>Select the whole project</dd>
+              <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Set selection start or end at the playhead</dd>
+              <dt><kbd>Del</kbd></dt><dd>Delete the selection</dd>
+              <dt><kbd>D</kbd></dt><dd>Duplicate the selected track</dd>
+              <dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Export</dd>
+            </dl>
+          </div>
+          <div>
+            <h4>View and tracks</h4>
+            <dl>
+              <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom in or out</dd>
+              <dt><kbd>F</kbd></dt><dd>Zoom to fit (selection if there is one)</dd>
+              <dt><kbd>S</kbd></dt><dd>Snap to the beat grid</dd>
+              <dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Select a track (focus its header)</dd>
+              <dt><kbd>Alt</kbd> <kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Move the track up or down</dd>
+              <dt><kbd>Enter</kbd></dt><dd>Rename the focused track</dd>
+              <dt><kbd>?</kbd></dt><dd>This list</dd>
+            </dl>
+          </div>
+        </div>
+        <button class="export-btn help-close" id="help-close" type="button">
+          Close
+        </button>
+      </div>
+    </div>
+
+    <div
+      class="studio-toasts"
+      id="studio-toasts"
+      role="status"
+      aria-live="polite"
+    ></div>
 
     <script type="module" src="../../assets/js/audio-studio.js"></script>
     <script>
