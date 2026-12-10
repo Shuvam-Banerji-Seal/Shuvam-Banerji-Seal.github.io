@@ -83,8 +83,9 @@
         <div class="tool-header">
           <h1>Image Studio</h1>
           <p>
-            Compress, resize, crop and convert images. Everything runs in this
-            browser tab and nothing is uploaded.
+            Compress, resize, crop, adjust, watermark and convert images, then
+            save them one by one, as a ZIP or as one PDF. Everything runs in
+            this browser tab and nothing is uploaded.
           </p>
         </div>
 
@@ -153,15 +154,23 @@
               </div>
               <div class="im-row">
                 <div class="im-field">
-                  <label for="max-w">Max width (px)</label>
+                  <label for="max-w" id="max-w-label">Max width (px)</label>
                   <input type="number" id="max-w" value="0" min="0" step="100" inputmode="numeric" data-persist />
                 </div>
                 <div class="im-field">
-                  <label for="max-h">Max height (px)</label>
+                  <label for="max-h" id="max-h-label">Max height (px)</label>
                   <input type="number" id="max-h" value="0" min="0" step="100" inputmode="numeric" data-persist />
                 </div>
               </div>
-              <p class="im-hint">0 keeps the original. Images are never enlarged.</p>
+              <div class="im-field">
+                <label for="fit-mode">Fit</label>
+                <select id="fit-mode" data-persist>
+                  <option value="shrink">Shrink to fit, keep the shape</option>
+                  <option value="pad">Exact size, add a border</option>
+                  <option value="cover">Exact size, fill and crop</option>
+                </select>
+              </div>
+              <p class="im-hint" id="fit-hint" aria-live="polite">0 keeps the original. Images are never enlarged.</p>
               <div class="im-field">
                 <label for="crop-ratio">Crop to shape</label>
                 <select id="crop-ratio">
@@ -192,12 +201,97 @@
               <div class="im-checks">
                 <label class="im-check"><input type="checkbox" id="flip-h" /> Flip horizontally</label>
                 <label class="im-check"><input type="checkbox" id="flip-v" /> Flip vertically</label>
-                <label class="im-check"><input type="checkbox" id="grayscale" /> Convert to grayscale</label>
+                <label class="im-check"><input type="checkbox" id="grayscale" /> Black and white</label>
               </div>
               <div class="im-field" id="bg-field">
-                <label for="bg-color">Background for transparent areas</label>
+                <label for="bg-color">Background and border colour</label>
                 <input type="color" id="bg-color" value="#ffffff" data-persist />
-                <p class="im-hint">Used for JPEG, which has no transparency.</p>
+                <p class="im-hint">Fills transparent areas in JPEG, which has no transparency, and the border of an exact size.</p>
+              </div>
+            </fieldset>
+
+            <fieldset class="im-group">
+              <legend>Look</legend>
+              <div class="im-row im-row--end">
+                <div class="im-field">
+                  <label for="look">Style</label>
+                  <select id="look">
+                    <option value="none">Original</option>
+                    <option value="vivid">Vivid</option>
+                    <option value="warm">Warm</option>
+                    <option value="cool">Cool</option>
+                    <option value="fade">Faded</option>
+                    <option value="sepia">Sepia</option>
+                    <option value="noir">Noir</option>
+                    <option value="soft">Soft</option>
+                    <option value="crisp">Crisp</option>
+                    <option value="custom" hidden>Custom</option>
+                  </select>
+                </div>
+                <button type="button" class="btn btn-sm" id="look-reset"><i data-lucide="undo-2"></i> Reset</button>
+              </div>
+              <div class="im-field">
+                <label for="adj-brightness">Brightness <output for="adj-brightness" id="adj-brightness-val">0</output></label>
+                <input type="range" id="adj-brightness" min="-100" max="100" value="0" />
+              </div>
+              <div class="im-field">
+                <label for="adj-contrast">Contrast <output for="adj-contrast" id="adj-contrast-val">0</output></label>
+                <input type="range" id="adj-contrast" min="-100" max="100" value="0" />
+              </div>
+              <div class="im-field">
+                <label for="adj-saturation">Saturation <output for="adj-saturation" id="adj-saturation-val">0</output></label>
+                <input type="range" id="adj-saturation" min="-100" max="100" value="0" />
+              </div>
+              <div class="im-field">
+                <label for="adj-warmth">Warmth <output for="adj-warmth" id="adj-warmth-val">0</output></label>
+                <input type="range" id="adj-warmth" min="-100" max="100" value="0" />
+              </div>
+              <div class="im-row">
+                <div class="im-field">
+                  <label for="adj-blur">Blur <output for="adj-blur" id="adj-blur-val">0</output> px</label>
+                  <input type="range" id="adj-blur" min="0" max="30" value="0" />
+                </div>
+                <div class="im-field">
+                  <label for="adj-sharpen">Sharpen <output for="adj-sharpen" id="adj-sharpen-val">0</output></label>
+                  <input type="range" id="adj-sharpen" min="0" max="100" value="0" />
+                </div>
+              </div>
+              <p class="im-hint">Styles set these sliders, so you can fine-tune any of them.</p>
+            </fieldset>
+
+            <fieldset class="im-group">
+              <legend>Watermark</legend>
+              <div class="im-field">
+                <label for="wm-text">Text</label>
+                <input type="text" id="wm-text" maxlength="80" autocomplete="off" placeholder="Leave empty for none" data-persist />
+              </div>
+              <div class="im-row">
+                <div class="im-field">
+                  <label for="wm-pos">Place</label>
+                  <select id="wm-pos" data-persist>
+                    <option value="bottom-right">Bottom right</option>
+                    <option value="bottom-left">Bottom left</option>
+                    <option value="bottom-centre">Bottom centre</option>
+                    <option value="top-right">Top right</option>
+                    <option value="top-left">Top left</option>
+                    <option value="centre">Centre</option>
+                    <option value="tile">Repeat across</option>
+                  </select>
+                </div>
+                <div class="im-field">
+                  <label for="wm-color">Colour</label>
+                  <input type="color" id="wm-color" value="#ffffff" data-persist />
+                </div>
+              </div>
+              <div class="im-row">
+                <div class="im-field">
+                  <label for="wm-size">Size <output for="wm-size" id="wm-size-val">4</output>%</label>
+                  <input type="range" id="wm-size" min="1" max="20" value="4" data-persist />
+                </div>
+                <div class="im-field">
+                  <label for="wm-opacity">Opacity <output for="wm-opacity" id="wm-opacity-val">60</output>%</label>
+                  <input type="range" id="wm-opacity" min="10" max="100" value="60" data-persist />
+                </div>
               </div>
             </fieldset>
 
@@ -233,6 +327,7 @@
               <button type="button" class="btn btn-primary" id="dl-all-btn">
                 <i data-lucide="download"></i> <span id="dl-all-label">Download all (ZIP)</span>
               </button>
+              <button type="button" class="btn" id="pdf-btn"><i data-lucide="file-text"></i> Save as one PDF</button>
               <button type="button" class="btn" id="clear-btn">Clear all</button>
             </div>
           </div>

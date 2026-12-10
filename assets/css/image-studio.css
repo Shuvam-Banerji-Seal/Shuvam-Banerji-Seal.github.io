@@ -598,3 +598,39 @@
     padding: 14px;
   }
 }
+
+/* ---------- Look, palette ---------- */
+.im-row--end {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+.im-palette {
+  display: flex;
+  gap: 4px;
+}
+.im-swatch {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-s);
+  background: var(--swatch);
+  cursor: copy;
+  transition: transform 0.15s ease;
+}
+.im-swatch:hover {
+  transform: translateY(-2px);
+}
+.im-swatch:focus-visible {
+  outline: 2px solid var(--nitrogen);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .im-swatch {
+    transition: none;
+  }
+  .im-swatch:hover {
+    transform: none;
+  }
+}
