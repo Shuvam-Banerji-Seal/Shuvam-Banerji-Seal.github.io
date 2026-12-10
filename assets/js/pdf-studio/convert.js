@@ -30,6 +30,7 @@ import {
   enableRowDnD,
   moveItem,
   listRow,
+  areaCappedScale,
 } from "./core.js";
 
 // ======================================================================
@@ -164,7 +165,7 @@ export function initToImages() {
           set((100 * i) / list.length, `Page ${list[i]} (${i + 1} of ${list.length})`);
           const page = await pdf.getPage(list[i]);
           const vp1 = page.getViewport({ scale: 1 });
-          const scale = Math.min(scale0, 8000 / Math.max(vp1.width, vp1.height));
+          const scale = areaCappedScale(Math.min(scale0, 8000 / Math.max(vp1.width, vp1.height)), vp1.width, vp1.height);
           const vp = page.getViewport({ scale });
           const canvas = document.createElement("canvas");
           canvas.width = Math.ceil(vp.width);
@@ -176,6 +177,7 @@ export function initToImages() {
           const blob = await canvasBlob(canvas, mime(), fmtSel.value === "png" ? undefined : q);
           canvas.width = canvas.height = 0;
           page.cleanup();
+          check(); // a new file or Cancel while this page rendered
           if (!blob) throw new Error(`Your browser cannot save ${fmtSel.value.toUpperCase()} images.`);
           const o = {
             page: list[i],
@@ -196,6 +198,13 @@ export function initToImages() {
         byId("img-result-title").textContent = "Converted pages";
         zipBtn.disabled = false;
         showResult(result);
+      } catch (e) {
+        // Keep what was already converted usable after a cancel or a failure.
+        if (file === f && outputs.length) {
+          byId("img-result-title").textContent = `Converted ${outputs.length} of ${pages ? pages.length : pdf.numPages} pages`;
+          zipBtn.disabled = false;
+        }
+        throw e;
       } finally {
         pdf.destroy();
       }
@@ -425,6 +434,7 @@ export function initImagesToPdf() {
       }
       set(97, "Saving…");
       const blob = pdfBlob(await pdf.save());
+      check();
       byId("i2p-summary").textContent = plural(snapshot.length, "page") + ".";
       byId("i2p-size").textContent = `File size ${fmtSize(blob.size)}.`;
       const name = `${title ? title.replace(/[\\/:*?"<>|]+/g, "-") : "images"}.pdf`;
@@ -519,6 +529,11 @@ export function initOcr() {
       try {
         const list = pages || Array.from({ length: pdf.numPages }, (_, i) => i + 1);
         total = list.length;
+        let stop = false;
+        signal.addEventListener("abort", () => {
+          stop = true;
+          worker?.terminate();
+        });
         worker = await T.createWorker(lang, 1, {
           logger: (m) => {
             if (m.status === "recognizing text") {
@@ -528,7 +543,10 @@ export function initOcr() {
             }
           },
         });
-        signal.addEventListener("abort", () => worker?.terminate());
+        if (stop) {
+          worker.terminate();
+          throw new Cancelled();
+        }
         const parts = [];
         let confSum = 0;
         for (let i = 0; i < list.length; i++) {
@@ -537,7 +555,7 @@ export function initOcr() {
           set((100 * i) / total, `Rendering page ${list[i]} (${i + 1} of ${total})`);
           const page = await pdf.getPage(list[i]);
           const vp1 = page.getViewport({ scale: 1 });
-          const vp = page.getViewport({ scale: Math.min(scale, 5000 / Math.max(vp1.width, vp1.height)) });
+          const vp = page.getViewport({ scale: areaCappedScale(Math.min(scale, 5000 / Math.max(vp1.width, vp1.height)), vp1.width, vp1.height) });
           const canvas = document.createElement("canvas");
           canvas.width = Math.ceil(vp.width);
           canvas.height = Math.ceil(vp.height);

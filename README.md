@@ -15,11 +15,13 @@ BS-MS student at IISER Kolkata (Chemistry Major, Computer Science Minor). Resear
 - **Music Player** — Spotify-style player with 450+ tracks
 - **Tools Suite** — 13+ browser-based tools:
   - LLM Chat & Studio (OpenAI, Anthropic, Google Gemini, Groq)
-  - PDF Studio (compress, merge, split, rotate, watermark, OCR)
+  - PDF Studio (compress, merge, split, rotate, crop, watermark, sign or stamp, pages per sheet, extract text, OCR, passwords)
+  - Image Studio (batch compress, resize, exact sizes, looks and adjustments, text watermark, colour palette, AVIF, save as one PDF)
   - Audio Studio (multi-track DAW with real-time waveform recording)
   - YouTube Downloader (via cobalt.tools, Y2Mate, SaveFrom)
   - Chemistry tools (equation balancer, pH calculator, molecular visualizer)
   - Research paper finder, unit converter, periodic table
+- **Sound and motion** — Optional ambient music generated live with the Web Audio API (off by default), page transitions, scroll reveals and a molecular field on the home page. The speaker button in the navbar sets music and motion (Vivid, Calm or Off); devices set to reduce motion get Off.
 - **E-Reader** — Document viewer with markdown and math rendering
 - **3D Molecule Viewer** — Interactive molecular visualization
 - **Responsive Design** — Works on desktop, tablet, and mobile

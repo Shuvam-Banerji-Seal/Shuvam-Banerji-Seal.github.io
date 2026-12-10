@@ -18,6 +18,7 @@ import { initCompress } from "./compress.js";
 import { initToImages, initImagesToPdf, initOcr } from "./convert.js";
 import { initMerge, initSplit, initExtract, initReorder, initRotate, initCrop } from "./organise.js";
 import { initWatermark, initPageNumbers, initMetadata, initProtect } from "./edit.js";
+import { initToText, initNup, initSign } from "./extras.js";
 
 const tabs = $$(".mode-btn");
 const panes = $$(".mode-pane");
@@ -32,6 +33,12 @@ const ALIASES = {
   numbers: "pagenumbers",
   password: "protect",
   unlock: "protect",
+  text: "totext",
+  "pdf-to-text": "totext",
+  "n-up": "nup",
+  booklet: "nup",
+  signature: "sign",
+  stamp: "sign",
 };
 
 function activate(id, { focus = false, hash = true, title = true } = {}) {
@@ -96,6 +103,9 @@ bindOutputs();
   initPageNumbers,
   initMetadata,
   initProtect,
+  initToText,
+  initNup,
+  initSign,
 ].forEach((init) => {
   try {
     init();

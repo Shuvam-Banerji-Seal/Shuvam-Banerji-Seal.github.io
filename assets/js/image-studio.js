@@ -1,8 +1,10 @@
 /**
- * Image Studio: batch compress, resize, crop, rotate and convert images in the
- * browser. Files never leave the page. Each file is decoded, drawn on a canvas
- * with the chosen transform, and re-encoded (which also strips EXIF metadata).
+ * Image Studio: batch compress, resize, crop, rotate, adjust, watermark and
+ * convert images in the browser. Files never leave the page. Each file is
+ * decoded, drawn on a canvas with the chosen transform, adjusted in a worker,
+ * and re-encoded (which also strips EXIF metadata).
  */
+import { applyLook, palette, isNeutral } from "./image-studio/pixels.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const byId = (id) => document.getElementById(id);
@@ -42,7 +44,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 const MAX_FILE = 80 * 1024 * 1024; // 80 MB per image
 const MAX_PIXELS = 100e6; // refuse anything the canvas could not hold anyway
-const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
 const SETTINGS_KEY = "imagestudio.settings.v1";
 
 // ---------- Toasts ----------
@@ -66,6 +68,27 @@ function download(blob, name) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function loadScriptOnce(src, test, what) {
+  if (test()) return Promise.resolve(test());
+  return new Promise((resolve, reject) => {
+    const s = h("script", { src });
+    s.onload = () => resolve(test());
+    s.onerror = () => {
+      s.remove();
+      reject(new Error(`Could not load ${what}. Check your connection.`));
+    };
+    document.head.append(s);
+  });
+}
+let pdfLib = null;
+function loadPdfLib() {
+  pdfLib ??= loadScriptOnce("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js", () => window.PDFLib, "the PDF writer").catch((e) => {
+    pdfLib = null;
+    throw e;
+  });
+  return pdfLib;
 }
 
 let zipLib = null;
@@ -105,6 +128,10 @@ const gray = byId("grayscale");
 const bgColor = byId("bg-color");
 const suffix = byId("name-suffix");
 const preset = byId("img-preset");
+const fitSel = byId("fit-mode");
+const lookSel = byId("look");
+const LOOK_IDS = ["adj-brightness", "adj-contrast", "adj-saturation", "adj-warmth", "adj-blur", "adj-sharpen"];
+const wmText = byId("wm-text");
 
 let items = []; // { id, file, state: "queued"|"working"|"done"|"error", out, error, origW, origH }
 let uid = 0;
@@ -121,8 +148,45 @@ const PRESETS = {
   avatar: { fmt: "image/webp", q: 85, w: 256, h: 256, ratio: "1", pct: 100, kb: 0 },
 };
 
+/** Looks are just slider positions, so a look can be tuned after picking it. */
+const LOOKS = {
+  none: [0, 0, 0, 0, 0, 0],
+  vivid: [0, 12, 35, 0, 0, 20],
+  warm: [4, 6, 10, 40, 0, 0],
+  cool: [0, 6, 0, -40, 0, 0],
+  fade: [10, -25, -20, 6, 0, 0],
+  sepia: [4, 8, -100, 70, 0, 0],
+  noir: [-4, 45, -100, 0, 0, 25],
+  soft: [6, -10, 0, 8, 2, 0],
+  crisp: [0, 10, 5, 0, 0, 60],
+};
+
+function readLook() {
+  const v = (id) => parseInt(byId(id).value, 10) || 0;
+  return {
+    brightness: v("adj-brightness") / 100,
+    contrast: v("adj-contrast") / 100,
+    saturation: v("adj-saturation") / 100,
+    warmth: v("adj-warmth") / 100,
+    blur: v("adj-blur"),
+    sharpen: v("adj-sharpen") / 100,
+    gray: gray.checked,
+  };
+}
+
 function readSettings() {
   return {
+    fit: fitSel.value,
+    look: readLook(),
+    wm: wmText.value.trim()
+      ? {
+          text: wmText.value.trim(),
+          pos: byId("wm-pos").value,
+          size: (parseInt(byId("wm-size").value, 10) || 4) / 100,
+          opacity: (parseInt(byId("wm-opacity").value, 10) || 50) / 100,
+          color: byId("wm-color").value || "#ffffff",
+        }
+      : null,
     fmt: fmtSel.value,
     q: parseInt(qSlider.value, 10) / 100,
     maxW: Math.max(0, parseInt(maxW.value, 10) || 0),
@@ -146,7 +210,18 @@ function syncControls() {
   targetKb.disabled = !lossy;
   byId("q-field").style.opacity = lossy ? "" : "0.55";
   byId("target-field").style.opacity = lossy ? "" : "0.55";
-  byId("bg-field").hidden = fmt !== "image/jpeg";
+  byId("bg-field").hidden = fmt !== "image/jpeg" && fitSel.value !== "pad";
+  const exact = fitSel.value !== "shrink";
+  byId("fit-hint").textContent = exact
+    ? (parseInt(maxW.value, 10) || 0) > 0 && (parseInt(maxH.value, 10) || 0) > 0
+      ? `Every image comes out at exactly ${maxW.value} by ${maxH.value} px, enlarged if needed.`
+      : "Set both a width and a height for an exact size."
+    : "0 keeps the original. Images are never enlarged.";
+  byId("max-w-label").textContent = exact ? "Width (px)" : "Max width (px)";
+  byId("max-h-label").textContent = exact ? "Height (px)" : "Max height (px)";
+  for (const id of LOOK_IDS) byId(id + "-val").textContent = byId(id).value;
+  byId("wm-size-val").textContent = byId("wm-size").value;
+  byId("wm-opacity-val").textContent = byId("wm-opacity").value;
   qVal.textContent = qSlider.value;
   byId("scale-val").textContent = scalePct.value;
   byId("suffix-demo").textContent = suffix.value;
@@ -164,13 +239,14 @@ function applyPreset(name) {
   cropRatio.value = p.ratio;
   scalePct.value = p.pct;
   targetKb.value = p.kb;
+  fitSel.value = "shrink";
   syncControls();
 }
 
 function saveSettings() {
   const data = {};
   document.querySelectorAll("[data-persist]").forEach((el) => {
-    if (el.id) data[el.id] = el.value;
+    if (el.id) data[el.id] = el.type === "checkbox" ? el.checked : el.value;
   });
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
@@ -188,6 +264,7 @@ function restoreSettings() {
   }
   document.querySelectorAll("[data-persist]").forEach((el) => {
     if (!(el.id in saved)) return;
+    if (el.type === "checkbox") return void (el.checked = !!saved[el.id]);
     if (el.tagName === "SELECT" && ![...el.options].some((o) => o.value === saved[el.id])) return;
     el.value = saved[el.id];
   });
@@ -268,53 +345,161 @@ function canvasToBlob(canvas, type, q) {
   return new Promise((res) => canvas.toBlob(res, type, q));
 }
 
-function applyGray(ctx, w, h) {
-  const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    d[i] = d[i + 1] = d[i + 2] = y;
+// ---------- Adjustments worker (one is enough: files are processed in turn) ----------
+let worker = null;
+let workerBroken = false;
+let jobId = 0;
+const pending = new Map();
+function getWorker() {
+  if (workerBroken || typeof Worker === "undefined") return null;
+  if (worker) return worker;
+  try {
+    worker = new Worker(new URL("./image-studio/worker.js", import.meta.url), { type: "module" });
+    worker.onmessage = (e) => {
+      const p = pending.get(e.data.id);
+      if (!p) return;
+      pending.delete(e.data.id);
+      if (e.data.error) p.reject(new Error(e.data.error));
+      else p.resolve(e.data.buffer);
+    };
+    worker.onerror = (e) => {
+      e.preventDefault?.();
+      workerBroken = true; // fall back to the main thread from now on
+      worker?.terminate();
+      worker = null;
+      for (const p of pending.values()) p.reject(new Error("worker"));
+      pending.clear();
+    };
+  } catch (_) {
+    workerBroken = true;
+    worker = null;
   }
-  ctx.putImageData(img, 0, 0);
+  return worker;
 }
 
-/** Final pixel size after rotate, crop, percent and max width/height. */
+/** Adjust the canvas pixels, in the worker when possible. */
+async function adjust(canvas, look) {
+  const ctx = canvas.getContext("2d");
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const w = getWorker();
+  if (w) {
+    try {
+      const id = ++jobId;
+      const buffer = await new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        w.postMessage({ id, buffer: img.data.buffer, w: img.width, h: img.height, look }, [img.data.buffer]);
+      });
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(buffer), img.width, img.height), 0, 0);
+      return;
+    } catch (_) {
+      workerBroken = true; // the buffer went with the message, so read the pixels again
+    }
+  }
+  const again = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  applyLook(again.data, again.width, again.height, look);
+  ctx.putImageData(again, 0, 0);
+}
+
+/** Size after rotate, crop, percent and the size fields. */
 function targetSize(sw, sh, s) {
   const turned = s.rotate === 90 || s.rotate === 270;
   const rw = turned ? sh : sw;
   const rh = turned ? sw : sh;
+  const exact = s.fit !== "shrink" && s.maxW > 0 && s.maxH > 0;
+  let ratio = s.ratio;
+  if (exact && s.fit === "cover") ratio = s.maxW / s.maxH;
   let cw = rw;
   let ch = rh;
-  if (s.ratio > 0) {
-    if (rw / rh > s.ratio) cw = rh * s.ratio;
-    else ch = rw / s.ratio;
+  if (ratio > 0) {
+    if (rw / rh > ratio) cw = rh * ratio;
+    else ch = rw / ratio;
+  }
+  if (exact) {
+    // Exact output size. Pad fits the picture inside it; cover fills it after cropping.
+    const k = Math.min(s.maxW / cw, s.maxH / ch);
+    return { w: s.maxW, h: s.maxH, cw, ch, k, contentW: Math.max(1, Math.round(cw * k)) };
   }
   let k = s.pct;
   if (s.maxW > 0) k = Math.min(k, s.maxW / cw);
   if (s.maxH > 0) k = Math.min(k, s.maxH / ch);
   k = Math.min(1, k);
-  return { w: Math.max(1, Math.round(cw * k)), h: Math.max(1, Math.round(ch * k)), cw, ch, k };
+  const w = Math.max(1, Math.round(cw * k));
+  return { w, h: Math.max(1, Math.round(ch * k)), cw, ch, k, contentW: w };
 }
 
-/** Draw the source into a canvas of w by h with rotation, flips and a centred crop. */
-function draw(bitmap, sw, sh, w, h2, cw, s) {
+/** Draw the source into a w by h canvas with rotation, flips and a centred crop. */
+function draw(bitmap, sw, sh, t, s) {
+  const { w, h: h2, cw, contentW } = t;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h2;
-  const ctx = canvas.getContext("2d", { willReadFrequently: s.gray });
-  if (s.fmt === "image/jpeg") {
-    ctx.fillStyle = s.bg; // JPEG has no alpha
+  const ctx = canvas.getContext("2d", { willReadFrequently: !isNeutral(s.look) });
+  if (s.fmt === "image/jpeg" || s.fit === "pad") {
+    ctx.fillStyle = s.bg; // JPEG has no alpha, and padding takes the chosen colour
     ctx.fillRect(0, 0, w, h2);
   }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
+  ctx.save();
+  if (contentW < w || t.ch * t.k < h2 - 0.5) {
+    // padded: clip to the picture so the crop does not spill into the border
+    const ph = Math.round(t.ch * t.k);
+    ctx.beginPath();
+    ctx.rect(Math.round((w - contentW) / 2), Math.round((h2 - ph) / 2), contentW, ph);
+    ctx.clip();
+  }
   ctx.translate(w / 2, h2 / 2);
-  ctx.scale(w / cw, w / cw);
+  ctx.scale(contentW / cw, contentW / cw);
   ctx.scale(s.flipH ? -1 : 1, s.flipV ? -1 : 1);
   ctx.rotate((s.rotate * Math.PI) / 180);
   ctx.drawImage(bitmap, -sw / 2, -sh / 2, sw, sh);
-  if (s.gray) applyGray(canvas.getContext("2d"), w, h2);
+  ctx.restore();
   return canvas;
+}
+
+/** Text watermark, drawn after adjustments so it stays sharp. */
+function stampText(canvas, wm) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const size = Math.max(10, Math.round(Math.min(W, H) * wm.size));
+  ctx.save();
+  ctx.globalAlpha = wm.opacity;
+  ctx.fillStyle = wm.color;
+  ctx.font = `600 ${size}px "Hanken Grotesk", system-ui, sans-serif`;
+  ctx.textBaseline = "middle";
+  const tw = ctx.measureText(wm.text).width;
+  const m = size;
+  if (wm.pos === "tile") {
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(-Math.PI / 6);
+    ctx.textAlign = "center";
+    const stepX = tw + size * 3;
+    const stepY = size * 4;
+    const R = Math.hypot(W, H) / 2 + stepX;
+    for (let y = -R, row = 0; y <= R; y += stepY, row++) {
+      for (let x = -R + (row % 2) * (stepX / 2); x <= R; x += stepX) ctx.fillText(wm.text, x, y);
+    }
+  } else {
+    const left = wm.pos.endsWith("left");
+    const right = wm.pos.endsWith("right");
+    ctx.textAlign = left ? "left" : right ? "right" : "center";
+    const x = left ? m : right ? W - m : W / 2;
+    const y = wm.pos.startsWith("top") ? m : wm.pos === "centre" ? H / 2 : H - m;
+    ctx.fillText(wm.text, x, y);
+  }
+  ctx.restore();
+}
+
+/** The main colours, read from a small copy of the result. */
+function colours(canvas) {
+  const k = Math.min(1, 64 / Math.max(canvas.width, canvas.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(canvas.width * k));
+  c.height = Math.max(1, Math.round(canvas.height * k));
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0, c.width, c.height);
+  return palette(ctx.getImageData(0, 0, c.width, c.height).data, 6);
 }
 
 /** Highest quality that fits the byte budget; shrinks the picture if quality alone cannot. */
@@ -356,7 +541,12 @@ async function processOne(file, s) {
     const sh = bitmap.height;
     if (sw * sh > MAX_PIXELS) throw new Error("This image has too many pixels for the browser to process.");
     const t = targetSize(sw, sh, s);
-    const canvas = draw(bitmap, sw, sh, t.w, t.h, t.cw, s);
+    if (t.w * t.h > MAX_PIXELS) throw new Error("That output size is too large for the browser.");
+    const canvas = draw(bitmap, sw, sh, t, s);
+    bitmap.close?.(); // free the decoded original before the heavy work
+    if (!isNeutral(s.look)) await adjust(canvas, s.look);
+    if (s.wm) stampText(canvas, s.wm);
+    const pal = colours(canvas);
     const lossy = s.fmt !== "image/png";
     let result;
     if (lossy && s.targetBytes > 0) result = await encodeToTarget(canvas, s.fmt, s.targetBytes, s.q);
@@ -366,7 +556,7 @@ async function processOne(file, s) {
     if (result.blob.type && result.blob.type !== s.fmt) {
       throw new Error(`Your browser cannot save ${EXT[s.fmt].toUpperCase()} files. Pick another format.`);
     }
-    return { ...result, origW: sw, origH: sh, fmt: s.fmt };
+    return { ...result, origW: sw, origH: sh, fmt: s.fmt, palette: pal };
   } finally {
     bitmap.close?.();
   }
@@ -481,8 +671,36 @@ function buildItem(it) {
     stats.append(h("span", { text: `${fmtSize(it.file.size)}` }));
   }
   actions.append(h("button", { type: "button", class: "im-icon-btn", "aria-label": `Remove ${it.file.name}`, title: "Remove", onclick: () => removeItem(it) }, icon("x")));
-  li.append(preview, h("div", { class: "im-name", text: it.file.name, title: it.file.name }), stats, actions);
+  li.append(preview, h("div", { class: "im-name", text: it.file.name, title: it.file.name }), stats);
+  if (it.state === "done" && it.out.palette?.length) {
+    li.append(
+      h(
+        "div",
+        { class: "im-palette", role: "group", "aria-label": `Main colours of ${it.file.name}` },
+        it.out.palette.map((hex) =>
+          h("button", {
+            type: "button",
+            class: "im-swatch",
+            style: `--swatch:${hex}`,
+            title: `Copy ${hex}`,
+            "aria-label": `Copy colour ${hex}`,
+            onclick: () => copyText(hex),
+          }),
+        ),
+      ),
+    );
+  }
+  li.append(actions);
   return li;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    notify(`Copied ${text}.`, "success");
+  } catch (_) {
+    notify(`Copy was blocked. The colour is ${text}.`, "info");
+  }
 }
 
 function updateSummary() {
@@ -498,6 +716,7 @@ function updateSummary() {
   el.textContent = pct >= 0 ? `Saved ${pct}%` : `${-pct}% larger`;
   el.classList.toggle("good", pct > 0);
   byId("dl-all-btn").disabled = done.length === 0;
+  byId("pdf-btn").disabled = done.length === 0;
   byId("dl-all-label").textContent = done.length === 1 ? "Download image" : "Download all (ZIP)";
 }
 
@@ -534,6 +753,57 @@ byId("dl-all-btn").addEventListener("click", async () => {
     notify(`${e.message} Downloading the files one by one instead.`, "error");
     done.forEach((it, i) => setTimeout(() => download(it.out.blob, it.out.name), i * 300));
   } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---------- One PDF from all results ----------
+const A4 = [595.28, 841.89];
+async function asJpegBytes(blob) {
+  const bmp = await createImageBitmap(blob);
+  const c = document.createElement("canvas");
+  c.width = bmp.width;
+  c.height = bmp.height;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close?.();
+  const out = await canvasToBlob(c, "image/jpeg", 0.92);
+  c.width = c.height = 0;
+  return new Uint8Array(await out.arrayBuffer());
+}
+byId("pdf-btn").addEventListener("click", async () => {
+  const done = items.filter((it) => it.state === "done");
+  if (!done.length) return;
+  const btn = byId("pdf-btn");
+  btn.disabled = true;
+  statusEl.hidden = false;
+  try {
+    statusText.textContent = "Loading the PDF writer…";
+    const { PDFDocument } = await loadPdfLib();
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < done.length; i++) {
+      const it = done[i];
+      statusText.textContent = `Adding ${i + 1} of ${done.length} to the PDF`;
+      const bytes = it.out.fmt === "image/jpeg" || it.out.fmt === "image/png" ? new Uint8Array(await it.out.blob.arrayBuffer()) : await asJpegBytes(it.out.blob);
+      const img = it.out.fmt === "image/png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+      const land = img.width > img.height;
+      const [W, H] = land ? [A4[1], A4[0]] : A4;
+      const M = 28;
+      const k = Math.min((W - 2 * M) / img.width, (H - 2 * M) / img.height, 1.5);
+      const page = doc.addPage([W, H]);
+      page.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
+      await tick();
+    }
+    const blob = new Blob([await doc.save()], { type: "application/pdf" });
+    download(blob, "image-studio.pdf");
+    notify(`Made a PDF of ${plural(done.length, "page")}, ${fmtSize(blob.size)}.`, "success");
+  } catch (e) {
+    console.error(e);
+    notify(e.message || "The PDF could not be made.", "error");
+  } finally {
+    statusEl.hidden = true;
     btn.disabled = false;
   }
 });
@@ -575,8 +845,64 @@ dialog.addEventListener("click", (e) => {
 });
 
 // ---------- Wiring ----------
+/** Offer AVIF only where this browser can write it. */
+async function detectAvif() {
+  try {
+    const c = document.createElement("canvas");
+    c.width = c.height = 2;
+    const b = await canvasToBlob(c, "image/avif", 0.5);
+    return !!b && b.type === "image/avif";
+  } catch (_) {
+    return false;
+  }
+}
+detectAvif().then((ok) => {
+  if (!ok) return;
+  fmtSel.append(h("option", { value: "image/avif", text: "AVIF (smallest, newer browsers)" }));
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") || {};
+  } catch (_) {
+    /* ignore */
+  }
+  if (saved["out-format"] === "image/avif") {
+    fmtSel.value = "image/avif";
+    syncControls();
+  }
+});
+
 restoreSettings();
 syncControls();
+
+lookSel.addEventListener("change", () => {
+  const vals = LOOKS[lookSel.value];
+  if (!vals) return;
+  LOOK_IDS.forEach((id, i) => (byId(id).value = vals[i]));
+  syncControls();
+  schedule();
+});
+byId("look-reset").addEventListener("click", () => {
+  lookSel.value = "none";
+  LOOK_IDS.forEach((id) => (byId(id).value = 0));
+  gray.checked = false;
+  syncControls();
+  schedule();
+});
+LOOK_IDS.forEach((id) =>
+  byId(id).addEventListener("input", () => {
+    lookSel.value = "custom";
+    syncControls();
+    schedule();
+  }),
+);
+["wm-text", "wm-pos", "wm-size", "wm-opacity", "wm-color", "fit-mode"].forEach((id) =>
+  byId(id).addEventListener("input", () => {
+    syncControls();
+    saveSettings();
+    if (id === "fit-mode") preset.value = "custom";
+    schedule();
+  }),
+);
 
 [fmtSel, qSlider, maxW, maxH, scalePct, targetKb, cropRatio, rotateSel, flipH, flipV, gray, bgColor].forEach((el) => {
   el.addEventListener("input", () => {

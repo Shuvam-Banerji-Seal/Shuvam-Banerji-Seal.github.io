@@ -157,6 +157,7 @@ const ICON = {
   search: '<svg class="sn-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   moon: '<svg class="sn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>',
   sun: '<svg class="sn-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  sound: '<svg class="sn-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
   // Kekulé hexagon with the aromatic ring: benzene, the site's mark.
   mark: '<svg class="sn-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6 20.1 7.3v9.4L12 21.4 3.9 16.7V7.3Z"/><circle cx="12" cy="12" r="4.4"/></svg>',
 };
@@ -274,6 +275,34 @@ html.sn-lock{overflow:hidden}
 #sn-sheet .sn-theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
 @media (max-width:520px){#sn-sheet .sn-theme-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){#site-nav .sn-theme-pop{transition:none!important}}
+#site-nav .sn-fx{position:relative}
+#site-nav [data-fx-menu]{position:relative}
+#site-nav [data-fx-menu][data-playing="true"]::after{content:"";position:absolute;right:8px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--nitrogen);border:1.5px solid var(--paper)}
+#site-nav .sn-fx-pop{position:absolute;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 24px));padding:14px 16px 16px;background:var(--surface);
+  border:1px solid var(--rule-strong);border-radius:10px;box-shadow:var(--lift);opacity:0;visibility:hidden;transform:translateY(-4px);
+  transition:opacity .12s,transform .12s,visibility 0s .12s;display:grid;gap:12px;color:var(--ink)}
+#site-nav .sn-fx.is-open .sn-fx-pop{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .16s}
+#site-nav .sn-fx-h{margin:0;font-family:var(--font-display);font-weight:650;font-size:16px}
+#site-nav .sn-fx-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#site-nav .sn-fx-l{font-weight:600;font-size:14px}
+#site-nav .sn-fx-note{margin:-6px 0 0;color:var(--graphite);font-size:12.5px;line-height:1.4}
+#site-nav .sn-switch{position:relative;flex:none;width:44px;height:26px;padding:0;border:1px solid var(--rule-strong);border-radius:13px;background:var(--surface-2);cursor:pointer;transition:background .15s,border-color .15s}
+#site-nav .sn-switch-knob{position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--graphite);transition:transform .18s cubic-bezier(.2,.7,.2,1),background .15s}
+#site-nav .sn-switch[aria-checked="true"]{background:var(--nitrogen);border-color:var(--nitrogen)}
+#site-nav .sn-switch[aria-checked="true"] .sn-switch-knob{transform:translateX(18px);background:var(--on-nitrogen)}
+#site-nav .sn-switch:disabled{opacity:.5;cursor:not-allowed}
+#site-nav .sn-switch:focus-visible,#site-nav .sn-fx-seg input:focus-visible+label,#site-nav .sn-fx-vol input:focus-visible{outline:2px solid var(--nitrogen);outline-offset:2px}
+#site-nav .sn-fx-set{margin:0;padding:0;border:0;min-width:0}
+#site-nav .sn-fx-set legend{padding:0;margin-bottom:6px;font-size:12.5px;font-weight:600;color:var(--graphite)}
+#site-nav .sn-fx-set:disabled{opacity:.5}
+#site-nav .sn-fx-seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--rule-strong);border-radius:8px;overflow:hidden}
+#site-nav .sn-fx-seg input{position:absolute;opacity:0;width:1px;height:1px}
+#site-nav .sn-fx-seg label{padding:7px 4px;text-align:center;font-size:13px;cursor:pointer;border-left:1px solid var(--rule)}
+#site-nav .sn-fx-seg label:first-of-type{border-left:0}
+#site-nav .sn-fx-seg input:checked+label{background:var(--nitrogen);color:var(--on-nitrogen);font-weight:600}
+#site-nav .sn-fx-vol{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;font-size:13px}
+#site-nav .sn-fx-vol input{width:100%;accent-color:var(--nitrogen)}
+@media (prefers-reduced-motion:reduce){#site-nav .sn-fx-pop,#site-nav .sn-switch,#site-nav .sn-switch-knob{transition:none!important}}
 dialog.ss{width:min(680px,calc(100vw - 24px));max-height:min(72vh,640px);margin:12vh auto auto;padding:0;border:1px solid var(--rule);
   border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--lift);overflow:hidden;flex-direction:column}
 dialog.ss[open]{display:flex}
@@ -341,6 +370,10 @@ function barHTML() {
         <div class="sn-theme">
           <button class="sn-icon sn-icon--keep" type="button" data-theme-menu aria-haspopup="menu" aria-expanded="false" aria-controls="sn-theme-pop" aria-label="Change theme">${ICON.theme}</button>
           <div class="sn-theme-pop" id="sn-theme-pop" role="menu" aria-label="Theme">${themeItems("menuitemradio")}</div>
+        </div>
+        <div class="sn-fx">
+          <button class="sn-icon sn-icon--keep" type="button" data-fx-menu aria-haspopup="dialog" aria-expanded="false" aria-controls="sn-fx-pop" aria-label="Sound and motion">${ICON.sound}</button>
+          <div class="sn-fx-pop" id="sn-fx-pop" role="dialog" aria-label="Sound and motion"></div>
         </div>
         <button class="sn-burger" type="button" aria-expanded="false" aria-controls="sn-sheet" aria-label="Open menu"><span></span><span></span><span></span></button>
       </div>
@@ -620,6 +653,64 @@ function initSearch() {
   window.openSiteSearch = open;
 }
 
+/** Speaker button: sound and motion settings, loaded on first use or when idle. */
+function initSoundMotion() {
+  let open = false;
+  // Set the motion level now, so the page's entry transition can read it.
+  try {
+    const pick = localStorage.getItem("sbs.motion") || "vivid";
+    document.documentElement.dataset.motion = matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : pick;
+  } catch (_) {
+    /* storage blocked: sound-motion.js sets it later */
+  }
+  const wrap = document.querySelector("#site-nav .sn-fx");
+  const load = () => import("./sound-motion.js");
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 400));
+  idle(() => load().then((m) => m.boot()).catch(() => {}));
+  if (!wrap) return () => false;
+  const btn = wrap.querySelector("[data-fx-menu]");
+  document.querySelector("#site-nav [data-theme-menu]")?.addEventListener("click", () => open && setOpen(false));
+  const pop = wrap.querySelector(".sn-fx-pop");
+  const setOpen = async (v, focusBtn) => {
+    if (v) {
+      const theme = document.querySelector("#site-nav .sn-theme.is-open [data-theme-menu]");
+      if (theme) theme.click();
+      try {
+        const m = await load();
+        m.boot();
+        m.mountPanel(pop);
+      } catch (_) {
+        return;
+      }
+    }
+    open = v;
+    wrap.classList.toggle("is-open", v);
+    btn.setAttribute("aria-expanded", String(v));
+    if (v) {
+      pop.style.right = "";
+      const left = pop.getBoundingClientRect().left;
+      if (left < 12) pop.style.right = left - 12 + "px";
+      pop.querySelector("button, input:checked, input")?.focus();
+    } else if (focusBtn) btn.focus();
+  };
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(!open);
+  });
+  pop.addEventListener("click", (e) => e.stopPropagation());
+  pop.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      setOpen(false, true);
+    }
+  });
+  wrap.addEventListener("focusout", (e) => {
+    if (open && !wrap.contains(e.relatedTarget) && e.relatedTarget) setOpen(false);
+  });
+  document.addEventListener("click", () => open && setOpen(false));
+  return () => open;
+}
+
 function initThemeToggle() {
   const choice = () => {
     const s = savedTheme();
@@ -789,7 +880,8 @@ function mount() {
   initIndicator(bar);
   initSearch();
   const themeOpen = initThemeToggle();
-  initScroll(bar, () => menuOpen() || sheetOpen() || themeOpen());
+  const fxOpen = initSoundMotion();
+  initScroll(bar, () => menuOpen() || sheetOpen() || themeOpen() || fxOpen());
   if (typeof lucide !== "undefined") lucide.createIcons();
   document.dispatchEvent(new Event("navbarLoaded"));
 }

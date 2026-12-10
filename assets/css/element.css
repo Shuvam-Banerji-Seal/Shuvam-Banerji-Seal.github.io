@@ -162,6 +162,101 @@ h4,
   flex: none;
 }
 
+/* ---------- Motion (assets/js/motion-fx.js, sound-motion.js) ----------
+   Flat colours only. "Off" in the speaker menu, or a device set to reduce
+   motion, turns all of this off. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  #site-nav {
+    view-transition-name: site-nav;
+  }
+  ::view-transition-old(root) {
+    animation: fx-page-out 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  ::view-transition-new(root) {
+    animation: fx-page-in 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  html[data-motion="vivid"]::view-transition-new(root) {
+    animation-name: fx-page-in-vivid;
+    animation-duration: 0.55s;
+  }
+}
+@keyframes fx-page-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes fx-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes fx-page-in-vivid {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+    clip-path: inset(0 0 100% 0);
+  }
+  60% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+html.fx-reveal-ready .fx-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--fx-delay, 0ms),
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--fx-delay, 0ms);
+}
+html[data-fx="vivid"].fx-reveal-ready .fx-reveal {
+  transform: translateY(40px) scale(0.98);
+}
+html.fx-reveal-ready .fx-reveal.fx-in {
+  opacity: 1;
+  transform: none;
+}
+
+.fx-field-host {
+  position: relative;
+  isolation: isolate;
+}
+.fx-field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.fx-burst {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+.fx-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1001;
+  height: 3px;
+  background: var(--nitrogen);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+#site-nav .sn-mark {
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

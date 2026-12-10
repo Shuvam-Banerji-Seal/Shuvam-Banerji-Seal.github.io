@@ -38,6 +38,7 @@ import {
   selectTile,
   pageBox,
   visibleSize,
+  loadPdfLib,
 } from "./core.js";
 
 /** Read, inspect and report a single-PDF tool's input. Shared by split, extract, reorder, rotate, crop. */
@@ -190,7 +191,12 @@ export function initMerge() {
       for (let i = 0; i < snapshot.length; i++) {
         check();
         set((100 * i) / snapshot.length, `File ${i + 1} of ${snapshot.length}: ${snapshot[i].file.name}`);
-        const src = await L.PDFDocument.load(new Uint8Array(await snapshot[i].file.arrayBuffer()), { updateMetadata: false });
+        let src;
+        try {
+          src = await loadPdfLib(snapshot[i].file, { lib: L });
+        } catch (e) {
+          throw new Error(`${snapshot[i].file.name}: ${friendlyError(e)}`);
+        }
         const pages = await merged.copyPages(src, src.getPageIndices());
         pages.forEach((p) => merged.addPage(p));
         totalPages += pages.length;
@@ -198,6 +204,7 @@ export function initMerge() {
       }
       set(96, "Saving…");
       const blob = pdfBlob(await merged.save());
+      check();
       byId("mrg-count").textContent = String(snapshot.length);
       byId("mrg-pages").textContent = String(totalPages);
       byId("mrg-size").textContent = fmtSize(blob.size);
@@ -308,7 +315,7 @@ export function initSplit() {
     const f = loader.file;
     job.run(async ({ set, check }) => {
       const L = await libs.pdflib();
-      const src = await L.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { updateMetadata: false });
+      const src = await loadPdfLib(f, { lib: L });
       const base = baseName(f.name);
       const out = [];
       for (let i = 0; i < steps.length; i++) {
@@ -319,6 +326,7 @@ export function initSplit() {
         const idx = Array.from({ length: s.to - s.from + 1 }, (_, k) => s.from - 1 + k);
         (await doc.copyPages(src, idx)).forEach((p) => doc.addPage(p));
         const blob = pdfBlob(await doc.save());
+        check();
         out.push({ name: `${base}_${s.label}.pdf`, blob, count: idx.length });
         if (i % 4 === 3) await tick();
       }
@@ -458,7 +466,7 @@ export function initExtract() {
     job.run(async ({ set, check }) => {
       const L = await libs.pdflib();
       set(10, "Reading the PDF…");
-      const src = await L.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { updateMetadata: false });
+      const src = await loadPdfLib(f, { lib: L });
       check();
       const doc = await L.PDFDocument.create();
       set(40, `Copying ${plural(pages.length, "page")}…`);
@@ -466,6 +474,7 @@ export function initExtract() {
       check();
       set(85, "Saving…");
       const blob = pdfBlob(await doc.save());
+      check();
       const name = `${baseName(f.name)}-extracted.pdf`;
       byId("ext-result-title").textContent = `Extracted ${plural(pages.length, "page")}`;
       byId("ext-dl").onclick = () => download(blob, name);
@@ -626,13 +635,14 @@ export function initReorder() {
     job.run(async ({ set, check }) => {
       const L = await libs.pdflib();
       set(10, "Reading the PDF…");
-      const src = await L.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { updateMetadata: false });
+      const src = await loadPdfLib(f, { lib: L });
       check();
       const doc = await L.PDFDocument.create();
       set(50, "Copying pages…");
       (await doc.copyPages(src, order)).forEach((p) => doc.addPage(p));
       set(90, "Saving…");
       const blob = pdfBlob(await doc.save());
+      check();
       const name = `${baseName(f.name)}-reordered.pdf`;
       const removed = total - order.length;
       byId("reod-result-title").textContent = removed ? `Saved ${plural(order.length, "page")} (${removed} removed)` : "Reorder complete";
@@ -750,7 +760,7 @@ export function initRotate() {
       const L = await libs.pdflib();
       set(5, "Reading the PDF…");
       // A fresh copy each time, so saving twice never turns pages twice.
-      const doc = await L.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { updateMetadata: false });
+      const doc = await loadPdfLib(f, { lib: L });
       const pages = doc.getPages();
       let n = 0;
       pages.forEach((page, i) => {
@@ -762,6 +772,7 @@ export function initRotate() {
       check();
       set(70, "Saving…");
       const blob = pdfBlob(await doc.save());
+      check();
       const name = `${baseName(f.name)}-rotated.pdf`;
       byId("rot-dl").onclick = () => download(blob, name);
       offerNext(byId("rot-next"), blob, name, ["crop", "reorder", "pagenumbers", "compress"]);
@@ -842,7 +853,7 @@ export function initCrop() {
       detectBtn.disabled = false;
       writePt({ top: 0, bottom: 0, left: 0, right: 0 });
       try {
-        const p = await mountPagePreview(box, f);
+        const p = await mountPagePreview(box, f, undefined, alive);
         if (!alive()) return;
         prev = p;
         drawOverlay();
@@ -934,7 +945,7 @@ export function initCrop() {
     job.run(async ({ set, check }) => {
       const L = await libs.pdflib();
       set(5, "Reading the PDF…");
-      const doc = await L.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { updateMetadata: false });
+      const doc = await loadPdfLib(f, { lib: L });
       const pages = doc.getPages();
       for (let i = 0; i < pages.length; i++) {
         check();
@@ -961,6 +972,7 @@ export function initCrop() {
       }
       set(92, "Saving…");
       const blob = pdfBlob(await doc.save());
+      check();
       const name = `${baseName(f.name)}-cropped.pdf`;
       byId("crop-dl").onclick = () => download(blob, name);
       offerNext(byId("crop-next"), blob, name, ["rotate", "pagenumbers", "compress"]);

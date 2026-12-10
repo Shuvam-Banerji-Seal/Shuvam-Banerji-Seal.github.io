@@ -106,6 +106,9 @@
               <button type="button" class="mode-btn" role="tab" id="tab-ocr" data-mode="ocr" aria-controls="pane-ocr" aria-selected="false" tabindex="-1">
                 <i data-lucide="scan-text"></i> OCR text
               </button>
+              <button type="button" class="mode-btn" role="tab" id="tab-totext" data-mode="totext" aria-controls="pane-totext" aria-selected="false" tabindex="-1">
+                <i data-lucide="file-type"></i> Extract text
+              </button>
               <p class="mode-group-title" role="presentation">Pages</p>
               <button type="button" class="mode-btn" role="tab" id="tab-merge" data-mode="merge" aria-controls="pane-merge" aria-selected="false" tabindex="-1">
                 <i data-lucide="git-merge"></i> Merge PDFs
@@ -125,7 +128,13 @@
               <button type="button" class="mode-btn" role="tab" id="tab-crop" data-mode="crop" aria-controls="pane-crop" aria-selected="false" tabindex="-1">
                 <i data-lucide="crop"></i> Crop pages
               </button>
+              <button type="button" class="mode-btn" role="tab" id="tab-nup" data-mode="nup" aria-controls="pane-nup" aria-selected="false" tabindex="-1">
+                <i data-lucide="layout-grid"></i> Pages per sheet
+              </button>
               <p class="mode-group-title" role="presentation">Edit and protect</p>
+              <button type="button" class="mode-btn" role="tab" id="tab-sign" data-mode="sign" aria-controls="pane-sign" aria-selected="false" tabindex="-1">
+                <i data-lucide="signature"></i> Sign or stamp
+              </button>
               <button type="button" class="mode-btn" role="tab" id="tab-watermark" data-mode="watermark" aria-controls="pane-watermark" aria-selected="false" tabindex="-1">
                 <i data-lucide="stamp"></i> Watermark
               </button>
@@ -212,7 +221,7 @@
               <p class="ps-saving" id="cmp-saving">Reduced by <strong id="cmp-pct">0%</strong>.</p>
               <div class="ps-actions flush">
                 <button type="button" class="btn btn-primary" id="cmp-dl"><i data-lucide="download"></i> Download compressed PDF</button>
-                <button type="button" class="btn" id="cmp-dl-alt" hidden>Download anyway</button>
+                <button type="button" class="btn" id="cmp-dl-alt" hidden>Keep the original</button>
               </div>
               <div class="ps-next" id="cmp-next"></div>
             </div>
@@ -262,9 +271,9 @@
               </div>
               <div class="ps-field">
                 <label for="img-pages">Pages</label>
-                <input type="text" id="img-pages" placeholder="All pages" autocomplete="off" spellcheck="false" />
+                <input type="text" id="img-pages" aria-describedby="img-pages-err" placeholder="All pages" autocomplete="off" spellcheck="false" />
                 <p class="ps-hint">Leave empty for all, or type 1-3, 7, 10-</p>
-                <p class="ps-fielderr" id="img-pages-err" hidden></p>
+                <p class="ps-fielderr" id="img-pages-err" role="alert" hidden></p>
               </div>
             </div>
             <div class="ps-actions">
@@ -704,10 +713,10 @@
               <div class="ps-field narrow">
                 <label for="ext-range">Select by range</label>
                 <div class="ps-inline nowrap">
-                  <input type="text" id="ext-range" placeholder="1-3, 7, 10-" autocomplete="off" spellcheck="false" />
+                  <input type="text" id="ext-range" aria-describedby="ext-range-err" placeholder="1-3, 7, 10-" autocomplete="off" spellcheck="false" />
                   <button type="button" class="btn" id="ext-range-apply">Select</button>
                 </div>
-                <p class="ps-fielderr" id="ext-range-err" hidden></p>
+                <p class="ps-fielderr" id="ext-range-err" role="alert" hidden></p>
               </div>
               <ul class="ps-thumbs" id="ext-thumbs"></ul>
             </div>
@@ -815,8 +824,8 @@
                   </div>
                   <div class="ps-field">
                     <label for="wm-pages">Pages</label>
-                    <input type="text" id="wm-pages" placeholder="All pages" autocomplete="off" spellcheck="false" />
-                    <p class="ps-fielderr" id="wm-pages-err" hidden></p>
+                    <input type="text" id="wm-pages" aria-describedby="wm-pages-err" placeholder="All pages" autocomplete="off" spellcheck="false" />
+                    <p class="ps-fielderr" id="wm-pages-err" role="alert" hidden></p>
                   </div>
                 </div>
               </div>
@@ -907,7 +916,7 @@
                 </div>
                 <div class="ps-field">
                   <label for="pn-start">Start numbering at</label>
-                  <input type="number" id="pn-start" min="1" value="1" inputmode="numeric" />
+                  <input type="number" id="pn-start" min="0" value="1" inputmode="numeric" />
                 </div>
                 <div class="ps-field">
                   <label for="pn-skip">Skip the first pages</label>
@@ -1035,8 +1044,8 @@
               </div>
               <div class="ps-field">
                 <label for="prot-user-pw2">Repeat the password</label>
-                <input type="password" id="prot-user-pw2" autocomplete="new-password" />
-                <p class="ps-fielderr" id="prot-match-err" hidden>The passwords do not match.</p>
+                <input type="password" id="prot-user-pw2" aria-describedby="prot-match-err" autocomplete="new-password" />
+                <p class="ps-fielderr" id="prot-match-err" role="alert" hidden>The passwords do not match.</p>
               </div>
               <div class="ps-field">
                 <label for="prot-owner-pw">Owner password (optional)</label>
@@ -1053,7 +1062,8 @@
             <div class="ps-section ps-fields" id="prot-decrypt-opts" hidden>
               <div class="ps-field">
                 <label for="prot-cur-pw">Current password</label>
-                <input type="password" id="prot-cur-pw" autocomplete="current-password" />
+                <input type="password" id="prot-cur-pw" autocomplete="current-password" aria-describedby="prot-cur-hint" />
+                <p class="ps-hint" id="prot-cur-hint">Leave it empty if the file opens without a password but blocks printing or copying. That removes the restrictions.</p>
               </div>
             </div>
             <label class="ps-check-row spaced"><input type="checkbox" id="prot-show-pw" /> Show passwords</label>
@@ -1128,8 +1138,8 @@
               </div>
               <div class="ps-field">
                 <label for="ocr-pages">Pages</label>
-                <input type="text" id="ocr-pages" placeholder="All pages" autocomplete="off" spellcheck="false" />
-                <p class="ps-fielderr" id="ocr-pages-err" hidden></p>
+                <input type="text" id="ocr-pages" aria-describedby="ocr-pages-err" placeholder="All pages" autocomplete="off" spellcheck="false" />
+                <p class="ps-fielderr" id="ocr-pages-err" role="alert" hidden></p>
               </div>
             </div>
             <div class="ps-actions">
@@ -1156,6 +1166,251 @@
                 <button type="button" class="btn btn-primary" id="ocr-copy-btn"><i data-lucide="copy"></i> Copy text</button>
                 <button type="button" class="btn" id="ocr-dl-btn"><i data-lucide="download"></i> Download .txt</button>
               </div>
+            </div>
+          </div>
+
+          <div class="mode-pane" id="pane-totext" role="tabpanel" aria-labelledby="tab-totext" tabindex="-1">
+            <div class="ps-head">
+              <h2>Extract text</h2>
+              <p>Pull the text layer out of a PDF in a second, with line breaks kept. For scans that are only pictures, use OCR instead.</p>
+            </div>
+            <div class="ps-drop" id="txt-drop" role="button" tabindex="0" aria-label="Choose a PDF to extract its text">
+              <i data-lucide="upload-cloud"></i>
+              <p class="ps-drop-main">Drop a PDF here or <span class="ps-drop-link">browse</span></p>
+              <p class="ps-drop-sub">One PDF, up to 100 MB</p>
+              <input type="file" id="txt-input" accept=".pdf,application/pdf" hidden />
+            </div>
+            <div class="ps-file" id="txt-info" hidden>
+              <i data-lucide="file-text"></i>
+              <div class="ps-file-text">
+                <span class="ps-file-name" id="txt-fname"></span>
+                <span class="ps-file-meta" id="txt-meta"></span>
+              </div>
+            </div>
+            <div class="ps-section ps-fields compact">
+              <div class="ps-field">
+                <label for="txt-pages">Pages</label>
+                <input type="text" id="txt-pages" placeholder="All pages" autocomplete="off" spellcheck="false" aria-describedby="txt-pages-err" />
+                <p class="ps-fielderr" id="txt-pages-err" role="alert" hidden></p>
+              </div>
+              <div class="ps-field">
+                <label for="txt-layout">Layout</label>
+                <select id="txt-layout" data-persist>
+                  <option value="lines">Keep line breaks</option>
+                  <option value="paragraphs">Join lines into paragraphs</option>
+                  <option value="markdown">Markdown, one heading per page</option>
+                </select>
+              </div>
+              <label class="ps-check-row"><input type="checkbox" id="txt-pagebreaks" checked data-persist /> Mark where each page starts</label>
+            </div>
+            <div class="ps-actions">
+              <button type="button" class="btn btn-primary" id="txt-run-btn" disabled><i data-lucide="file-type"></i> Extract text</button>
+            </div>
+            <div class="ps-prog" id="txt-prog" hidden>
+              <div class="ps-prog-row">
+                <thinking-orb size="20" label="Working"></thinking-orb>
+                <span class="ps-prog-text" id="txt-prog-text">Working…</span>
+                <button type="button" class="ps-link-btn" data-cancel>Cancel</button>
+              </div>
+              <div class="ps-prog-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="ps-prog-fill" id="txt-fill"></div>
+              </div>
+            </div>
+            <div class="ps-result" id="txt-result" hidden>
+              <h3 tabindex="-1"><i data-lucide="check-circle"></i> <span id="txt-result-title">Text extracted</span></h3>
+              <p id="txt-stats"></p>
+              <div class="ps-field">
+                <label for="txt-output">Text</label>
+                <textarea id="txt-output" class="ps-output" readonly spellcheck="false"></textarea>
+              </div>
+              <div class="ps-actions">
+                <button type="button" class="btn btn-primary" id="txt-copy-btn"><i data-lucide="copy"></i> Copy text</button>
+                <button type="button" class="btn" id="txt-dl-btn"><i data-lucide="download"></i> Download</button>
+                <button type="button" class="btn" id="txt-ocr-btn" hidden><i data-lucide="scan-text"></i> Try OCR instead</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-pane" id="pane-nup" role="tabpanel" aria-labelledby="tab-nup" tabindex="-1">
+            <div class="ps-head">
+              <h2>Pages per sheet</h2>
+              <p>Put 2, 4, 6 or 9 pages on each sheet to print handouts and lecture slides on less paper. Text stays sharp because pages are placed, not photographed.</p>
+            </div>
+            <div class="ps-drop" id="nup-drop" role="button" tabindex="0" aria-label="Choose a PDF to put several pages on each sheet">
+              <i data-lucide="upload-cloud"></i>
+              <p class="ps-drop-main">Drop a PDF here or <span class="ps-drop-link">browse</span></p>
+              <p class="ps-drop-sub">One PDF, up to 100 MB</p>
+              <input type="file" id="nup-input" accept=".pdf,application/pdf" hidden />
+            </div>
+            <div class="ps-file" id="nup-info" hidden>
+              <i data-lucide="file-text"></i>
+              <div class="ps-file-text">
+                <span class="ps-file-name" id="nup-fname"></span>
+                <span class="ps-file-meta" id="nup-meta"></span>
+              </div>
+            </div>
+            <div class="ps-section ps-split">
+              <div class="ps-fields compact">
+                <div class="ps-field">
+                  <label for="nup-count">Pages on each sheet</label>
+                  <select id="nup-count" data-persist>
+                    <option value="2">2</option>
+                    <option value="4" selected>4</option>
+                    <option value="6">6</option>
+                    <option value="9">9</option>
+                    <option value="16">16</option>
+                  </select>
+                </div>
+                <div class="ps-field">
+                  <label for="nup-sheet">Sheet size</label>
+                  <select id="nup-sheet" data-persist>
+                    <option value="a4">A4</option>
+                    <option value="letter">US Letter</option>
+                    <option value="a3">A3</option>
+                    <option value="same">Same as page 1</option>
+                  </select>
+                </div>
+                <div class="ps-field">
+                  <label for="nup-order">Order</label>
+                  <select id="nup-order" data-persist>
+                    <option value="across">Across, then down</option>
+                    <option value="down">Down, then across</option>
+                  </select>
+                </div>
+                <div class="ps-field">
+                  <label for="nup-gap">Spacing <output for="nup-gap" id="nup-gap-val">12</output> pt</label>
+                  <input type="range" id="nup-gap" min="0" max="48" value="12" data-out="nup-gap-val" data-persist />
+                </div>
+                <label class="ps-check-row"><input type="checkbox" id="nup-border" data-persist /> Draw a thin border round each page</label>
+              </div>
+              <div class="ps-preview-box">
+                <div class="ps-preview ps-nup-preview" id="nup-preview" aria-hidden="true"></div>
+                <p class="ps-hint" id="nup-note"></p>
+              </div>
+            </div>
+            <div class="ps-actions">
+              <button type="button" class="btn btn-primary" id="nup-run-btn" disabled><i data-lucide="layout-grid"></i> Make sheets</button>
+            </div>
+            <div class="ps-prog" id="nup-prog" hidden>
+              <div class="ps-prog-row">
+                <thinking-orb size="20" label="Working"></thinking-orb>
+                <span class="ps-prog-text" id="nup-prog-text">Working…</span>
+                <button type="button" class="ps-link-btn" data-cancel>Cancel</button>
+              </div>
+              <div class="ps-prog-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="ps-prog-fill" id="nup-fill"></div>
+              </div>
+            </div>
+            <div class="ps-result" id="nup-result" hidden>
+              <h3 tabindex="-1"><i data-lucide="check-circle"></i> <span>Sheets ready</span></h3>
+              <p id="nup-summary"></p>
+              <div class="ps-actions flush">
+                <button type="button" class="btn btn-primary" id="nup-dl"><i data-lucide="download"></i> Download PDF</button>
+              </div>
+              <div class="ps-next" id="nup-next"></div>
+            </div>
+          </div>
+
+          <div class="mode-pane" id="pane-sign" role="tabpanel" aria-labelledby="tab-sign" tabindex="-1">
+            <div class="ps-head">
+              <h2>Sign or stamp</h2>
+              <p>Draw your signature or pick a stamp image, then click the page where it goes. It is placed as a picture, which suits forms you sign yourself; it is not a certified digital signature.</p>
+            </div>
+            <div class="ps-drop" id="sig-drop" role="button" tabindex="0" aria-label="Choose a PDF to sign or stamp">
+              <i data-lucide="upload-cloud"></i>
+              <p class="ps-drop-main">Drop a PDF here or <span class="ps-drop-link">browse</span></p>
+              <p class="ps-drop-sub">One PDF, up to 100 MB</p>
+              <input type="file" id="sig-input" accept=".pdf,application/pdf" hidden />
+            </div>
+            <div class="ps-file" id="sig-info" hidden>
+              <i data-lucide="file-text"></i>
+              <div class="ps-file-text">
+                <span class="ps-file-name" id="sig-fname"></span>
+                <span class="ps-file-meta" id="sig-meta"></span>
+              </div>
+            </div>
+            <div class="ps-section ps-split">
+              <div class="ps-fields compact">
+                <fieldset class="ps-group">
+                  <legend>Mark</legend>
+                  <div class="ps-inline">
+                    <label class="ps-check-row"><input type="radio" name="sig-src" id="sig-src-draw" value="draw" checked /> Draw</label>
+                    <label class="ps-check-row"><input type="radio" name="sig-src" id="sig-src-type" value="type" /> Type</label>
+                    <label class="ps-check-row"><input type="radio" name="sig-src" id="sig-src-image" value="image" /> Image</label>
+                  </div>
+                </fieldset>
+                <div class="ps-field" id="sig-draw-box">
+                  <span class="ps-label" id="sig-pad-label">Signature pad</span>
+                  <canvas class="ps-sigpad" id="sig-pad" width="600" height="200" role="img" aria-labelledby="sig-pad-label" aria-describedby="sig-pad-hint"></canvas>
+                  <p class="ps-hint" id="sig-pad-hint">Draw with a mouse, finger or pen.</p>
+                  <div class="ps-inline">
+                    <label class="ps-check-row" for="sig-ink">Ink <input type="color" id="sig-ink" value="#1a3a8f" data-persist /></label>
+                    <button type="button" class="ps-link-btn" id="sig-undo">Undo stroke</button>
+                    <button type="button" class="ps-link-btn" id="sig-clear">Clear</button>
+                  </div>
+                </div>
+                <div class="ps-field" id="sig-type-box" hidden>
+                  <label for="sig-text">Text</label>
+                  <input type="text" id="sig-text" maxlength="60" autocomplete="off" placeholder="Your name, APPROVED, PAID…" />
+                  <label for="sig-font">Style</label>
+                  <select id="sig-font" data-persist>
+                    <option value="script">Handwritten</option>
+                    <option value="serif">Serif</option>
+                    <option value="stamp">Stamp with a box</option>
+                  </select>
+                </div>
+                <div class="ps-field" id="sig-image-box" hidden>
+                  <label for="sig-image">Stamp or signature image</label>
+                  <input type="file" id="sig-image" accept="image/png,image/jpeg,image/webp" />
+                  <label class="ps-check-row"><input type="checkbox" id="sig-knockout" checked data-persist /> Make a white background transparent</label>
+                </div>
+                <div class="ps-field">
+                  <label for="sig-size">Width <output for="sig-size" id="sig-size-val">28</output>% of the page</label>
+                  <input type="range" id="sig-size" min="5" max="90" value="28" data-out="sig-size-val" data-persist />
+                </div>
+                <div class="ps-field">
+                  <label for="sig-page">Preview page</label>
+                  <input type="number" id="sig-page" min="1" value="1" inputmode="numeric" />
+                </div>
+                <div class="ps-field">
+                  <label for="sig-apply">Put it on</label>
+                  <select id="sig-apply">
+                    <option value="this">The preview page only</option>
+                    <option value="all">Every page</option>
+                    <option value="last">The last page</option>
+                    <option value="custom">These pages…</option>
+                  </select>
+                  <input type="text" id="sig-pages" placeholder="1, 3-5" autocomplete="off" spellcheck="false" hidden aria-label="Pages to stamp" aria-describedby="sig-pages-err" />
+                  <p class="ps-fielderr" id="sig-pages-err" role="alert" hidden></p>
+                </div>
+                <label class="ps-check-row"><input type="checkbox" id="sig-date" data-persist /> Add today's date under it</label>
+              </div>
+              <div class="ps-preview-box">
+                <div class="ps-preview ps-sig-preview" id="sig-preview">
+                  <div class="ps-preview-empty">The page appears here. Click it to place the mark, or use the arrow keys.</div>
+                </div>
+                <p class="ps-hint" id="sig-note"></p>
+              </div>
+            </div>
+            <div class="ps-actions">
+              <button type="button" class="btn btn-primary" id="sig-run-btn" disabled><i data-lucide="signature"></i> Place on PDF</button>
+            </div>
+            <div class="ps-prog" id="sig-prog" hidden>
+              <div class="ps-prog-row">
+                <thinking-orb size="20" label="Working"></thinking-orb>
+                <span class="ps-prog-text" id="sig-prog-text">Working…</span>
+                <button type="button" class="ps-link-btn" data-cancel>Cancel</button>
+              </div>
+              <div class="ps-prog-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div class="ps-prog-fill" id="sig-fill"></div>
+              </div>
+            </div>
+            <div class="ps-result" id="sig-result" hidden>
+              <h3 tabindex="-1"><i data-lucide="check-circle"></i> <span>Mark placed</span></h3>
+              <div class="ps-actions flush">
+                <button type="button" class="btn btn-primary" id="sig-dl"><i data-lucide="download"></i> Download PDF</button>
+              </div>
+              <div class="ps-next" id="sig-next"></div>
             </div>
           </div>
 
