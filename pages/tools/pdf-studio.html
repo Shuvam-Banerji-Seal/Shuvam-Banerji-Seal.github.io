@@ -212,7 +212,7 @@
               <p class="ps-saving" id="cmp-saving">Reduced by <strong id="cmp-pct">0%</strong>.</p>
               <div class="ps-actions flush">
                 <button type="button" class="btn btn-primary" id="cmp-dl"><i data-lucide="download"></i> Download compressed PDF</button>
-                <button type="button" class="btn" id="cmp-dl-alt" hidden>Download anyway</button>
+                <button type="button" class="btn" id="cmp-dl-alt" hidden>Keep the original</button>
               </div>
               <div class="ps-next" id="cmp-next"></div>
             </div>
@@ -262,9 +262,9 @@
               </div>
               <div class="ps-field">
                 <label for="img-pages">Pages</label>
-                <input type="text" id="img-pages" placeholder="All pages" autocomplete="off" spellcheck="false" />
+                <input type="text" id="img-pages" aria-describedby="img-pages-err" placeholder="All pages" autocomplete="off" spellcheck="false" />
                 <p class="ps-hint">Leave empty for all, or type 1-3, 7, 10-</p>
-                <p class="ps-fielderr" id="img-pages-err" hidden></p>
+                <p class="ps-fielderr" id="img-pages-err" role="alert" hidden></p>
               </div>
             </div>
             <div class="ps-actions">
@@ -704,10 +704,10 @@
               <div class="ps-field narrow">
                 <label for="ext-range">Select by range</label>
                 <div class="ps-inline nowrap">
-                  <input type="text" id="ext-range" placeholder="1-3, 7, 10-" autocomplete="off" spellcheck="false" />
+                  <input type="text" id="ext-range" aria-describedby="ext-range-err" placeholder="1-3, 7, 10-" autocomplete="off" spellcheck="false" />
                   <button type="button" class="btn" id="ext-range-apply">Select</button>
                 </div>
-                <p class="ps-fielderr" id="ext-range-err" hidden></p>
+                <p class="ps-fielderr" id="ext-range-err" role="alert" hidden></p>
               </div>
               <ul class="ps-thumbs" id="ext-thumbs"></ul>
             </div>
@@ -815,8 +815,8 @@
                   </div>
                   <div class="ps-field">
                     <label for="wm-pages">Pages</label>
-                    <input type="text" id="wm-pages" placeholder="All pages" autocomplete="off" spellcheck="false" />
-                    <p class="ps-fielderr" id="wm-pages-err" hidden></p>
+                    <input type="text" id="wm-pages" aria-describedby="wm-pages-err" placeholder="All pages" autocomplete="off" spellcheck="false" />
+                    <p class="ps-fielderr" id="wm-pages-err" role="alert" hidden></p>
                   </div>
                 </div>
               </div>
@@ -1035,8 +1035,8 @@
               </div>
               <div class="ps-field">
                 <label for="prot-user-pw2">Repeat the password</label>
-                <input type="password" id="prot-user-pw2" autocomplete="new-password" />
-                <p class="ps-fielderr" id="prot-match-err" hidden>The passwords do not match.</p>
+                <input type="password" id="prot-user-pw2" aria-describedby="prot-match-err" autocomplete="new-password" />
+                <p class="ps-fielderr" id="prot-match-err" role="alert" hidden>The passwords do not match.</p>
               </div>
               <div class="ps-field">
                 <label for="prot-owner-pw">Owner password (optional)</label>
@@ -1053,7 +1053,8 @@
             <div class="ps-section ps-fields" id="prot-decrypt-opts" hidden>
               <div class="ps-field">
                 <label for="prot-cur-pw">Current password</label>
-                <input type="password" id="prot-cur-pw" autocomplete="current-password" />
+                <input type="password" id="prot-cur-pw" autocomplete="current-password" aria-describedby="prot-cur-hint" />
+                <p class="ps-hint" id="prot-cur-hint">Leave it empty if the file opens without a password but blocks printing or copying. That removes the restrictions.</p>
               </div>
             </div>
             <label class="ps-check-row spaced"><input type="checkbox" id="prot-show-pw" /> Show passwords</label>
@@ -1128,8 +1129,8 @@
               </div>
               <div class="ps-field">
                 <label for="ocr-pages">Pages</label>
-                <input type="text" id="ocr-pages" placeholder="All pages" autocomplete="off" spellcheck="false" />
-                <p class="ps-fielderr" id="ocr-pages-err" hidden></p>
+                <input type="text" id="ocr-pages" aria-describedby="ocr-pages-err" placeholder="All pages" autocomplete="off" spellcheck="false" />
+                <p class="ps-fielderr" id="ocr-pages-err" role="alert" hidden></p>
               </div>
             </div>
             <div class="ps-actions">

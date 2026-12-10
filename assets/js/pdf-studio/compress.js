@@ -29,6 +29,8 @@ import {
   offerNext,
   modes,
   tick,
+  loadPdfLib,
+  areaCappedScale,
 } from "./core.js";
 
 const IMAGE_PRESETS = {
@@ -94,7 +96,7 @@ async function shrinkImages(file, level, { set, check }) {
   const { PDFDocument, PDFName, PDFArray, PDFRawStream } = L;
   const preset = IMAGE_PRESETS[level];
   set(3, "Reading the PDF…");
-  const doc = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()), { updateMetadata: false });
+  const doc = await loadPdfLib(file, { lib: L });
   const ctx = doc.context;
 
   const targets = [];
@@ -171,7 +173,7 @@ async function rasterise(file, level, { set, check }) {
       set(5 + (88 * (i - 1)) / total, `Page ${i} of ${total}`);
       const page = await src.getPage(i);
       const vp1 = page.getViewport({ scale: 1 });
-      const scale = Math.min(preset.dpi / 72, 6000 / Math.max(vp1.width, vp1.height));
+      const scale = areaCappedScale(Math.min(preset.dpi / 72, 6000 / Math.max(vp1.width, vp1.height)), vp1.width, vp1.height);
       const vp = page.getViewport({ scale });
       const canvas = document.createElement("canvas");
       canvas.width = Math.ceil(vp.width);
@@ -247,12 +249,16 @@ export function initCompress() {
       const method = $('input[name="cmp-method"]:checked').value;
       const level = $('input[name="cmp-level"]:checked').value;
       const out = method === "images" ? await shrinkImages(f, level, ctl) : await rasterise(f, level, ctl);
+      ctl.check();
       const orig = f.size;
       const now = out.bytes.length;
-      const smaller = now < orig;
+      // A one-byte saving is not worth a new file, and rasterising throws away
+      // the text, so it has to win by a clear margin to count.
+      const smaller = now < orig * (method === "raster" ? 0.9 : 0.99);
       const blob = pdfBlob(out.bytes);
       const name = `${baseName(f.name)}-compressed.pdf`;
       current = { blob, name };
+      byId("cmp-bar-orig").style.width = (now > orig ? Math.max(1, (orig / now) * 100) : 100).toFixed(1) + "%";
 
       byId("cmp-orig").textContent = fmtSize(orig);
       byId("cmp-new").textContent = fmtSize(now);
@@ -277,14 +283,18 @@ export function initCompress() {
           h("strong", { id: "cmp-pct", text: "0%" }),
           method === "images"
             ? ` This setting could not shrink the file. ${detail} Try Strong, or switch to Rasterise pages.`
-            : " Rasterising made this file larger, which happens with text-only PDFs. Use Shrink embedded images instead.",
+            : now >= orig
+              ? " Rasterising made this file larger, which happens with text-only PDFs. Use Shrink embedded images instead."
+              : ` Rasterising saved only ${fmtPct((1 - now / orig) * 100)}, which is not worth losing the selectable text. Your original is kept.`,
         );
       }
       dl.hidden = !smaller;
       dlAlt.hidden = smaller;
       dl.onclick = saveAs(blob, name);
-      dlAlt.onclick = saveAs(blob, name);
-      offerNext(byId("cmp-next"), blob, name, ["rotate", "reorder", "pagenumbers", "watermark", "protect"]);
+      // When nothing was gained, hand back the original rather than a bigger copy.
+      dlAlt.onclick = saveAs(f, f.name);
+      const keep = smaller ? blob : f;
+      offerNext(byId("cmp-next"), keep, smaller ? name : f.name, ["rotate", "reorder", "pagenumbers", "watermark", "protect"]);
       showResult(result);
       icons();
     });

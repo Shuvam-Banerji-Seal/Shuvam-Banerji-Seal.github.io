@@ -176,8 +176,15 @@ export function friendlyError(err) {
 }
 
 // ---------- Jobs: progress, cancel, busy state ----------
+const allJobs = new Set();
+/** Cancel whatever is running in one tool, e.g. because a new file replaced the old one. */
+export function abortJobsIn(root) {
+  for (const j of allJobs) if (root && root.contains(j.wrap)) j.abort();
+}
+
 export class Job {
   constructor({ wrap, runBtn, canRun = () => true }) {
+    allJobs.add(this);
     this.wrap = wrap;
     this.runBtn = runBtn;
     this.canRun = canRun;
@@ -188,7 +195,11 @@ export class Job {
     this.result = byId(wrap.id.replace(/-prog$/, "-result")); // hidden while a new run is in progress
     this.busy = false;
     this.ctl = null;
-    this.cancelBtn?.addEventListener("click", () => this.ctl?.abort());
+    this.cancelBtn?.addEventListener("click", () => this.abort());
+  }
+
+  abort() {
+    this.ctl?.abort();
   }
 
   /** Run fn({ set, signal, check }). Returns fn's result, or undefined if it failed or was cancelled. */
@@ -290,6 +301,7 @@ export function dropZone({ drop, input, accept = "pdf", multiple = false, label,
     }
     if (ok.length < all.length) notify(`Skipped ${all.length - ok.length} file(s) that are not ${noun}s.`, "info");
     if (!multiple && ok.length > 1) notify("This tool takes one file. Using the first.", "info");
+    if (!multiple) abortJobsIn(drop.closest(".mode-pane")); // a new file replaces the one being worked on
     onFiles(multiple ? ok : [ok[0]]);
   };
 
@@ -369,9 +381,14 @@ const NEXT_LABEL = {
   meta: "Metadata",
   crop: "Crop",
   split: "Split",
+  sign: "Sign or stamp",
+  nup: "Pages per sheet",
+  totext: "Extract text",
 };
 export function offerNext(container, blob, name, targets) {
   container.replaceChildren();
+  container.hidden = !targets.length;
+  if (!targets.length) return;
   container.append(h("span", { text: "Keep working on this file:" }));
   for (const id of targets) {
     container.append(
@@ -382,6 +399,7 @@ export function offerNext(container, blob, name, targets) {
         onclick: () => {
           const file = new File([blob], name, { type: "application/pdf" });
           switchMode(id);
+          abortJobsIn(byId("pane-" + id));
           modes[id]?.load(file);
         },
       }),
@@ -397,6 +415,7 @@ export function offerNext(container, blob, name, targets) {
 export function parseRanges(text, max) {
   const out = { groups: [], pages: [], error: "" };
   const parts = String(text || "")
+    .replace(/\s*(?:-|\u2013|\u2014|\bto\b)\s*/gi, "-") // "1 - 3", "5 to 9"
     .split(/[,;\s]+/)
     .filter(Boolean);
   if (!parts.length) {
@@ -416,7 +435,7 @@ export function parseRanges(text, max) {
       }
       continue;
     } else {
-      const m = p.match(/^(\d*)\s*(-|–|to)?\s*(\d*)$/);
+      const m = p.match(/^(\d*)(-)?(\d*)$/);
       if (!m || (!m[1] && !m[3])) {
         out.error = `Could not read "${raw}". Use numbers and ranges such as 2, 4-6 or 9-.`;
         return out;
@@ -487,6 +506,7 @@ export async function renderPageCanvas(page, targetWidth) {
 export function lazyThumbs(pdf, hosts, { width = 220 } = {}) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const queue = [];
+  const urls = [];
   let alive = true;
   let busy = false;
   const pump = async () => {
@@ -497,9 +517,23 @@ export function lazyThumbs(pdf, hosts, { width = 220 } = {}) {
       try {
         const page = await pdf.getPage(parseInt(host.dataset.page, 10));
         const canvas = await renderPageCanvas(page, width * dpr);
+        page.cleanup();
         if (!alive) break;
-        host.querySelector("canvas")?.remove();
-        host.prepend(canvas);
+        // Keep a compressed image instead of the raw canvas: a 500-page file
+        // would otherwise hold about 1 MB of pixels per thumbnail.
+        const blob = await canvasBlob(canvas, "image/jpeg", 0.82);
+        const img = h("img", { alt: "", decoding: "async", draggable: "false" });
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          urls.push(url);
+          img.src = url;
+          img.width = canvas.width;
+          img.height = canvas.height;
+        }
+        canvas.width = canvas.height = 0;
+        if (!alive) break;
+        host.querySelector("canvas, img")?.remove();
+        host.prepend(blob ? img : canvas);
         host.classList.remove("loading");
         host.dispatchEvent(new CustomEvent("thumb-ready", { bubbles: true }));
       } catch (e) {
@@ -527,6 +561,7 @@ export function lazyThumbs(pdf, hosts, { width = 220 } = {}) {
     destroy() {
       alive = false;
       io.disconnect();
+      urls.forEach((u) => URL.revokeObjectURL(u));
       try {
         pdf.destroy();
       } catch (_) {
@@ -587,7 +622,8 @@ export function bindOutputs() {
 /** The visible page area of a pdf-lib page: crop box, plus its display rotation. */
 export function pageBox(page) {
   const cb = page.getCropBox();
-  const R = (((page.getRotation().angle || 0) % 360) + 360) % 360;
+  // Some files carry odd values such as 45; viewers snap to quarter turns, so do the same.
+  const R = ((Math.round((page.getRotation().angle || 0) / 90) * 90) % 360 + 360) % 360;
   return { x: cb.x, y: cb.y, w: cb.width, h: cb.height, R };
 }
 export const visibleSize = (b) => (b.R === 90 || b.R === 270 ? { w: b.h, h: b.w } : { w: b.w, h: b.h });
@@ -701,7 +737,7 @@ export function listRow({ index, count, name, meta, metaError, thumb, onUp, onDo
 }
 
 // ---------- Page 1 preview with a canvas overlay (watermark, numbers, crop) ----------
-export async function mountPagePreview(box, file, width = 680) {
+export async function mountPagePreview(box, file, width = 680, alive = () => true) {
   box.replaceChildren(h("div", { class: "ps-preview-empty", text: "Loading preview…" }));
   const pdf = await openPdfJs(file);
   try {
@@ -711,10 +747,13 @@ export async function mountPagePreview(box, file, width = 680) {
     const overlay = h("canvas", { class: "overlay", "aria-hidden": "true" });
     overlay.width = canvas.width;
     overlay.height = canvas.height;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Preview of page 1");
+    if (!alive()) throw new Cancelled(); // a newer file took over this preview
     box.replaceChildren(canvas, overlay);
     return { canvas, overlay, wPt: vp1.width, hPt: vp1.height, k: canvas.width / vp1.width };
   } catch (e) {
-    box.replaceChildren(h("div", { class: "ps-preview-empty", text: "Preview is not available for this file." }));
+    if (alive()) box.replaceChildren(h("div", { class: "ps-preview-empty", text: "Preview is not available for this file." }));
     throw e;
   } finally {
     pdf.destroy();
@@ -749,4 +788,49 @@ export function selectTile(n, { checked, onChange }) {
     h("div", { class: "ps-thumb-foot" }, h("span", { class: "name", text: `Page ${n}` })),
   );
   return { li, host, input };
+}
+
+// ---------- Shared loaders and limits ----------
+/**
+ * Open a file with pdf-lib. PDFs that open without a password but carry owner
+ * restrictions ("encrypted" with an empty user password) are common for papers
+ * and statements; pdf-lib refuses them, so decrypt with the crypto build and
+ * hand back a plain pdf-lib document that every tool can use.
+ */
+export async function loadPdfLib(file, { lib } = {}) {
+  const L = lib || (await libs.pdflib());
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  try {
+    return await L.PDFDocument.load(bytes, { updateMetadata: false });
+  } catch (e) {
+    if (!/encrypt/i.test(String(e?.message))) throw e;
+    const C = await libs.crypto();
+    let doc;
+    try {
+      doc = await C.PDFDocument.load(bytes, { password: "", updateMetadata: false });
+    } catch (_) {
+      throw e; // it needs a real password: the caller explains that
+    }
+    const plain = await doc.save();
+    return L.PDFDocument.load(plain, { updateMetadata: false });
+  }
+}
+
+/** iOS Safari refuses canvases above about 16.7 million pixels. Keep renders under that. */
+export const MAX_CANVAS_PIXELS = 16e6;
+export function areaCappedScale(scale, wPt, hPt) {
+  return Math.min(scale, Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, wPt * hPt)));
+}
+
+/** Show or clear an error under a field, linked for screen readers. */
+export function fieldError(input, errEl, msg) {
+  if (!errEl) return;
+  errEl.textContent = msg || "";
+  errEl.hidden = !msg;
+  if (!errEl.getAttribute("role")) errEl.setAttribute("role", "alert");
+  if (!input) return;
+  if (msg) {
+    input.setAttribute("aria-invalid", "true");
+    if (errEl.id) input.setAttribute("aria-describedby", errEl.id);
+  } else input.removeAttribute("aria-invalid");
 }

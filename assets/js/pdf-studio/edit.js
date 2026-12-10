@@ -33,6 +33,7 @@ import {
   placeCentered,
   rotatedHalfExtents,
   hexToRgb01,
+  loadPdfLib,
 } from "./core.js";
 
 /** Same loading routine as the organise tools, for tools that need page 1 or the page count. */
@@ -140,7 +141,7 @@ export function initWatermark() {
       runBtn.disabled = false;
       validatePages();
       try {
-        const p = await mountPagePreview(box, f);
+        const p = await mountPagePreview(box, f, undefined, alive);
         if (!alive()) return;
         prev = p;
         draw();
@@ -213,8 +214,9 @@ export function initWatermark() {
         g.restore();
       }
     } else if (img) {
-      const iw = Math.min(wPt, (v.imgPct / 100) * wPt);
-      const ih = Math.min(hPt, iw * (img.h / img.w));
+      const fit = Math.min(((v.imgPct / 100) * wPt) / img.w, hPt / img.h); // keep the logo's shape
+      const iw = img.w * fit;
+      const ih = img.h * fit;
       for (const { cx, cy } of markCentres(wPt, hPt, iw, ih, v.rotation, v.position)) {
         g.save();
         g.translate(cx * k, (hPt - cy) * k);
@@ -272,16 +274,31 @@ export function initWatermark() {
     job.run(async ({ set, check }) => {
       const L = await libs.pdflib();
       set(3, "Reading the PDF…");
-      const doc = await L.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { updateMetadata: false });
+      const doc = await loadPdfLib(f, { lib: L });
       const font = await doc.embedFont(L.StandardFonts[v.font]);
+      if (v.type === "text") font.encodeText(v.text); // throws a clear WinAnsi error now, not on page 1 of 400
       let embedded = null;
       if (v.type === "image") {
+        // A 12 MP photo would add tens of MB to every copy, so cap it at 2000 px
+        // and use JPEG when the picture has no transparent pixels.
+        const k2 = Math.min(1, 2000 / Math.max(img.w, img.h));
         const canvas = document.createElement("canvas");
-        canvas.width = img.w;
-        canvas.height = img.h;
-        canvas.getContext("2d").drawImage(img.bitmap, 0, 0);
-        const blob = await canvasBlob(canvas, "image/png");
-        embedded = await doc.embedPng(new Uint8Array(await blob.arrayBuffer()));
+        canvas.width = Math.max(1, Math.round(img.w * k2));
+        canvas.height = Math.max(1, Math.round(img.h * k2));
+        const cg = canvas.getContext("2d", { willReadFrequently: true });
+        cg.drawImage(img.bitmap, 0, 0, canvas.width, canvas.height);
+        const px = cg.getImageData(0, 0, canvas.width, canvas.height).data;
+        let opaque = true;
+        for (let j = 3; j < px.length; j += 4 * 7) {
+          if (px[j] < 255) {
+            opaque = false;
+            break;
+          }
+        }
+        const blob = await canvasBlob(canvas, opaque ? "image/jpeg" : "image/png", 0.9);
+        const data = new Uint8Array(await blob.arrayBuffer());
+        embedded = opaque ? await doc.embedJpg(data) : await doc.embedPng(data);
+        canvas.width = canvas.height = 0;
       }
       const { r, g, b } = hexToRgb01(v.color);
       const pgs = doc.getPages();
@@ -301,8 +318,9 @@ export function initWatermark() {
             page.drawText(v.text, { x: p.x, y: p.y, size: v.size, font, color: L.rgb(r, g, b), opacity: v.opacity, rotate: L.degrees(p.rotate) });
           }
         } else {
-          const iw = Math.min(vis.w, (v.imgPct / 100) * vis.w);
-          const ih = Math.min(vis.h, iw * (embedded.height / embedded.width));
+          const fit = Math.min(((v.imgPct / 100) * vis.w) / embedded.width, vis.h / embedded.height);
+          const iw = embedded.width * fit;
+          const ih = embedded.height * fit;
           for (const { cx, cy } of markCentres(vis.w, vis.h, iw, ih, v.rotation, v.position)) {
             const p = placeCentered(box2, cx, cy, iw, ih, v.rotation);
             page.drawImage(embedded, { x: p.x, y: p.y, width: iw, height: ih, opacity: v.opacity, rotate: L.degrees(p.rotate) });
@@ -313,6 +331,7 @@ export function initWatermark() {
       }
       set(96, "Saving…");
       const blob = pdfBlob(await doc.save());
+      check();
       const name = `${baseName(f.name)}-watermarked.pdf`;
       byId("wm-dl").onclick = () => download(blob, name);
       offerNext(byId("wm-next"), blob, name, ["pagenumbers", "compress", "protect"]);
@@ -365,7 +384,10 @@ export function initPageNumbers() {
     size: parseInt(byId("pn-fontsize").value, 10),
     color: byId("pn-color").value,
     margin: parseInt(byId("pn-margin").value, 10),
-    start: Math.max(0, parseInt(byId("pn-start").value, 10) || 1),
+    start: (() => {
+      const n = parseInt(byId("pn-start").value, 10);
+      return Number.isFinite(n) ? Math.max(0, n) : 1;
+    })(),
     skip: Math.max(0, parseInt(byId("pn-skip").value, 10) || 0),
   });
   const lastNumber = (s, total) => s.start + Math.max(0, total - s.skip) - 1;
@@ -410,7 +432,7 @@ export function initPageNumbers() {
       info = i;
       runBtn.disabled = false;
       try {
-        const p = await mountPagePreview(box, f);
+        const p = await mountPagePreview(box, f, undefined, alive);
         if (!alive()) return;
         prev = p;
         draw();
@@ -436,7 +458,7 @@ export function initPageNumbers() {
     job.run(async ({ set, check }) => {
       const L = await libs.pdflib();
       set(3, "Reading the PDF…");
-      const doc = await L.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { updateMetadata: false });
+      const doc = await loadPdfLib(f, { lib: L });
       const font = await doc.embedFont(L.StandardFonts.Helvetica);
       const pages = doc.getPages();
       if (s.skip >= pages.length) throw new Error("Every page is skipped. Lower the number of pages to skip.");
@@ -459,6 +481,7 @@ export function initPageNumbers() {
       }
       set(96, "Saving…");
       const blob = pdfBlob(await doc.save());
+      check();
       const name = `${baseName(f.name)}-numbered.pdf`;
       byId("pn-dl").onclick = () => download(blob, name);
       offerNext(byId("pn-next"), blob, name, ["watermark", "compress", "protect"]);
@@ -521,10 +544,10 @@ export function initMetadata() {
     const f = loader.file;
     if (!f) return;
     const val = (id) => byId(`meta-${id}`).value.trim();
-    job.run(async ({ set }) => {
+    job.run(async ({ set, check }) => {
       const L = await libs.pdflib();
       set(20, "Reading the PDF…");
-      const doc = await L.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { updateMetadata: false });
+      const doc = await loadPdfLib(f, { lib: L });
       const dict = doc.getInfoDict();
       const put = (key, value) => {
         const k = L.PDFName.of(key);
@@ -540,6 +563,7 @@ export function initMetadata() {
       doc.setModificationDate(new Date());
       set(70, "Saving…");
       const blob = pdfBlob(await doc.save());
+      check();
       const name = `${baseName(f.name)}-metadata.pdf`;
       byId("meta-dl").onclick = () => download(blob, name);
       offerNext(byId("meta-next"), blob, name, ["compress", "protect"]);
@@ -552,9 +576,16 @@ export function initMetadata() {
 // Passwords
 // ======================================================================
 async function looksEncrypted(file) {
-  const head = await file.slice(0, 8192).text();
-  const tail = await file.slice(Math.max(0, file.size - 8192)).text();
-  return /\/Encrypt\b/.test(head) || /\/Encrypt\b/.test(tail);
+  // The /Encrypt entry can sit anywhere in a cross-reference stream, so ask the parser.
+  try {
+    const L = await libs.pdflib();
+    const doc = await L.PDFDocument.load(new Uint8Array(await file.arrayBuffer()), { ignoreEncryption: true, updateMetadata: false });
+    return !!doc.isEncrypted;
+  } catch (_) {
+    const head = await file.slice(0, 8192).text();
+    const tail = await file.slice(Math.max(0, file.size - 8192)).text();
+    return /\/Encrypt\b/.test(head) || /\/Encrypt\b/.test(tail);
+  }
 }
 
 export function initProtect() {
@@ -637,15 +668,15 @@ export function initProtect() {
         return;
       }
       if (!checkMatch()) {
+        matchErr.hidden = false;
+        byId("prot-user-pw2").setAttribute("aria-invalid", "true");
         byId("prot-user-pw2").focus();
         return;
       }
-    } else if (!byId("prot-cur-pw").value) {
-      notify("Enter the current password.", "error");
-      byId("prot-cur-pw").focus();
-      return;
     }
-    job.run(async ({ set }) => {
+    // An empty current password is allowed: many PDFs open freely but carry
+    // owner restrictions (no printing, no copying), and removing those needs no password.
+    job.run(async ({ set, check }) => {
       set(10, "Loading the encryption library…");
       const C = await libs.crypto();
       const bytes = new Uint8Array(await f.arrayBuffer());
@@ -677,7 +708,11 @@ export function initProtect() {
         try {
           doc = await C.PDFDocument.load(bytes, { password: byId("prot-cur-pw").value, updateMetadata: false });
         } catch (e) {
-          throw new Error("That password did not open the file, or the file is damaged.");
+          throw new Error(
+            byId("prot-cur-pw").value
+              ? "That password did not open the file, or the file is damaged."
+              : "This file needs its password to open. Type it in Current password and try again.",
+          );
         }
         set(75, "Saving a copy without the password…");
         // The library decrypts while reading and drops the trailer's Encrypt entry, but the old
@@ -703,6 +738,7 @@ export function initProtect() {
           throw new Error("The password could not be removed from this file.");
         }
       }
+      check();
       const blob = pdfBlob(out);
       const name = `${baseName(f.name)}-${enc ? "protected" : "no-password"}.pdf`;
       byId("prot-dl").onclick = () => download(blob, name);
