@@ -37,7 +37,7 @@ import {
 } from "./core.js";
 
 /** Same loading routine as the organise tools, for tools that need page 1 or the page count. */
-function loadOne({ prefix, label, metaId, modeId, onLoaded, onCleared }) {
+export function loadOne({ prefix, label, metaId, modeId, onLoaded, onCleared }) {
   let file = null;
   let token = 0;
   const zone = dropZone({

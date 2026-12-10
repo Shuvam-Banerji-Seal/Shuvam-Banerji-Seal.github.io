@@ -932,6 +932,40 @@ fieldset.ps-group > legend {
   align-items: start;
 }
 
+/* ---------- Pages per sheet, sign or stamp ---------- */
+.ps-nup-preview {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--surface-2);
+}
+.ps-nup-preview canvas {
+  width: auto;
+  max-width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+.ps-sigpad {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  aspect-ratio: 3 / 1;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+  touch-action: none;
+  cursor: crosshair;
+}
+.ps-sigpad:focus-visible,
+.ps-sig-preview:focus-visible {
+  outline: 2px solid var(--nitrogen);
+  outline-offset: 2px;
+}
+.ps-sig-preview {
+  touch-action: none;
+  cursor: crosshair;
+}
+
 /* ---------- Text output ---------- */
 .ps-wrap textarea.ps-output {
   min-height: 280px;
