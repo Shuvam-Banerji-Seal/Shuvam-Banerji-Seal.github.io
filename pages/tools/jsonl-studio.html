@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      (function () {
+        // Theme: saved choice wins, else follow the system. data-theme is the
+        // mode (light | dark); data-palette names a palette (assets/js/navbar.js).
+        var d = document.documentElement;
+        var s = null;
+        try {
+          s = localStorage.getItem("theme");
+        } catch (e) {}
+        var light = { light: 1, cpk: 1, pencil: 1 };
+        var dark = { dark: 1, cyanotype: 1, sodium: 1, contrast: 1 };
+        var p = light[s] || dark[s] ? s : s ? "dark" : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        var m = light[p] ? "light" : "dark";
+        d.setAttribute("data-theme", m);
+        if (p !== m) d.setAttribute("data-palette", p);
+        d.style.colorScheme = m;
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="View, validate and edit JSON Lines (JSONL, NDJSON) files with line-level errors, search and a table view, and convert between JSONL, JSON arrays and CSV in both directions. Runs in your browser."
+    />
+    <link
+      rel="canonical"
+      href="https://shuvam-banerji-seal.github.io/pages/tools/jsonl-studio.html"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="JSONL Studio - SBS Tools" />
+    <meta
+      property="og:description"
+      content="View, validate and edit JSONL files and convert between JSONL, JSON and CSV, in your browser."
+    />
+    <meta
+      property="og:url"
+      content="https://shuvam-banerji-seal.github.io/pages/tools/jsonl-studio.html"
+    />
+    <meta
+      property="og:image"
+      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JSONL Studio - SBS Tools" />
+    <meta
+      name="twitter:description"
+      content="View, validate and edit JSONL files and convert between JSONL, JSON and CSV, in your browser."
+    />
+    <meta
+      name="twitter:image"
+      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
+    />
+    <meta name="robots" content="index, follow" />
+    <title>JSONL Studio - SBS Tools</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"
+    ></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../assets/css/theme.css" />
+    <link rel="stylesheet" href="../../assets/css/main.css" />
+    <link rel="stylesheet" href="../../assets/css/mobile.css" />
+    <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
+    <link rel="stylesheet" href="../../assets/css/tool-page.css" />
+    <link rel="stylesheet" href="../../assets/css/jsonl-studio.css" />
+    <link rel="stylesheet" href="../../assets/css/element.css" />
+  </head>
+  <body>
+    <div id="navbar-container"></div>
+    <script type="module" src="../../assets/js/navbar.js"></script>
+
+    <main class="tool-page jl-page" id="jl-main">
+      <div class="tool-container">
+        <div class="tool-header">
+          <h1>JSONL Studio</h1>
+          <p>
+            Open, check and edit JSON Lines files, then convert between JSONL,
+            JSON and CSV in either direction. Everything runs in your browser
+            and nothing is uploaded.
+          </p>
+        </div>
+
+        <div class="jl-restore" id="jl-restore" role="status" hidden>
+          <p id="jl-restore-text"></p>
+          <div class="jl-row">
+            <button class="btn btn-primary" id="jl-restore-btn" type="button">Restore</button>
+            <button class="btn" id="jl-restore-discard" type="button">Discard</button>
+          </div>
+        </div>
+
+        <section class="jl-load" aria-labelledby="jl-load-title">
+          <h2 class="jl-block-title" id="jl-load-title">Data</h2>
+          <div class="jl-drop" id="jl-drop">
+            <p class="jl-drop-text">
+              Drop a <code>.jsonl</code>, <code>.ndjson</code>, <code>.json</code>,
+              <code>.csv</code> or <code>.tsv</code> file here, or
+            </p>
+            <div class="jl-row">
+              <label class="btn btn-primary jl-file-btn">
+                <i data-lucide="folder-open" aria-hidden="true"></i> Open file
+                <input
+                  type="file"
+                  id="jl-file"
+                  accept=".jsonl,.ndjson,.jsonlines,.json,.csv,.tsv,.txt,application/json,text/csv"
+                  hidden
+                />
+              </label>
+              <button class="btn" id="jl-paste-btn" type="button">
+                <i data-lucide="clipboard-paste" aria-hidden="true"></i> Paste text
+              </button>
+              <button class="btn" id="jl-sample-btn" type="button">Load a sample</button>
+              <button class="btn" id="jl-new-btn" type="button">Start empty</button>
+            </div>
+          </div>
+
+          <details class="jl-opts" id="jl-opts">
+            <summary>Reading options</summary>
+            <div class="jl-opts-grid">
+              <label class="jl-field">
+                <span>Format</span>
+                <select id="jl-format">
+                  <option value="auto">Detect</option>
+                  <option value="jsonl">JSON Lines</option>
+                  <option value="json">JSON (array or object)</option>
+                  <option value="csv">CSV</option>
+                  <option value="tsv">TSV</option>
+                </select>
+              </label>
+              <label class="jl-check">
+                <input type="checkbox" id="jl-csv-header" checked />
+                First CSV row is the header
+              </label>
+              <label class="jl-check">
+                <input type="checkbox" id="jl-csv-infer" checked />
+                Read numbers, true, false and null as values
+              </label>
+              <label class="jl-check">
+                <input type="checkbox" id="jl-csv-nest" checked />
+                Turn columns like <code>user.name</code> into nested objects
+              </label>
+              <label class="jl-field">
+                <span>Empty CSV cells</span>
+                <select id="jl-csv-empty">
+                  <option value="keep">Keep as empty text</option>
+                  <option value="omit">Leave the field out</option>
+                  <option value="null">Make them null</option>
+                </select>
+              </label>
+            </div>
+          </details>
+        </section>
+
+        <div class="jl-summary" id="jl-summary" role="status" aria-live="polite"></div>
+
+        <section class="jl-work" id="jl-work" aria-label="Records" hidden>
+          <div class="jl-tabs" role="tablist" aria-label="Views">
+            <button class="jl-tab" role="tab" id="tab-table" aria-controls="view-table" aria-selected="true" data-view="table">Table</button>
+            <button class="jl-tab" role="tab" id="tab-records" aria-controls="view-records" aria-selected="false" data-view="records" tabindex="-1">Records</button>
+            <button class="jl-tab" role="tab" id="tab-text" aria-controls="view-text" aria-selected="false" data-view="text" tabindex="-1">Text</button>
+            <button class="jl-tab" role="tab" id="tab-errors" aria-controls="view-errors" aria-selected="false" data-view="errors" tabindex="-1">Problems <span class="jl-badge" id="jl-err-badge" hidden></span></button>
+            <button class="jl-tab" role="tab" id="tab-schema" aria-controls="view-schema" aria-selected="false" data-view="schema" tabindex="-1">Fields</button>
+            <button class="jl-tab" role="tab" id="tab-convert" aria-controls="view-convert" aria-selected="false" data-view="convert" tabindex="-1">Convert and save</button>
+          </div>
+
+          <div class="jl-filter" id="jl-filter">
+            <label class="jl-field jl-grow">
+              <span>Search</span>
+              <input type="search" id="jl-q" placeholder="Text to find" autocomplete="off" spellcheck="false" />
+            </label>
+            <label class="jl-field">
+              <span>In field</span>
+              <select id="jl-field"><option value="">Any field</option></select>
+            </label>
+            <label class="jl-field">
+              <span>Match</span>
+              <select id="jl-mode">
+                <option value="contains">Contains</option>
+                <option value="equals">Equals</option>
+                <option value="present">Field is present</option>
+                <option value="missing">Field is missing</option>
+              </select>
+            </label>
+            <label class="jl-check">
+              <input type="checkbox" id="jl-regex" /> Regular expression
+            </label>
+            <div class="jl-row jl-filter-actions">
+              <button class="btn" id="jl-add" type="button">
+                <i data-lucide="plus" aria-hidden="true"></i> Add record
+              </button>
+              <button class="btn" id="jl-undo" type="button" disabled title="Undo (Ctrl+Z)">
+                <i data-lucide="undo-2" aria-hidden="true"></i> Undo
+              </button>
+              <button class="btn" id="jl-redo" type="button" disabled title="Redo (Ctrl+Shift+Z)">
+                <i data-lucide="redo-2" aria-hidden="true"></i> Redo
+              </button>
+            </div>
+          </div>
+
+          <div class="jl-view" id="view-table" role="tabpanel" aria-labelledby="tab-table">
+            <div class="jl-row jl-table-opts">
+              <label class="jl-check">
+                <input type="checkbox" id="jl-flat" /> Show nested fields as their own columns
+              </label>
+              <span class="jl-hint">Double-click a cell to edit it. Click a heading to sort.</span>
+            </div>
+            <div class="jl-table-wrap" id="jl-table-wrap">
+              <table class="jl-table" id="jl-table"></table>
+            </div>
+          </div>
+
+          <div class="jl-view" id="view-records" role="tabpanel" aria-labelledby="tab-records" hidden>
+            <div class="jl-cards" id="jl-cards"></div>
+          </div>
+
+          <div class="jl-view" id="view-text" role="tabpanel" aria-labelledby="tab-text" hidden>
+            <p class="jl-hint" id="jl-text-hint"></p>
+            <div class="jl-code">
+              <pre class="jl-gutter" id="jl-gutter" aria-hidden="true"></pre>
+              <textarea
+                id="jl-text"
+                spellcheck="false"
+                autocomplete="off"
+                wrap="off"
+                aria-label="Data as text"
+              ></textarea>
+            </div>
+            <div class="jl-row">
+              <button class="btn btn-primary" id="jl-apply" type="button" title="Ctrl+Enter">Read this text</button>
+              <label class="jl-field">
+                <span>As</span>
+                <select id="jl-text-format">
+                  <option value="auto">Detect</option>
+                  <option value="jsonl">JSON Lines</option>
+                  <option value="json">JSON</option>
+                  <option value="csv">CSV</option>
+                  <option value="tsv">TSV</option>
+                </select>
+              </label>
+              <button class="btn" id="jl-format-lines" type="button">Tidy JSON Lines</button>
+            </div>
+          </div>
+
+          <div class="jl-view" id="view-errors" role="tabpanel" aria-labelledby="tab-errors" hidden>
+            <p class="jl-hint" id="jl-err-hint"></p>
+            <ol class="jl-errors" id="jl-errors"></ol>
+            <div class="jl-row" id="jl-err-actions" hidden>
+              <button class="btn" id="jl-drop-bad" type="button">Remove the lines that are not valid</button>
+            </div>
+          </div>
+
+          <div class="jl-view" id="view-schema" role="tabpanel" aria-labelledby="tab-schema" hidden>
+            <table class="jl-table jl-schema" id="jl-schema"></table>
+          </div>
+
+          <div class="jl-view" id="view-convert" role="tabpanel" aria-labelledby="tab-convert" hidden>
+            <div class="jl-opts-grid">
+              <label class="jl-field">
+                <span>Save as</span>
+                <select id="jl-out">
+                  <option value="jsonl">JSON Lines (.jsonl)</option>
+                  <option value="json">JSON array, indented (.json)</option>
+                  <option value="json-min">JSON array, one line (.json)</option>
+                  <option value="csv">CSV (.csv)</option>
+                  <option value="tsv">TSV (.tsv)</option>
+                </select>
+              </label>
+              <label class="jl-field">
+                <span>File name</span>
+                <input type="text" id="jl-name" value="data" autocomplete="off" spellcheck="false" />
+              </label>
+              <label class="jl-check">
+                <input type="checkbox" id="jl-only-filtered" /> Only the records that match the search
+              </label>
+              <label class="jl-check jl-csv-only">
+                <input type="checkbox" id="jl-out-flat" checked /> Nested objects as <code>a.b</code> columns
+              </label>
+              <label class="jl-check jl-csv-only">
+                <input type="checkbox" id="jl-out-bom" /> Add a byte order mark for Excel
+              </label>
+            </div>
+            <p class="jl-hint" id="jl-out-hint"></p>
+            <pre class="jl-preview" id="jl-preview" tabindex="0" aria-label="Preview"></pre>
+            <div class="jl-row">
+              <button class="btn btn-primary" id="jl-download" type="button">
+                <i data-lucide="download" aria-hidden="true"></i> Download
+              </button>
+              <button class="btn" id="jl-copy" type="button">
+                <i data-lucide="copy" aria-hidden="true"></i> Copy
+              </button>
+            </div>
+          </div>
+
+          <nav class="jl-pager" id="jl-pager" aria-label="Pages of records">
+            <button class="btn" id="jl-prev" type="button">Previous</button>
+            <span id="jl-page-info"></span>
+            <button class="btn" id="jl-next" type="button">Next</button>
+            <label class="jl-field jl-inline">
+              <span>Per page</span>
+              <select id="jl-per-page">
+                <option>25</option>
+                <option selected>50</option>
+                <option>100</option>
+                <option>250</option>
+              </select>
+            </label>
+          </nav>
+        </section>
+
+        <dialog class="jl-dialog" id="jl-dialog" aria-labelledby="jl-dialog-title">
+          <form method="dialog" class="jl-dialog-form" id="jl-dialog-form">
+            <h2 id="jl-dialog-title">Edit record</h2>
+            <textarea id="jl-dialog-text" spellcheck="false" aria-describedby="jl-dialog-msg" rows="16"></textarea>
+            <p class="jl-dialog-msg" id="jl-dialog-msg" role="status"></p>
+            <div class="jl-row">
+              <button class="btn btn-primary" id="jl-dialog-save" value="save" type="submit">Save</button>
+              <button class="btn" value="cancel" type="submit" formnovalidate>Cancel</button>
+              <button class="btn" id="jl-dialog-pretty" type="button">Indent</button>
+              <button class="btn jl-danger" id="jl-dialog-delete" value="delete" type="submit">Delete record</button>
+            </div>
+          </form>
+        </dialog>
+
+        <p class="jl-toast" id="jl-toast" role="status" aria-live="polite"></p>
+      </div>
+    </main>
+
+    <footer>
+      <div class="footer-social">
+        <a
+          href="https://github.com/Shuvam-Banerji-Seal"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="GitHub"
+        >
+          <i data-lucide="code-2" class="social-icon"></i>
+        </a>
+        <a
+          href="https://linkedin.com/in/mastersbs"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="LinkedIn"
+        >
+          <i data-lucide="briefcase" class="social-icon"></i>
+        </a>
+        <a
+          href="https://orcid.org/0009-0000-0714-569X"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="ORCID"
+        >
+          <i data-lucide="award" class="social-icon"></i>
+        </a>
+        <a
+          href="mailto:sbs22ms076@iiserkol.ac.in"
+          class="social-link"
+          aria-label="Email"
+        >
+          <i data-lucide="mail" class="social-icon"></i>
+        </a>
+      </div>
+      <p>
+        &copy; <span id="year"></span> Shuvam Banerji Seal
+      </p>
+    </footer>
+
+    <script>
+      document.getElementById("year").textContent = new Date().getFullYear();
+      if (typeof lucide !== "undefined") lucide.createIcons();
+    </script>
+    <script type="module" src="../../assets/js/jsonl-studio.js"></script>
+  </body>
+</html>
