@@ -97,6 +97,7 @@ const TOOL_GROUPS = [
     group: "Documents and research",
     items: [
       ["PDF Studio", "/pages/tools/pdf-studio.html", "Compress, merge, split, convert"],
+      ["Word processor", "/pages/tools/word-processor.html", "Write docs, save as Word or PDF"],
       ["Paper finder", "/pages/tools/paper-finder.html", "Search eight scholarly indexes"],
       ["Reader", "/pages/reader.html", "Markdown, maths and e-books"],
       ["Mermaid editor", "/pages/mermaid-tool.html", "Diagrams from text"],
@@ -119,6 +120,7 @@ const TOOL_GROUPS = [
       ["LLM Studio", "/pages/tools/llm-studio.html", "GLM, GPT, Claude, Gemini, Groq"],
       ["LLM chat", "/pages/tools/llm-chat.html", "Bring your own key"],
       ["HTML playground", "/pages/tools/playground.html", "Edit and preview"],
+      ["JSONL Studio", "/pages/tools/jsonl-studio.html", "View, edit, convert to CSV"],
       ["Public APIs", "/pages/apis.html", "800+ that need no key"],
       ["Beam file sharing", "/pages/tools/file-share.html", "Browser to browser"],
       ["Fullscreen timer", "/pages/tools/fullscreen-timer.html", "Talk timer with overtime"],

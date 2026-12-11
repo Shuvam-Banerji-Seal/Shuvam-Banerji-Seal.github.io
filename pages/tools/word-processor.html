@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      (function () {
+        // Theme: saved choice wins, else follow the system. data-theme is the
+        // mode (light | dark); data-palette names a palette (assets/js/navbar.js).
+        var d = document.documentElement;
+        var s = null;
+        try {
+          s = localStorage.getItem("theme");
+        } catch (e) {}
+        var light = { light: 1, cpk: 1, pencil: 1 };
+        var dark = { dark: 1, cyanotype: 1, sodium: 1, contrast: 1 };
+        var p = light[s] || dark[s] ? s : s ? "dark" : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        var m = light[p] ? "light" : "dark";
+        d.setAttribute("data-theme", m);
+        if (p !== m) d.setAttribute("data-palette", p);
+        d.style.colorScheme = m;
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="A free word processor in your browser, like Google Docs: headings, fonts, colours, lists, tables, images and links, with autosave, many documents, and Word (.docx), PDF, Markdown and HTML export. Documents stay on your device."
+    />
+    <link
+      rel="canonical"
+      href="https://shuvam-banerji-seal.github.io/pages/tools/word-processor.html"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Word processor - SBS Tools" />
+    <meta
+      property="og:description"
+      content="Write and format documents in your browser, then save them as Word, PDF, Markdown or HTML."
+    />
+    <meta
+      property="og:url"
+      content="https://shuvam-banerji-seal.github.io/pages/tools/word-processor.html"
+    />
+    <meta
+      property="og:image"
+      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Word processor - SBS Tools" />
+    <meta
+      name="twitter:description"
+      content="Write and format documents in your browser, then save them as Word, PDF, Markdown or HTML."
+    />
+    <meta
+      name="twitter:image"
+      content="https://shuvam-banerji-seal.github.io/assets/img/og-image.svg"
+    />
+    <meta name="robots" content="index, follow" />
+    <title>Word processor - SBS Tools</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/lucide@1.33.0/dist/umd/lucide.min.js"
+    ></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../assets/css/theme.css" />
+    <link rel="stylesheet" href="../../assets/css/main.css" />
+    <link rel="stylesheet" href="../../assets/css/mobile.css" />
+    <link rel="stylesheet" href="../../assets/css/mobile-fixes.css" />
+    <link rel="stylesheet" href="../../assets/css/tool-page.css" />
+    <link rel="stylesheet" href="../../assets/css/word-processor.css" />
+    <link rel="stylesheet" href="../../assets/css/element.css" />
+  </head>
+  <body>
+    <div id="navbar-container"></div>
+    <script type="module" src="../../assets/js/navbar.js"></script>
+
+    <main class="tool-page wp-page-shell" id="wp-main">
+      <div class="tool-container wp-container">
+        <div class="tool-header wp-header">
+          <h1>Word processor</h1>
+          <p>
+            Write and format documents with headings, lists, tables, images
+            and links. Documents save themselves in this browser as you type.
+            Open Word, Markdown, HTML or text files, and save as Word, PDF,
+            Markdown, HTML or text. Nothing is uploaded.
+          </p>
+        </div>
+
+        <div class="wp-app" id="wp-app">
+          <aside class="wp-side" id="wp-side" aria-label="Documents">
+            <div class="wp-side-head">
+              <h2 class="wp-side-title">Documents</h2>
+              <button class="btn btn-primary wp-new" id="wp-new" type="button" title="New document (Alt+N)">
+                <i data-lucide="file-plus" aria-hidden="true"></i> New
+              </button>
+            </div>
+            <label class="wp-sr" for="wp-doc-search">Search documents</label>
+            <input type="search" id="wp-doc-search" class="wp-doc-search" placeholder="Search documents" autocomplete="off" />
+            <ul class="wp-doc-list" id="wp-doc-list"></ul>
+            <h2 class="wp-side-title wp-outline-title">Outline</h2>
+            <ol class="wp-outline" id="wp-outline" aria-label="Headings in this document"></ol>
+            <p class="wp-side-note" id="wp-storage-note"></p>
+          </aside>
+
+          <section class="wp-main" aria-label="Editor">
+            <div class="wp-titlebar">
+              <button class="wp-tb-btn wp-side-toggle" id="wp-side-toggle" type="button" aria-controls="wp-side" aria-expanded="true" title="Show or hide the documents list">
+                <i data-lucide="panel-left" aria-hidden="true"></i><span class="wp-sr">Documents list</span>
+              </button>
+              <label class="wp-sr" for="wp-title">Document title</label>
+              <input type="text" id="wp-title" class="wp-title" value="Untitled document" autocomplete="off" spellcheck="false" maxlength="120" />
+              <span class="wp-save-state" id="wp-save-state" role="status" aria-live="polite">Saved</span>
+            </div>
+
+            <nav class="wp-menubar" aria-label="Menus">
+              <div class="wp-menu">
+                <button class="wp-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="wp-menu-file">File</button>
+                <div class="wp-menu-list" id="wp-menu-file" role="menu" hidden>
+                  <button role="menuitem" type="button" data-cmd="new">New document</button>
+                  <button role="menuitem" type="button" data-cmd="open">Open a file…<span>.docx .md .html .txt</span></button>
+                  <button role="menuitem" type="button" data-cmd="duplicate">Make a copy</button>
+                  <hr />
+                  <button role="menuitem" type="button" data-cmd="dl-docx">Download as Word (.docx)</button>
+                  <button role="menuitem" type="button" data-cmd="print">Download as PDF (print)<span>Ctrl+P</span></button>
+                  <button role="menuitem" type="button" data-cmd="dl-md">Download as Markdown (.md)</button>
+                  <button role="menuitem" type="button" data-cmd="dl-html">Download as web page (.html)</button>
+                  <button role="menuitem" type="button" data-cmd="dl-txt">Download as plain text (.txt)</button>
+                  <hr />
+                  <button role="menuitem" type="button" data-cmd="page-setup">Page setup…</button>
+                  <button role="menuitem" type="button" data-cmd="backup">Back up all documents (.json)</button>
+                  <hr />
+                  <button role="menuitem" type="button" data-cmd="delete" class="wp-danger">Delete this document</button>
+                </div>
+              </div>
+              <div class="wp-menu">
+                <button class="wp-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="wp-menu-edit">Edit</button>
+                <div class="wp-menu-list" id="wp-menu-edit" role="menu" hidden>
+                  <button role="menuitem" type="button" data-cmd="undo">Undo<span>Ctrl+Z</span></button>
+                  <button role="menuitem" type="button" data-cmd="redo">Redo<span>Ctrl+Y</span></button>
+                  <hr />
+                  <button role="menuitem" type="button" data-cmd="selectAll">Select all<span>Ctrl+A</span></button>
+                  <button role="menuitem" type="button" data-cmd="find">Find and replace<span>Ctrl+H</span></button>
+                </div>
+              </div>
+              <div class="wp-menu">
+                <button class="wp-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="wp-menu-insert">Insert</button>
+                <div class="wp-menu-list" id="wp-menu-insert" role="menu" hidden>
+                  <button role="menuitem" type="button" data-cmd="image">Image…</button>
+                  <button role="menuitem" type="button" data-cmd="table">Table…</button>
+                  <button role="menuitem" type="button" data-cmd="link">Link<span>Ctrl+K</span></button>
+                  <button role="menuitem" type="button" data-cmd="hr">Horizontal line</button>
+                  <button role="menuitem" type="button" data-cmd="pagebreak">Page break<span>Ctrl+Enter</span></button>
+                  <button role="menuitem" type="button" data-cmd="date">Today's date</button>
+                  <button role="menuitem" type="button" data-cmd="code">Code block</button>
+                </div>
+              </div>
+              <div class="wp-menu">
+                <button class="wp-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="wp-menu-format">Format</button>
+                <div class="wp-menu-list" id="wp-menu-format" role="menu" hidden>
+                  <button role="menuitem" type="button" data-cmd="strikeThrough">Strikethrough<span>Alt+Shift+5</span></button>
+                  <button role="menuitem" type="button" data-cmd="superscript">Superscript<span>Ctrl+.</span></button>
+                  <button role="menuitem" type="button" data-cmd="subscript">Subscript<span>Ctrl+,</span></button>
+                  <hr />
+                  <button role="menuitem" type="button" data-cmd="lh-1">Line spacing: single</button>
+                  <button role="menuitem" type="button" data-cmd="lh-1.15">Line spacing: 1.15</button>
+                  <button role="menuitem" type="button" data-cmd="lh-1.5">Line spacing: 1.5</button>
+                  <button role="menuitem" type="button" data-cmd="lh-2">Line spacing: double</button>
+                  <hr />
+                  <button role="menuitem" type="button" data-cmd="removeFormat">Clear formatting<span>Ctrl+\</span></button>
+                </div>
+              </div>
+              <div class="wp-menu">
+                <button class="wp-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="wp-menu-view">View</button>
+                <div class="wp-menu-list" id="wp-menu-view" role="menu" hidden>
+                  <button role="menuitemcheckbox" type="button" data-cmd="toggle-guides" aria-checked="true">Show page breaks</button>
+                  <button role="menuitemcheckbox" type="button" data-cmd="toggle-paper" aria-checked="false">White paper in dark themes</button>
+                  <button role="menuitemcheckbox" type="button" data-cmd="toggle-spell" aria-checked="true">Check spelling</button>
+                  <button role="menuitem" type="button" data-cmd="focus">Full screen<span>F11</span></button>
+                </div>
+              </div>
+              <div class="wp-menu">
+                <button class="wp-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="wp-menu-help">Help</button>
+                <div class="wp-menu-list wp-help" id="wp-menu-help" role="menu" hidden>
+                  <p><strong>Keyboard shortcuts</strong></p>
+                  <dl>
+                    <dt>Ctrl+B, I, U</dt><dd>Bold, italic, underline</dd>
+                    <dt>Ctrl+Alt+1 to 4</dt><dd>Heading 1 to 4</dd>
+                    <dt>Ctrl+Alt+0</dt><dd>Normal text</dd>
+                    <dt>Ctrl+Shift+7, 8</dt><dd>Numbered, bulleted list</dd>
+                    <dt>Ctrl+Shift+L, E, R, J</dt><dd>Align left, centre, right, justify</dd>
+                    <dt>Tab, Shift+Tab</dt><dd>Indent or outdent a list item</dd>
+                    <dt>Ctrl+K</dt><dd>Insert or edit a link</dd>
+                    <dt>Ctrl+F, Ctrl+H</dt><dd>Find, find and replace</dd>
+                    <dt>Ctrl+S</dt><dd>Save now</dd>
+                    <dt>Ctrl+Enter</dt><dd>Page break</dd>
+                  </dl>
+                </div>
+              </div>
+            </nav>
+
+            <div class="wp-toolbar" role="toolbar" aria-label="Formatting" id="wp-toolbar">
+              <button class="wp-tb-btn" type="button" data-cmd="undo" title="Undo (Ctrl+Z)"><i data-lucide="undo-2" aria-hidden="true"></i><span class="wp-sr">Undo</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="redo" title="Redo (Ctrl+Y)"><i data-lucide="redo-2" aria-hidden="true"></i><span class="wp-sr">Redo</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="print" title="Print or save as PDF (Ctrl+P)"><i data-lucide="printer" aria-hidden="true"></i><span class="wp-sr">Print</span></button>
+              <span class="wp-sep" aria-hidden="true"></span>
+              <label class="wp-sr" for="wp-zoom">Zoom</label>
+              <select id="wp-zoom" class="wp-select wp-zoom" title="Zoom">
+                <option value="0.5">50%</option>
+                <option value="0.75">75%</option>
+                <option value="0.9">90%</option>
+                <option value="1" selected>100%</option>
+                <option value="1.25">125%</option>
+                <option value="1.5">150%</option>
+                <option value="2">200%</option>
+              </select>
+              <span class="wp-sep" aria-hidden="true"></span>
+              <label class="wp-sr" for="wp-block">Text style</label>
+              <select id="wp-block" class="wp-select wp-block" title="Text style">
+                <option value="p">Normal text</option>
+                <option value="h1">Heading 1</option>
+                <option value="h2">Heading 2</option>
+                <option value="h3">Heading 3</option>
+                <option value="h4">Heading 4</option>
+                <option value="blockquote">Quote</option>
+                <option value="pre">Code</option>
+              </select>
+              <label class="wp-sr" for="wp-font">Font</label>
+              <select id="wp-font" class="wp-select wp-font" title="Font">
+                <option value="">Default font</option>
+                <option value="Arial, Helvetica, sans-serif">Arial</option>
+                <option value="Georgia, serif">Georgia</option>
+                <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                <option value="Garamond, 'EB Garamond', serif">Garamond</option>
+                <option value="Verdana, sans-serif">Verdana</option>
+                <option value="Tahoma, sans-serif">Tahoma</option>
+                <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                <option value="'Courier New', Courier, monospace">Courier New</option>
+                <option value="'Hanken Grotesk', sans-serif">Hanken Grotesk</option>
+                <option value="Newsreader, serif">Newsreader</option>
+              </select>
+              <span class="wp-size" role="group" aria-label="Font size">
+                <button class="wp-tb-btn" type="button" data-cmd="size-down" title="Smaller text"><i data-lucide="minus" aria-hidden="true"></i><span class="wp-sr">Smaller</span></button>
+                <label class="wp-sr" for="wp-size">Font size in points</label>
+                <input id="wp-size" class="wp-size-input" type="number" min="6" max="96" step="1" value="11" title="Font size" />
+                <button class="wp-tb-btn" type="button" data-cmd="size-up" title="Larger text"><i data-lucide="plus" aria-hidden="true"></i><span class="wp-sr">Larger</span></button>
+              </span>
+              <span class="wp-sep" aria-hidden="true"></span>
+              <button class="wp-tb-btn" type="button" data-cmd="bold" title="Bold (Ctrl+B)" aria-pressed="false"><i data-lucide="bold" aria-hidden="true"></i><span class="wp-sr">Bold</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="italic" title="Italic (Ctrl+I)" aria-pressed="false"><i data-lucide="italic" aria-hidden="true"></i><span class="wp-sr">Italic</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="underline" title="Underline (Ctrl+U)" aria-pressed="false"><i data-lucide="underline" aria-hidden="true"></i><span class="wp-sr">Underline</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="strikeThrough" title="Strikethrough (Alt+Shift+5)" aria-pressed="false"><i data-lucide="strikethrough" aria-hidden="true"></i><span class="wp-sr">Strikethrough</span></button>
+              <label class="wp-color" title="Text colour">
+                <i data-lucide="baseline" aria-hidden="true"></i>
+                <span class="wp-sr">Text colour</span>
+                <input type="color" id="wp-fore" value="#d93025" />
+              </label>
+              <label class="wp-color" title="Highlight colour">
+                <i data-lucide="highlighter" aria-hidden="true"></i>
+                <span class="wp-sr">Highlight colour</span>
+                <input type="color" id="wp-back" value="#ffff00" />
+              </label>
+              <span class="wp-sep" aria-hidden="true"></span>
+              <button class="wp-tb-btn" type="button" data-cmd="link" title="Insert link (Ctrl+K)"><i data-lucide="link" aria-hidden="true"></i><span class="wp-sr">Link</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="image" title="Insert image"><i data-lucide="image" aria-hidden="true"></i><span class="wp-sr">Image</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="table" title="Insert table"><i data-lucide="table" aria-hidden="true"></i><span class="wp-sr">Table</span></button>
+              <span class="wp-sep" aria-hidden="true"></span>
+              <button class="wp-tb-btn" type="button" data-cmd="justifyLeft" title="Align left (Ctrl+Shift+L)" aria-pressed="false"><i data-lucide="align-left" aria-hidden="true"></i><span class="wp-sr">Align left</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="justifyCenter" title="Centre (Ctrl+Shift+E)" aria-pressed="false"><i data-lucide="align-center" aria-hidden="true"></i><span class="wp-sr">Centre</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="justifyRight" title="Align right (Ctrl+Shift+R)" aria-pressed="false"><i data-lucide="align-right" aria-hidden="true"></i><span class="wp-sr">Align right</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="justifyFull" title="Justify (Ctrl+Shift+J)" aria-pressed="false"><i data-lucide="align-justify" aria-hidden="true"></i><span class="wp-sr">Justify</span></button>
+              <span class="wp-sep" aria-hidden="true"></span>
+              <button class="wp-tb-btn" type="button" data-cmd="insertOrderedList" title="Numbered list (Ctrl+Shift+7)" aria-pressed="false"><i data-lucide="list-ordered" aria-hidden="true"></i><span class="wp-sr">Numbered list</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="insertUnorderedList" title="Bulleted list (Ctrl+Shift+8)" aria-pressed="false"><i data-lucide="list" aria-hidden="true"></i><span class="wp-sr">Bulleted list</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="outdent" title="Decrease indent (Shift+Tab in a list)"><i data-lucide="indent-decrease" aria-hidden="true"></i><span class="wp-sr">Decrease indent</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="indent" title="Increase indent (Tab in a list)"><i data-lucide="indent-increase" aria-hidden="true"></i><span class="wp-sr">Increase indent</span></button>
+              <button class="wp-tb-btn" type="button" data-cmd="removeFormat" title="Clear formatting (Ctrl+\)"><i data-lucide="remove-formatting" aria-hidden="true"></i><span class="wp-sr">Clear formatting</span></button>
+            </div>
+
+            <div class="wp-context" id="wp-ctx-table" role="toolbar" aria-label="Table" hidden>
+              <span class="wp-ctx-label">Table</span>
+              <button class="btn" type="button" data-cmd="row-above">Row above</button>
+              <button class="btn" type="button" data-cmd="row-below">Row below</button>
+              <button class="btn" type="button" data-cmd="col-left">Column left</button>
+              <button class="btn" type="button" data-cmd="col-right">Column right</button>
+              <button class="btn" type="button" data-cmd="row-delete">Delete row</button>
+              <button class="btn" type="button" data-cmd="col-delete">Delete column</button>
+              <button class="btn" type="button" data-cmd="header-toggle">Header row</button>
+              <button class="btn wp-danger" type="button" data-cmd="table-delete">Delete table</button>
+            </div>
+            <div class="wp-context" id="wp-ctx-link" role="toolbar" aria-label="Link" hidden>
+              <span class="wp-ctx-label">Link</span>
+              <a class="wp-ctx-url" id="wp-ctx-url" href="#" target="_blank" rel="noopener noreferrer"></a>
+              <button class="btn" type="button" data-cmd="link">Edit</button>
+              <button class="btn" type="button" data-cmd="unlink">Remove link</button>
+            </div>
+            <div class="wp-context" id="wp-ctx-image" role="toolbar" aria-label="Image" hidden>
+              <span class="wp-ctx-label">Image</span>
+              <button class="btn" type="button" data-cmd="img-25">25%</button>
+              <button class="btn" type="button" data-cmd="img-50">50%</button>
+              <button class="btn" type="button" data-cmd="img-75">75%</button>
+              <button class="btn" type="button" data-cmd="img-100">Full width</button>
+              <button class="btn" type="button" data-cmd="img-left">Left</button>
+              <button class="btn" type="button" data-cmd="img-center">Centre</button>
+              <button class="btn" type="button" data-cmd="img-right">Right</button>
+              <button class="btn" type="button" data-cmd="img-alt">Alt text…</button>
+              <button class="btn wp-danger" type="button" data-cmd="img-delete">Remove</button>
+            </div>
+
+            <div class="wp-find" id="wp-find" role="search" hidden>
+              <label class="wp-sr" for="wp-find-q">Find</label>
+              <input type="search" id="wp-find-q" placeholder="Find" autocomplete="off" />
+              <label class="wp-sr" for="wp-find-r">Replace with</label>
+              <input type="text" id="wp-find-r" placeholder="Replace with" autocomplete="off" />
+              <label class="wp-check"><input type="checkbox" id="wp-find-case" /> Match case</label>
+              <span class="wp-find-count" id="wp-find-count" role="status" aria-live="polite"></span>
+              <button class="btn" type="button" id="wp-find-prev" title="Previous (Shift+Enter)">Previous</button>
+              <button class="btn" type="button" id="wp-find-next" title="Next (Enter)">Next</button>
+              <button class="btn" type="button" id="wp-find-one">Replace</button>
+              <button class="btn" type="button" id="wp-find-all">Replace all</button>
+              <button class="wp-tb-btn" type="button" id="wp-find-close" title="Close (Esc)"><i data-lucide="x" aria-hidden="true"></i><span class="wp-sr">Close find</span></button>
+            </div>
+
+            <div class="wp-canvas" id="wp-canvas">
+              <div
+                class="wp-paper"
+                id="wp-editor"
+                contenteditable="true"
+                role="textbox"
+                aria-multiline="true"
+                aria-label="Document text"
+                spellcheck="true"
+              ></div>
+            </div>
+
+            <div class="wp-statusbar">
+              <span id="wp-count" role="status"></span>
+              <span id="wp-pages"></span>
+            </div>
+          </section>
+        </div>
+
+        <input type="file" id="wp-file" accept=".docx,.md,.markdown,.html,.htm,.txt,.json,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/html,text/plain" hidden />
+        <input type="file" id="wp-image-file" accept="image/*" hidden />
+
+        <dialog class="wp-dialog" id="wp-link-dialog" aria-labelledby="wp-link-title">
+          <form method="dialog" class="wp-dialog-form">
+            <h2 id="wp-link-title">Link</h2>
+            <label class="wp-field"><span>Text</span><input type="text" id="wp-link-text" autocomplete="off" /></label>
+            <label class="wp-field"><span>Web address</span><input type="url" id="wp-link-url" placeholder="https://" autocomplete="off" required /></label>
+            <div class="wp-row">
+              <button class="btn btn-primary" value="ok" type="submit">Apply</button>
+              <button class="btn" value="cancel" type="submit" formnovalidate>Cancel</button>
+            </div>
+          </form>
+        </dialog>
+
+        <dialog class="wp-dialog" id="wp-table-dialog" aria-labelledby="wp-table-title">
+          <form method="dialog" class="wp-dialog-form">
+            <h2 id="wp-table-title">Insert a table</h2>
+            <div class="wp-row">
+              <label class="wp-field"><span>Rows</span><input type="number" id="wp-table-rows" min="1" max="100" value="3" /></label>
+              <label class="wp-field"><span>Columns</span><input type="number" id="wp-table-cols" min="1" max="20" value="3" /></label>
+            </div>
+            <label class="wp-check"><input type="checkbox" id="wp-table-head" checked /> First row is a header</label>
+            <div class="wp-row">
+              <button class="btn btn-primary" value="ok" type="submit">Insert</button>
+              <button class="btn" value="cancel" type="submit" formnovalidate>Cancel</button>
+            </div>
+          </form>
+        </dialog>
+
+        <dialog class="wp-dialog" id="wp-page-dialog" aria-labelledby="wp-page-title">
+          <form method="dialog" class="wp-dialog-form">
+            <h2 id="wp-page-title">Page setup</h2>
+            <label class="wp-field"><span>Paper size</span>
+              <select id="wp-page-size">
+                <option value="a4">A4 (210 × 297 mm)</option>
+                <option value="letter">US Letter (8.5 × 11 in)</option>
+              </select>
+            </label>
+            <label class="wp-field"><span>Margins</span>
+              <select id="wp-page-margin">
+                <option value="normal">Normal (2.54 cm, 1 inch)</option>
+                <option value="narrow">Narrow (1.27 cm, 0.5 inch)</option>
+                <option value="wide">Wide (3.81 cm, 1.5 inches)</option>
+              </select>
+            </label>
+            <div class="wp-row">
+              <button class="btn btn-primary" value="ok" type="submit">Apply</button>
+              <button class="btn" value="cancel" type="submit" formnovalidate>Cancel</button>
+            </div>
+          </form>
+        </dialog>
+
+        <p class="wp-toast" id="wp-toast" role="status" aria-live="polite"></p>
+      </div>
+    </main>
+
+    <footer>
+      <div class="footer-social">
+        <a
+          href="https://github.com/Shuvam-Banerji-Seal"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="GitHub"
+        >
+          <i data-lucide="code-2" class="social-icon"></i>
+        </a>
+        <a
+          href="https://linkedin.com/in/mastersbs"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="LinkedIn"
+        >
+          <i data-lucide="briefcase" class="social-icon"></i>
+        </a>
+        <a
+          href="https://orcid.org/0009-0000-0714-569X"
+          target="_blank"
+          rel="noopener"
+          class="social-link"
+          aria-label="ORCID"
+        >
+          <i data-lucide="award" class="social-icon"></i>
+        </a>
+        <a
+          href="mailto:sbs22ms076@iiserkol.ac.in"
+          class="social-link"
+          aria-label="Email"
+        >
+          <i data-lucide="mail" class="social-icon"></i>
+        </a>
+      </div>
+      <p>
+        &copy; <span id="year"></span> Shuvam Banerji Seal
+      </p>
+    </footer>
+
+    <script>
+      document.getElementById("year").textContent = new Date().getFullYear();
+      if (typeof lucide !== "undefined") lucide.createIcons();
+    </script>
+    <script type="module" src="../../assets/js/word-processor.js"></script>
+  </body>
+</html>

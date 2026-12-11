@@ -1732,6 +1732,109 @@ test("Fullscreen Timer implements required features", () => {
 });
 
 // ═══════════════════════════════════════════════════════════════
+// TEST 13: Word processor and JSONL Studio
+// ═══════════════════════════════════════════════════════════════
+console.log("\n--- Word Processor and JSONL Studio Tests ---");
+
+for (const [name, files] of [
+  [
+    "Word processor",
+    [
+      "pages/tools/word-processor.html",
+      "assets/css/word-processor.css",
+      "assets/js/word-processor.js",
+      "assets/js/word-processor/docx.js",
+      "assets/js/word-processor/convert.js",
+      "assets/js/word-processor/zip.js",
+    ],
+  ],
+  [
+    "JSONL Studio",
+    [
+      "pages/tools/jsonl-studio.html",
+      "assets/css/jsonl-studio.css",
+      "assets/js/jsonl-studio.js",
+      "assets/js/jsonl-core.js",
+    ],
+  ],
+]) {
+  test(`${name} page + assets exist`, () => {
+    for (const file of files) {
+      assert(existsSync(join(ROOT, file)), `Missing ${file}`);
+    }
+  });
+}
+
+for (const slug of ["word-processor", "jsonl-studio"]) {
+  test(`${slug} is reachable and registered`, () => {
+    const navbar = readFileSync(join(ROOT, "assets/js/navbar.js"), "utf8");
+    const tools = readFileSync(join(ROOT, "pages/tools.html"), "utf8");
+    const home = readFileSync(join(ROOT, "index.html"), "utf8");
+    const sitemap = readFileSync(join(ROOT, "public/sitemap.xml"), "utf8");
+    assert(navbar.includes(`/pages/tools/${slug}.html`), "Apps menu link missing");
+    assert(home.includes(`/pages/tools/${slug}.html`), "Home page link missing");
+    assert(
+      tools.includes(`openTool('${slug}')`) &&
+        tools.includes(`"${slug}": "tools/${slug}.html"`),
+      "tools.html card/mapping missing",
+    );
+    assert(sitemap.includes(`/pages/tools/${slug}.html`), "sitemap.xml entry missing");
+  });
+
+  test(`${slug}: every element the script looks up exists in the page`, () => {
+    const html = readFileSync(join(ROOT, `pages/tools/${slug}.html`), "utf8");
+    const js = readFileSync(join(ROOT, `assets/js/${slug}.js`), "utf8");
+    const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+    const wanted = [...js.matchAll(/\$\("([a-z0-9-]+)"\)/g)].map((m) => m[1]);
+    const missing = [...new Set(wanted)].filter((id) => !ids.has(id));
+    assert(missing.length === 0, `Missing ids: ${missing.join(", ")}`);
+  });
+}
+
+test("Word processor handles every toolbar and menu command", () => {
+  const html = readFileSync(join(ROOT, "pages/tools/word-processor.html"), "utf8");
+  const js = readFileSync(join(ROOT, "assets/js/word-processor.js"), "utf8");
+  const cmds = new Set([...html.matchAll(/data-cmd="([^"]+)"/g)].map((m) => m[1]));
+  const prefixed = (c) => /^(lh|img|row|col)-/.test(c) || c === "header-toggle" || c === "table-delete";
+  const missing = [...cmds].filter((c) => !prefixed(c) && !js.includes(`case "${c}":`));
+  assert(missing.length === 0, `Unhandled commands: ${missing.join(", ")}`);
+  for (const feature of ["htmlToDocx", "htmlToMarkdown", "sanitizeHtml", "localStorage", "mammoth", "window.print"]) {
+    assert(js.includes(feature), `Missing ${feature}`);
+  }
+});
+
+{
+  const core = await import(join(ROOT, "assets/js/jsonl-core.js"));
+  const sample = '{"a":1,"b":{"c":"x"}}\n{"a":2,"b":{"c":"y, z"}}\n{bad}\n';
+
+  test("JSONL parsing reports the broken line", () => {
+    const r = core.parseJsonl(sample);
+    assert.strictEqual(r.records.length, 2);
+    assert.strictEqual(r.errors.length, 1);
+    assert.strictEqual(r.errors[0].line, 3);
+  });
+
+  test("JSONL ↔ CSV ↔ JSON round trip keeps values", () => {
+    const { records } = core.parseJsonl(sample);
+    const values = records.map((r) => r.value);
+    const csv = core.serialise(values, "csv", { flat: true });
+    assert(csv.includes('"y, z"'), "CSV did not quote a comma");
+    const back = core.parseCsv(csv, { nest: true, inferTypes: true });
+    assert.deepStrictEqual(back.records.map((r) => r.value), values);
+    const arr = JSON.parse(core.serialise(values, "json"));
+    assert.deepStrictEqual(arr, values);
+    const jsonl = core.serialise(values, "jsonl");
+    assert.deepStrictEqual(core.parseJsonl(jsonl).records.map((r) => r.value), values);
+  });
+
+  test("Format detection tells JSON, JSONL and CSV apart", () => {
+    assert.strictEqual(core.detectFormat('[{"a":1}]'), "json");
+    assert.strictEqual(core.detectFormat('{"a":1}\n{"a":2}'), "jsonl");
+    assert.strictEqual(core.detectFormat("a,b\n1,2"), "csv");
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
 // SUMMARY
 // ═══════════════════════════════════════════════════════════════
 console.log("\n" + "═".repeat(50));
