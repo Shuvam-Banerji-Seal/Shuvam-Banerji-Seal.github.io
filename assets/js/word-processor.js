@@ -154,7 +154,7 @@ function loadScript(src, globalName, label) {
 }
 
 /* ---------- Preferences ---------- */
-const prefs = Object.assign({ current: null, zoom: 1, guides: true, white: false, spell: true, side: true }, readJSON(PREFS_KEY, {}));
+const prefs = Object.assign({ current: null, zoom: "fit", guides: true, white: false, spell: true, side: true }, readJSON(PREFS_KEY, {}));
 function savePrefs() {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
@@ -898,15 +898,35 @@ function applyPage() {
   app.style.setProperty("--wp-page-w", `${size.w}px`);
   app.style.setProperty("--wp-page-h", `${size.h}px`);
   app.style.setProperty("--wp-margin", `${m.px}px`);
+  applyZoom();
+}
+
+const narrowScreen = window.matchMedia("(max-width: 960px)");
+
+/** The zoom in use. "Fit" shrinks the page so its whole width shows; on
+    narrow screens the page itself narrows to fit, so it stays at 100%. */
+function currentZoom() {
+  if (prefs.zoom !== "fit") return parseFloat(prefs.zoom) || 1;
+  if (narrowScreen.matches) return 1;
+  const canvas = $("wp-canvas");
+  const pageW = (PAGE[doc?.page?.size] || PAGE.a4).w + 2;
+  const room = canvas.clientWidth - 32;
+  if (!room || room <= 0) return 1;
+  return Math.max(0.3, Math.min(1, Math.floor((room / pageW) * 100) / 100));
+}
+
+function applyZoom() {
+  app.style.setProperty("--wp-zoom", String(currentZoom()));
 }
 
 function applyView() {
-  app.style.setProperty("--wp-zoom", String(prefs.zoom));
+  applyZoom();
   zoomSel.value = String(prefs.zoom);
+  if (zoomSel.value !== String(prefs.zoom)) zoomSel.value = "fit";
   editor.classList.toggle("has-guides", !!prefs.guides);
   app.classList.toggle("is-white-paper", !!prefs.white);
   app.classList.toggle("is-side-hidden", !prefs.side);
-  $("wp-side-toggle").setAttribute("aria-expanded", String(!!prefs.side));
+  $("wp-side-toggle").setAttribute("aria-expanded", String(narrowScreen.matches ? app.classList.contains("is-side-open") : !!prefs.side));
   editor.spellcheck = !!prefs.spell;
   document.querySelector('[data-cmd="toggle-guides"]').setAttribute("aria-checked", String(!!prefs.guides));
   document.querySelector('[data-cmd="toggle-paper"]').setAttribute("aria-checked", String(!!prefs.white));
@@ -1127,7 +1147,7 @@ function refreshAll() {
     countEl.textContent = `${words.toLocaleString()} word${words === 1 ? "" : "s"}, ${chars.toLocaleString()} characters`;
     const size = PAGE[doc?.page?.size] || PAGE.a4;
     const m = (MARGIN[doc?.page?.margin] || MARGIN.normal).px;
-    const contentH = editor.getBoundingClientRect().height / (prefs.zoom || 1) - 2 * m;
+    const contentH = editor.getBoundingClientRect().height / currentZoom() - 2 * m;
     const breaks = editor.querySelectorAll(".wp-pagebreak").length;
     const pages = Math.max(1, Math.ceil(contentH / (size.h - 2 * m) - 0.02) + breaks);
     pagesEl.textContent = `About ${pages} page${pages === 1 ? "" : "s"} (${doc?.page?.size === "letter" ? "Letter" : "A4"})`;
@@ -1371,8 +1391,7 @@ function run(cmd) {
       savePrefs();
       return applyView();
     case "focus":
-      if (document.fullscreenElement) return document.exitFullscreen();
-      return app.requestFullscreen?.().catch(() => toast("Full screen is not available here."));
+      return toggleFullscreen();
     case "bold":
     case "italic":
     case "underline":
@@ -1487,15 +1506,56 @@ sizeInput.addEventListener("keydown", (e) => {
 foreInput.addEventListener("input", () => execStyled("foreColor", foreInput.value));
 backInput.addEventListener("input", () => execStyled("hiliteColor", backInput.value));
 zoomSel.addEventListener("change", () => {
-  prefs.zoom = parseFloat(zoomSel.value) || 1;
+  prefs.zoom = zoomSel.value === "fit" ? "fit" : parseFloat(zoomSel.value) || 1;
   savePrefs();
   applyView();
   refreshAll();
 });
-$("wp-side-toggle").addEventListener("click", () => {
+
+/* Documents list: a column on wide screens, a drawer on narrow ones. */
+const sideToggle = $("wp-side-toggle");
+function setDrawer(open) {
+  app.classList.toggle("is-side-open", open);
+  sideToggle.setAttribute("aria-expanded", String(open));
+  if (open) $("wp-doc-search").focus({ preventScroll: true });
+}
+sideToggle.addEventListener("click", () => {
+  if (narrowScreen.matches) return setDrawer(!app.classList.contains("is-side-open"));
   prefs.side = !prefs.side;
   savePrefs();
   applyView();
+  applyZoom();
+});
+$("wp-scrim").addEventListener("click", () => setDrawer(false));
+$("wp-side").addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && app.classList.contains("is-side-open")) {
+    setDrawer(false);
+    sideToggle.focus();
+  }
+});
+$("wp-doc-list").addEventListener("click", (e) => {
+  if (narrowScreen.matches && e.target.closest(".wp-doc-open")) setDrawer(false);
+});
+narrowScreen.addEventListener("change", () => {
+  setDrawer(false);
+  applyView();
+});
+new ResizeObserver(() => {
+  if (prefs.zoom === "fit") applyZoom();
+}).observe($("wp-canvas"));
+
+/* True full screen: the whole page, so dialogs and messages still show. */
+const fsBtn = $("wp-fs-btn");
+function toggleFullscreen() {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  const root = document.documentElement;
+  if (!root.requestFullscreen) return toast("Full screen is not available in this browser.");
+  return root.requestFullscreen().catch(() => toast("Full screen is not available here."));
+}
+document.addEventListener("fullscreenchange", () => {
+  const on = !!document.fullscreenElement;
+  fsBtn.setAttribute("aria-pressed", String(on));
+  fsBtn.title = on ? "Leave full screen (Esc)" : "Full screen (Ctrl+Shift+F)";
 });
 
 titleInput.addEventListener("input", () => {
@@ -1696,6 +1756,9 @@ document.addEventListener("keydown", (e) => {
   if (mod && key === "s") {
     e.preventDefault();
     if (saveNow()) toast("Saved in this browser");
+  } else if (mod && e.shiftKey && !e.altKey && e.code === "KeyF") {
+    e.preventDefault();
+    toggleFullscreen();
   } else if (mod && (key === "f" || key === "h") && !e.altKey) {
     e.preventDefault();
     openFind(key === "h");
