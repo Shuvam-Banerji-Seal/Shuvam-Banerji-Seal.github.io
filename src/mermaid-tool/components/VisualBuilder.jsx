@@ -35,6 +35,8 @@ const TEXT_COLORS = [
 function VisualBuilder({ onGenerateCode, theme }) {
     const canvasRef = useRef(null);
     const [nodes, setNodes] = useState([]);
+    // "More shapes" opens on tap as well as hover, so it works on touch screens.
+    const [moreOpen, setMoreOpen] = useState(false);
     const [connections, setConnections] = useState([]);
     const [selectedNode, setSelectedNode] = useState(null);
     const [selectedConnection, setSelectedConnection] = useState(null);
@@ -393,8 +395,8 @@ function VisualBuilder({ onGenerateCode, theme }) {
                                 <ShapeIcon type={type} />
                             </button>
                         ))}
-                        <div className="vb-shape-dropdown">
-                            <button className="vb-shape-btn vb-more-btn" title="More shapes">
+                        <div className={`vb-shape-dropdown${moreOpen ? ' is-open' : ''}`} onMouseLeave={() => setMoreOpen(false)}>
+                            <button className="vb-shape-btn vb-more-btn" title="More shapes" aria-label="More shapes" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
                                 </svg>
@@ -404,7 +406,7 @@ function VisualBuilder({ onGenerateCode, theme }) {
                                     <button
                                         key={type}
                                         className="vb-dropdown-item"
-                                        onClick={() => addNode(type, 200, 200)}
+                                        onClick={() => { addNode(type, 200, 200); setMoreOpen(false); }}
                                     >
                                         <ShapeIcon type={type} />
                                         <span>{config.label}</span>

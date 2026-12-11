@@ -253,7 +253,8 @@ const CSS = `
 @media (max-width:1020px){#site-nav .sn-search span,#site-nav .sn-search kbd{display:none}#site-nav .sn-search{padding:0 10px}}
 @media (max-width:900px){#site-nav .sn-links,#site-nav .sn-ind{display:none}#site-nav .sn-burger{display:inline-block}
   #site-nav .sn-actions{margin-left:auto;gap:2px}#site-nav .sn-search{border:0;background:none;width:40px;padding:0;justify-content:center;color:var(--ink)}}
-@media (max-width:420px){#sn-sheet .sn-sub ul{grid-template-columns:1fr}#site-nav .sn-brand{font-size:18px}}
+@media (max-width:420px){#sn-sheet .sn-sub ul{grid-template-columns:1fr}#site-nav .sn-in{gap:8px}#site-nav .sn-brand{font-size:17px;gap:6px;min-width:0;flex:0 1 auto}
+  #site-nav .sn-brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#site-nav .sn-actions{margin-left:auto;flex:0 0 auto}}
 @media (prefers-reduced-motion:reduce){#site-nav,#sn-sheet,#sn-sheet .sn-anim,#site-nav .sn-ind,#site-nav .sn-panel,#site-nav .sn-mark,#site-nav .sn-burger span{transition:none!important}}
 html.sn-lock{overflow:hidden}
 #site-nav .sn-theme{position:relative}
@@ -885,6 +886,8 @@ function mount() {
   const fxOpen = initSoundMotion();
   initScroll(bar, () => menuOpen() || sheetOpen() || themeOpen() || fxOpen());
   if (typeof lucide !== "undefined") lucide.createIcons();
+  // Touch gestures, bigger tap areas and overflow fixes for phones.
+  import("./touch.js").then((m) => m.boot()).catch(() => {});
   document.dispatchEvent(new Event("navbarLoaded"));
 }
 

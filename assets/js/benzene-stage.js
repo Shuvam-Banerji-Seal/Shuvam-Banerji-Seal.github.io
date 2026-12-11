@@ -24,6 +24,7 @@ import {
   mulberry32,
   tokenRGB,
 } from "./chem/benzene.js";
+import { attachPinch, tiltButton, haptic } from "./gesture-kit.js";
 
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
 const N = 2600;
@@ -51,6 +52,10 @@ export function initStage(root) {
   let H = 0;
   let dpr = 1;
   let scale = 1;
+  let baseScale = 1;
+  let zoom = 1; // two-finger pinch on touch screens
+  let tiltX = 0; // phone tilt, added on top of the drag rotation
+  let tiltY = 0;
   let yaw = 0.35;
   let pitch = -1.08; // ring seen from ~62° above its plane
   let current = "pi1";
@@ -123,7 +128,7 @@ export function initStage(root) {
     canvas.width = W;
     canvas.height = H;
     // 8.4 Å across the shorter side: the H atoms and the cloud's edge fit.
-    scale = Math.min(W, H) / 8.4;
+    baseScale = Math.min(W, H) / 8.4;
     draw(performance.now());
   }
 
@@ -153,7 +158,8 @@ export function initStage(root) {
     }
 
     ctx.clearRect(0, 0, W, H);
-    const rot = makeRotation(yaw, pitch);
+    scale = baseScale * zoom;
+    const rot = makeRotation(yaw + tiltX, Math.max(-2.6, Math.min(-0.1, pitch + tiltY)));
     const cx = W / 2;
     const cy = H / 2;
     const D = 16; // camera distance in Å, for a mild perspective
@@ -300,26 +306,45 @@ export function initStage(root) {
 
   // ---------- rotate by drag / keys ----------
   let dragging = false;
+  let dragId = null;
   let lx = 0;
   let ly = 0;
+  const pinch = attachPinch(canvas, (r) => {
+    zoom = Math.max(0.6, Math.min(2.2, zoom * r));
+    idleUntil = performance.now() + 3000;
+    if (still()) draw(performance.now());
+  });
+  // Double-tap or double-click puts the zoom back.
+  canvas.addEventListener("dblclick", () => {
+    if (zoom === 1) return;
+    zoom = 1;
+    haptic(8);
+    draw(performance.now());
+  });
   canvas.addEventListener("pointerdown", (e) => {
+    if (dragging) return;
     dragging = true;
+    dragId = e.pointerId;
     lx = e.clientX;
     ly = e.clientY;
     canvas.setPointerCapture(e.pointerId);
     kick();
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    yaw += (e.clientX - lx) * 0.01;
-    pitch = Math.max(-2.6, Math.min(-0.1, pitch + (e.clientY - ly) * 0.01));
+    if (!dragging || e.pointerId !== dragId) return;
+    if (!pinch.active()) {
+      yaw += (e.clientX - lx) * 0.01;
+      pitch = Math.max(-2.6, Math.min(-0.1, pitch + (e.clientY - ly) * 0.01));
+    }
     lx = e.clientX;
     ly = e.clientY;
     idleUntil = performance.now() + 3000;
     if (still()) draw(performance.now());
   });
-  const endDrag = () => {
+  const endDrag = (e) => {
+    if (e.pointerId !== dragId) return;
     dragging = false;
+    dragId = null;
   };
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
@@ -334,6 +359,15 @@ export function initStage(root) {
     e.preventDefault();
     idleUntil = performance.now() + 3000;
     draw(performance.now());
+  });
+
+  // On phones and tablets: tilt the device to turn the ring.
+  tiltButton(root, (x, y) => {
+    tiltX = x;
+    tiltY = y * 0.8;
+    idleUntil = performance.now() + 3000;
+    if (still()) draw(performance.now());
+    else kick();
   });
 
   // ---------- lifecycle ----------
