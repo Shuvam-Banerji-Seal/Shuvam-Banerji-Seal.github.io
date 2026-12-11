@@ -1803,6 +1803,19 @@ test("Word processor handles every toolbar and menu command", () => {
   }
 });
 
+test("Word processor fills the whole window with a way out and full screen", () => {
+  const html = readFileSync(join(ROOT, "pages/tools/word-processor.html"), "utf8");
+  const css = readFileSync(join(ROOT, "assets/css/word-processor.css"), "utf8");
+  const js = readFileSync(join(ROOT, "assets/js/word-processor.js"), "utf8");
+  assert(html.includes('<body class="wp-body">'), "Page body is not marked as the full-window editor");
+  assert(html.includes('href="../tools.html"'), "No link back to the tools");
+  assert(html.includes('id="wp-fs-btn"'), "No full screen button");
+  assert(/\.wp-app\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0;/.test(css), "Editor does not cover the window");
+  assert(/body\.wp-body #navbar-container/.test(css), "Site navbar is not hidden on this page");
+  assert(/@media \(max-width: 960px\)[\s\S]*is-side-open/.test(css), "No documents drawer for narrow screens");
+  assert(js.includes("document.documentElement") && js.includes("requestFullscreen"), "No true full screen");
+});
+
 {
   const core = await import(join(ROOT, "assets/js/jsonl-core.js"));
   const sample = '{"a":1,"b":{"c":"x"}}\n{"a":2,"b":{"c":"y, z"}}\n{bad}\n';

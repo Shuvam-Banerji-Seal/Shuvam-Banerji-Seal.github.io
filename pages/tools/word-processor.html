@@ -74,13 +74,13 @@
     <link rel="stylesheet" href="../../assets/css/word-processor.css" />
     <link rel="stylesheet" href="../../assets/css/element.css" />
   </head>
-  <body>
+  <body class="wp-body">
     <div id="navbar-container"></div>
     <script type="module" src="../../assets/js/navbar.js"></script>
 
     <main class="tool-page wp-page-shell" id="wp-main">
       <div class="tool-container wp-container">
-        <div class="tool-header wp-header">
+        <div class="tool-header wp-header wp-sr">
           <h1>Word processor</h1>
           <p>
             Write and format documents with headings, lists, tables, images
@@ -105,15 +105,19 @@
             <ol class="wp-outline" id="wp-outline" aria-label="Headings in this document"></ol>
             <p class="wp-side-note" id="wp-storage-note"></p>
           </aside>
+          <div class="wp-scrim" id="wp-scrim" hidden></div>
 
           <section class="wp-main" aria-label="Editor">
             <div class="wp-titlebar">
+              <a class="wp-tb-btn wp-back" href="../tools.html" title="Back to all tools"><i data-lucide="arrow-left" aria-hidden="true"></i><span class="wp-sr">Back to all tools</span></a>
               <button class="wp-tb-btn wp-side-toggle" id="wp-side-toggle" type="button" aria-controls="wp-side" aria-expanded="true" title="Show or hide the documents list">
                 <i data-lucide="panel-left" aria-hidden="true"></i><span class="wp-sr">Documents list</span>
               </button>
               <label class="wp-sr" for="wp-title">Document title</label>
               <input type="text" id="wp-title" class="wp-title" value="Untitled document" autocomplete="off" spellcheck="false" maxlength="120" />
               <span class="wp-save-state" id="wp-save-state" role="status" aria-live="polite">Saved</span>
+              <a class="wp-tb-btn wp-home" href="/" title="Home page"><i data-lucide="house" aria-hidden="true"></i><span class="wp-sr">Home page</span></a>
+              <button class="wp-tb-btn wp-fs-btn" id="wp-fs-btn" type="button" data-cmd="focus" aria-pressed="false" title="Full screen (Ctrl+Shift+F)"><i data-lucide="maximize" class="wp-fs-on" aria-hidden="true"></i><i data-lucide="minimize" class="wp-fs-off" aria-hidden="true"></i><span class="wp-sr">Full screen</span></button>
             </div>
 
             <nav class="wp-menubar" aria-label="Menus">
@@ -179,7 +183,7 @@
                   <button role="menuitemcheckbox" type="button" data-cmd="toggle-guides" aria-checked="true">Show page breaks</button>
                   <button role="menuitemcheckbox" type="button" data-cmd="toggle-paper" aria-checked="false">White paper in dark themes</button>
                   <button role="menuitemcheckbox" type="button" data-cmd="toggle-spell" aria-checked="true">Check spelling</button>
-                  <button role="menuitem" type="button" data-cmd="focus">Full screen<span>F11</span></button>
+                  <button role="menuitem" type="button" data-cmd="focus">Full screen<span>Ctrl+Shift+F</span></button>
                 </div>
               </div>
               <div class="wp-menu">
@@ -209,10 +213,11 @@
               <span class="wp-sep" aria-hidden="true"></span>
               <label class="wp-sr" for="wp-zoom">Zoom</label>
               <select id="wp-zoom" class="wp-select wp-zoom" title="Zoom">
+                <option value="fit">Fit</option>
                 <option value="0.5">50%</option>
                 <option value="0.75">75%</option>
                 <option value="0.9">90%</option>
-                <option value="1" selected>100%</option>
+                <option value="1">100%</option>
                 <option value="1.25">125%</option>
                 <option value="1.5">150%</option>
                 <option value="2">200%</option>

@@ -68,12 +68,30 @@
   color: var(--oxygen-text) !important;
 }
 
-/* ── Layout ─────────────────────────────────────────────────── */
+/* ── Layout: the editor takes the whole window ──────────────── */
+/* The site's navbar and footer stay in the page (for search engines and
+   the theme script) but the editor covers them, like Google Docs. The
+   back and home links in the title bar lead out again. */
+body.wp-body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.wp-body #navbar-container,
+body.wp-body > footer {
+  display: none;
+}
+
 .wp-app {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
   display: grid;
-  grid-template-columns: 15.5rem minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .wp-app.is-side-hidden {
@@ -85,16 +103,18 @@
 }
 
 .wp-side {
-  position: sticky;
-  top: 84px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.6rem;
-  max-height: calc(100vh - 100px);
+  min-height: 0;
   overflow: auto;
   padding: 0.9rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-l);
+  border-right: 1px solid var(--rule);
   background: var(--surface);
+}
+
+.wp-scrim {
+  display: none;
 }
 
 .wp-side-head {
@@ -218,18 +238,45 @@
 }
 
 .wp-main {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-l);
+  min-height: 0;
   background: var(--surface);
+}
+
+.wp-titlebar,
+.wp-menubar,
+.wp-toolbar,
+.wp-context,
+.wp-find,
+.wp-statusbar {
+  flex: none;
+}
+
+a.wp-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.wp-fs-btn .wp-fs-off,
+.wp-fs-btn[aria-pressed="true"] .wp-fs-on {
+  display: none;
+}
+
+.wp-fs-btn[aria-pressed="true"] .wp-fs-off {
+  display: inline-block;
 }
 
 /* ── Title, menus, toolbar ──────────────────────────────────── */
 .wp-titlebar {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 0.75rem 0;
+  gap: 0.35rem;
+  padding: 0.45rem 0.6rem 0;
 }
 
 .wp-title {
@@ -386,9 +433,6 @@
 }
 
 .wp-toolbar {
-  position: sticky;
-  top: 72px;
-  z-index: 30;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -583,12 +627,14 @@
 
 /* ── Canvas and paper ───────────────────────────────────────── */
 .wp-canvas {
-  margin-top: 0.6rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0.45rem;
   padding: 1.5rem 1rem 3rem;
   overflow: auto;
   background: var(--surface-2);
   border-top: 1px solid var(--rule);
-  min-height: 70vh;
+  scroll-padding: 1rem;
 }
 
 .wp-paper {
@@ -848,53 +894,79 @@
   opacity: 1;
 }
 
-/* Full screen: the editor fills the window. */
-.wp-app:fullscreen {
-  display: block;
-  overflow: auto;
-  background: var(--paper);
-}
-
-.wp-app:fullscreen .wp-side {
-  display: none;
-}
-
-.wp-app:fullscreen .wp-main {
-  min-height: 100vh;
-  border-radius: 0;
-}
-
-.wp-app:fullscreen .wp-toolbar {
-  top: 0;
-}
-
+/* Narrow screens: the documents list slides in over the editor, the
+   toolbar scrolls sideways, and the page fills the width. */
 @media (max-width: 960px) {
   .wp-app {
     grid-template-columns: minmax(0, 1fr);
   }
   .wp-side {
-    position: static;
-    max-height: none;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 55;
+    width: min(18rem, 86vw);
+    box-shadow: var(--lift);
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    visibility: hidden;
+  }
+  .wp-app.is-side-open .wp-side {
+    transform: none;
+    visibility: visible;
+  }
+  .wp-app.is-side-hidden .wp-side {
+    display: flex;
+  }
+  .wp-app.is-side-open .wp-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 54;
+    display: block;
+    background: rgba(10, 14, 12, 0.45);
+  }
+  .wp-home,
+  .wp-save-state {
+    display: none;
+  }
+  .wp-title {
+    font-size: 1rem;
+  }
+  .wp-menubar {
+    flex-wrap: nowrap;
+    padding: 0.1rem 0.4rem;
   }
   .wp-toolbar {
-    top: 64px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0.2rem 0.4rem 0;
     border-radius: var(--r-m);
+    scrollbar-width: thin;
+  }
+  .wp-toolbar > * {
+    flex: none;
   }
   .wp-canvas {
-    padding: 0.75rem 0.25rem 2rem;
+    padding: 0.5rem 0.4rem 2rem;
   }
   .wp-paper {
     width: 100%;
-    min-height: 60vh;
+    min-height: 100%;
     padding: clamp(16px, 5vw, var(--wp-margin));
   }
   .wp-paper.has-guides {
     background-image: none;
   }
+  .wp-statusbar {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wp-toast {
+  .wp-toast,
+  .wp-side {
     transition: none;
   }
 }
@@ -911,6 +983,11 @@
   html,
   body {
     background: #fff !important;
+    overflow: visible !important;
+  }
+  .wp-app {
+    position: static !important;
+    height: auto !important;
   }
   #navbar-container,
   footer,
