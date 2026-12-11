@@ -2,7 +2,8 @@
  * molecule-figure.js: a small ball-and-stick view of a PDB file, drawn on a
  * 2D canvas with CPK colours (the palette this site is built from).
  * Same depth painter as orbital.js; pauses offscreen; still under reduced
- * motion; drag to rotate; hovering an atom names it.
+ * motion; drag to rotate; hovering (or, on touch, tapping) an atom names it;
+ * pinch to zoom and an optional tilt-to-rotate toggle on phones.
  *
  * Markup contract:
  *   <figure data-molecule-root data-src="assets/pdb/ATP.pdb">
@@ -11,7 +12,10 @@
  *   </figure>
  */
 
+import { attachPinch, tiltButton, haptic } from "./gesture-kit.js";
+
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
+const COARSE = window.matchMedia("(pointer: coarse)");
 
 const ELEMENT_NAMES = {
   H: "hydrogen",
@@ -195,11 +199,16 @@ export async function initMolecule(root) {
   let pitch = -0.2;
   let vYaw = 0;
   let vPitch = 0;
+  let zoom = 1; // two-finger pinch on touch screens
+  let tiltX = 0; // phone tilt, added on top of the drag rotation
+  let tiltY = 0;
   let lastInteract = -Infinity;
   let width = 0;
   let height = 0;
   let dpr = 1;
   let projected = [];
+  if (readout && COARSE.matches)
+    readout.textContent = readout.textContent.replace("Point at an atom", "Tap an atom");
   const defaultReadout = readout ? readout.textContent : "";
   // The atom under the pointer gets a ring, so the name below the figure
   // visibly belongs to an atom.
@@ -219,11 +228,13 @@ export async function initMolecule(root) {
     if (!width) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const S = (Math.min(width, height) * 0.46) / mol.extent;
-    const cyw = Math.cos(yaw);
-    const syw = Math.sin(yaw);
-    const cp = Math.cos(pitch);
-    const sp = Math.sin(pitch);
+    const S = ((Math.min(width, height) * 0.46) / mol.extent) * zoom;
+    const ty = yaw + tiltX;
+    const tp = Math.max(-1.5, Math.min(1.5, pitch + tiltY));
+    const cyw = Math.cos(ty);
+    const syw = Math.sin(ty);
+    const cp = Math.cos(tp);
+    const sp = Math.sin(tp);
     const cam = mol.extent * 4;
 
     const cs = Math.cos(spin);
@@ -332,36 +343,16 @@ export async function initMolecule(root) {
     document.hidden ? stop() : kick(),
   );
 
-  let dragging = false;
-  let px = 0;
-  let py = 0;
-  canvas.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    px = e.clientX;
-    py = e.clientY;
-    lastInteract = performance.now();
-    canvas.setPointerCapture(e.pointerId);
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (dragging) {
-      vYaw = (e.clientX - px) * 0.01;
-      vPitch = (e.clientY - py) * 0.008;
-      yaw += vYaw;
-      pitch = Math.max(-1.3, Math.min(1.3, pitch + vPitch));
-      px = e.clientX;
-      py = e.clientY;
-      lastInteract = performance.now();
-      kick();
-      return;
-    }
-    if (!readout) return;
+  // Names the atom at a point on the canvas (hover with a mouse, tap on touch).
+  function pickAt(clientX, clientY, slop) {
+    if (!readout) return null;
     const r = canvas.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
+    const x = clientX - r.left;
+    const y = clientY - r.top;
     let best = null;
     for (const p of projected) {
       const d = Math.hypot(p.x - x, p.y - y);
-      if (d <= (p.r || 6) + 2 && (!best || p.z > best.z)) best = p;
+      if (d <= (p.r || 6) + slop && (!best || p.z > best.z)) best = p;
     }
     readout.textContent = best
       ? `${best.a.name}, ${ELEMENT_NAMES[best.a.el] || best.a.el}`
@@ -371,14 +362,74 @@ export async function initMolecule(root) {
       hoveredAtom = next;
       if (!running) draw();
     }
-  });
-  const end = () => {
-    dragging = false;
+    return best;
+  }
+
+  let dragging = false;
+  let dragId = null;
+  let px = 0;
+  let py = 0;
+  let downX = 0;
+  let downY = 0;
+  let downT = 0;
+  const pinch = attachPinch(canvas, (r) => {
+    zoom = Math.max(0.6, Math.min(2.4, zoom * r));
     lastInteract = performance.now();
+    if (!running) draw();
+  });
+  canvas.addEventListener("dblclick", () => {
+    if (zoom === 1) return;
+    zoom = 1;
+    haptic(8);
+    if (!running) draw();
+  });
+  canvas.addEventListener("pointerdown", (e) => {
+    if (dragging) return;
+    dragging = true;
+    dragId = e.pointerId;
+    px = downX = e.clientX;
+    py = downY = e.clientY;
+    downT = performance.now();
+    lastInteract = performance.now();
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (dragging) {
+      if (e.pointerId !== dragId) return;
+      if (!pinch.active()) {
+        vYaw = (e.clientX - px) * 0.01;
+        vPitch = (e.clientY - py) * 0.008;
+        yaw += vYaw;
+        pitch = Math.max(-1.3, Math.min(1.3, pitch + vPitch));
+      }
+      px = e.clientX;
+      py = e.clientY;
+      lastInteract = performance.now();
+      kick();
+      return;
+    }
+    pickAt(e.clientX, e.clientY, 2);
+  });
+  const end = (e) => {
+    if (e.pointerId !== dragId) return;
+    dragging = false;
+    dragId = null;
+    lastInteract = performance.now();
+    // A short tap (finger or pen) names the atom under it.
+    if (
+      e.type === "pointerup" &&
+      e.pointerType !== "mouse" &&
+      Math.hypot(e.clientX - downX, e.clientY - downY) < 10 &&
+      performance.now() - downT < 500 &&
+      pickAt(e.clientX, e.clientY, 10)
+    )
+      haptic(6);
   };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
-  canvas.addEventListener("pointerleave", () => {
+  canvas.addEventListener("pointerleave", (e) => {
+    // Touch fires pointerleave on lift; keep a tapped atom's name showing.
+    if (e.pointerType === "touch") return;
     if (readout && !dragging) readout.textContent = defaultReadout;
     if (hoveredAtom) {
       hoveredAtom = null;
@@ -393,6 +444,15 @@ export async function initMolecule(root) {
     vPitch = k[1];
     lastInteract = performance.now();
     kick();
+  });
+
+  tiltButton(root, (x, y) => {
+    tiltX = x;
+    tiltY = y * 0.8;
+    lastInteract = performance.now();
+    if (running) return;
+    if (REDUCED.matches) draw();
+    else kick();
   });
 
   const onTheme = () => {

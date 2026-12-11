@@ -70,6 +70,8 @@ const ORBITALS = {
 };
 const ORDER = ["3dz2", "2pz", "3dxy", "1s", "4fxyz"];
 
+import { attachPinch, haptic } from "./gesture-kit.js";
+
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)");
 const BINS = 7;
 const MORPH_MS = 1300;
@@ -268,6 +270,7 @@ export function initOrbital(root) {
   let pitch = 0.32;
   let vYaw = 0;
   let vPitch = 0;
+  let zoom = 1; // two-finger pinch on touch screens
   let lastInteract = -Infinity;
   let userTouched = false;
   let lastCycle = performance.now();
@@ -384,7 +387,7 @@ export function initOrbital(root) {
 
     const cx = width / 2;
     const cy = height / 2;
-    const S = Math.min(width, height) * 0.37;
+    const S = Math.min(width, height) * 0.37 * zoom;
     const cyw = Math.cos(yaw);
     const syw = Math.sin(yaw);
     const cp = Math.cos(pitch);
@@ -547,10 +550,25 @@ export function initOrbital(root) {
 
   // ---------- direct manipulation ----------
   let dragging = false;
+  let dragId = null;
   let px0 = 0;
   let py0 = 0;
+  const pinch = attachPinch(canvas, (r) => {
+    zoom = Math.max(0.6, Math.min(2.4, zoom * r));
+    userTouched = true;
+    lastInteract = performance.now();
+    kick();
+  });
+  canvas.addEventListener("dblclick", () => {
+    if (zoom === 1) return;
+    zoom = 1;
+    haptic(8);
+    kick();
+  });
   canvas.addEventListener("pointerdown", (e) => {
+    if (dragging) return;
     dragging = true;
+    dragId = e.pointerId;
     userTouched = true;
     px0 = e.clientX;
     py0 = e.clientY;
@@ -558,18 +576,22 @@ export function initOrbital(root) {
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    vYaw = (e.clientX - px0) * 0.008;
-    vPitch = (e.clientY - py0) * 0.006;
-    yaw += vYaw;
-    pitch = Math.max(-1.2, Math.min(1.2, pitch + vPitch));
+    if (!dragging || e.pointerId !== dragId) return;
+    if (!pinch.active()) {
+      vYaw = (e.clientX - px0) * 0.008;
+      vPitch = (e.clientY - py0) * 0.006;
+      yaw += vYaw;
+      pitch = Math.max(-1.2, Math.min(1.2, pitch + vPitch));
+    }
     px0 = e.clientX;
     py0 = e.clientY;
     lastInteract = performance.now();
     kick();
   });
-  const endDrag = () => {
+  const endDrag = (e) => {
+    if (e.pointerId !== dragId) return;
     dragging = false;
+    dragId = null;
     lastInteract = performance.now();
   };
   canvas.addEventListener("pointerup", endDrag);
