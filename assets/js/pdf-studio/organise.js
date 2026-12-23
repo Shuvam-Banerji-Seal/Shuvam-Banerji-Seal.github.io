@@ -40,6 +40,7 @@ import {
   visibleSize,
   loadPdfLib,
 } from "./core.js";
+import { enter, flash, flip, shake } from "../motion-kit.js";
 
 /** Read, inspect and report a single-PDF tool's input. Shared by split, extract, reorder, rotate, crop. */
 function singleFileLoader({ prefix, label, metaId, onLoaded, onCleared, modeId }) {
@@ -112,29 +113,36 @@ export function initMerge() {
   async function add(files) {
     for (const f of files) {
       if (!(await checkPdf(f))) continue;
-      const it = { id: ++uid, file: f, pages: null, error: null };
+      const it = { id: ++uid, file: f, pages: null, error: null, thumb: "" };
       items.push(it);
-      inspectPdf(f)
+      inspectPdf(f, { thumb: true })
         .then((info) => {
           it.pages = info.pages;
+          if (items.includes(it)) it.thumb = info.thumb;
+          else if (info.thumb) URL.revokeObjectURL(info.thumb); // removed while it was being read
         })
         .catch((e) => {
           it.error = friendlyError(e);
         })
-        .finally(() => render());
+        .finally(() => fillRow(it));
     }
     render();
   }
 
-  function render(focus) {
+  const metaText = (it) => it.error || `${it.pages == null ? "Reading…" : plural(it.pages, "page")}, ${fmtSize(it.file.size)}`;
+  const thumbImg = (it) => h("img", { class: "ps-row-thumb ps-row-thumb--page", src: it.thumb, alt: "", decoding: "async", draggable: "false" });
+
+  function buildRows() {
     list.replaceChildren(
       ...items.map((it, i) =>
         listRow({
+          id: it.id,
           index: i,
           count: items.length,
           name: it.file.name,
-          meta: it.error || `${it.pages == null ? "Reading…" : plural(it.pages, "page")}, ${fmtSize(it.file.size)}`,
+          meta: metaText(it),
           metaError: !!it.error,
+          thumb: it.thumb ? thumbImg(it) : h("span", { class: "ps-row-thumb ps-row-thumb--page" }),
           onUp: () => {
             moveItem(items, i, i - 1);
             render({ i: i - 1, act: "up" });
@@ -144,18 +152,49 @@ export function initMerge() {
             render({ i: i + 1, act: "down" });
           },
           onRemove: () => {
+            if (it.thumb) URL.revokeObjectURL(it.thumb);
             items.splice(i, 1);
-            render();
+            render({ i: Math.min(i, items.length - 1), act: "remove" });
           },
         }),
       ),
     );
+    icons();
+  }
+
+  /** A file has been read: fill in its row where it stands. */
+  function fillRow(it) {
+    const li = list.querySelector(`[data-id="${it.id}"]`);
+    if (!li) return;
+    const meta = $(".ps-row-meta", li);
+    meta.textContent = metaText(it);
+    meta.classList.toggle("err", !!it.error);
+    if (it.error) shake(li);
+    if (it.thumb) {
+      const img = thumbImg(it);
+      $(".ps-row-thumb", li).replaceWith(img);
+      enter(img, { y: 0, scale: 0.8, duration: 260 });
+    }
+    renderFoot();
+  }
+
+  function render(focus) {
+    flip(() => list.children, buildRows, { key: (li) => li.dataset.id, duration: 360 });
+    zone.setHasFile(items.length > 0);
+    result.hidden = true;
+    renderFoot();
+    if (focus) {
+      const row = list.children[focus.i];
+      (row?.querySelector(`[data-act="${focus.act}"]:not(:disabled)`) || row?.querySelector("button:not(:disabled)") || byId("mrg-drop")).focus();
+    }
+  }
+
+  function renderFoot() {
     const pages = items.reduce((s, it) => s + (it.pages || 0), 0);
     const size = items.reduce((s, it) => s + it.file.size, 0);
     foot.hidden = items.length === 0;
     byId("mrg-totals").textContent = `${plural(items.length, "file")}, ${plural(pages, "page")}, ${fmtSize(size)}`;
     byId("mrg-sort-btn").disabled = items.length < 2;
-    zone.setHasFile(items.length > 0);
     runBtn.disabled = !canMerge() || job.busy;
     const hint = byId("mrg-hint");
     hint.hidden = canMerge();
@@ -164,9 +203,6 @@ export function initMerge() {
       : items.length === 1
         ? "Add one more PDF to merge."
         : "Add at least two PDFs.";
-    result.hidden = true;
-    icons();
-    if (focus) list.children[focus.i]?.querySelector(`[data-act="${focus.act}"]:not(:disabled)`)?.focus();
   }
   enableRowDnD(list, (a, b) => {
     moveItem(items, a, b);
@@ -177,6 +213,7 @@ export function initMerge() {
     render();
   });
   byId("mrg-clear-btn").addEventListener("click", () => {
+    items.forEach((it) => it.thumb && URL.revokeObjectURL(it.thumb));
     items = [];
     render();
   });
@@ -334,6 +371,7 @@ export function initSplit() {
       byId("spl-result-title").textContent = outputs.length === 1 ? "Split complete" : `Split into ${outputs.length} files`;
       renderOutputs();
       showResult(result);
+      enter(listEl.children, { y: 8, stagger: 26, delay: 120 });
     });
   });
 
@@ -501,14 +539,26 @@ export function initReorder() {
   const kept = () => items.filter((it) => !it.removed);
 
   function refresh(focus) {
+    // Pages travel to their new places, so it is clear what moved past what.
+    flip([...tiles.values()], () => layOut());
+    byId("reod-count").textContent = `${kept().length} of ${total} pages kept`;
+    runBtn.disabled = kept().length === 0 || job.busy;
+    result.hidden = true;
+    if (focus) tiles.get(focus.page)?.querySelector(`[data-act="${focus.act}"]:not(:disabled)`)?.focus();
+  }
+
+  function layOut() {
     const frag = document.createDocumentFragment();
+    let pos = 0;
     items.forEach((it, i) => {
       const li = tiles.get(it.page);
       li.classList.toggle("removed", it.removed);
       li.draggable = !it.removed;
-      li.dataset.index = String(i);
-      const pos = kept().indexOf(it) + 1;
-      $(".pos", li).textContent = it.removed ? "Removed" : `#${pos}`;
+      if (!it.removed) pos++;
+      const field = $(".ps-pos", li);
+      field.hidden = it.removed;
+      field.value = String(pos);
+      $(".ps-pos-off", li).hidden = !it.removed;
       $('[data-act="left"]', li).disabled = i === 0;
       $('[data-act="right"]', li).disabled = i === items.length - 1;
       const rm = $('[data-act="remove"]', li);
@@ -518,11 +568,27 @@ export function initReorder() {
       frag.append(li);
     });
     grid.replaceChildren(frag);
-    byId("reod-count").textContent = `${kept().length} of ${total} pages kept`;
-    runBtn.disabled = kept().length === 0 || job.busy;
-    result.hidden = true;
     icons();
-    if (focus) tiles.get(focus.page)?.querySelector(`[data-act="${focus.act}"]:not(:disabled)`)?.focus();
+  }
+
+  /** Put a page at a position typed by hand, counted among the pages that are kept. */
+  function moveTo(n, field) {
+    const from = items.findIndex((it) => it.page === n);
+    const last = kept().length;
+    const want = Math.round(Number(field.value));
+    const now = kept().indexOf(items[from]) + 1;
+    if (!field.value.trim() || !(want >= 1)) {
+      field.value = String(now);
+      shake(field);
+      return notify(`Type a position from 1 to ${last}.`, "error");
+    }
+    const to = Math.min(want, last);
+    if (to === now) return void (field.value = String(now));
+    const [it] = items.splice(from, 1);
+    const before = kept()[to - 1]; // the page that now holds that position
+    items.splice(before ? items.indexOf(before) : items.length, 0, it);
+    refresh({ page: n, act: "position" });
+    flash($(".ps-thumb-foot", tiles.get(n)));
   }
 
   function move(i, to, act) {
@@ -530,6 +596,13 @@ export function initReorder() {
     const page = items[i].page;
     moveItem(items, i, to);
     refresh({ page, act });
+  }
+
+  /** Pressing a field that already has the focus would put the caret inside the old number; select it all instead. */
+  function keepSelected(e) {
+    if (document.activeElement !== e.target) return;
+    e.preventDefault();
+    e.target.select();
   }
 
   function makeTile(n) {
@@ -541,7 +614,13 @@ export function initReorder() {
       "li",
       { class: "ps-thumb", draggable: "true" },
       host,
-      h("div", { class: "ps-thumb-foot" }, h("span", { class: "name", text: `Page ${n}` }), h("span", { class: "pos" })),
+      h(
+        "div",
+        { class: "ps-thumb-foot" },
+        h("span", { class: "name", text: `Page ${n}` }),
+        h("input", { type: "number", class: "ps-pos", min: "1", max: String(total), inputmode: "numeric", "data-act": "position", "aria-label": `Position of page ${n}`, title: "Type a new position", onfocus: (e) => e.target.select(), onclick: (e) => e.target.select(), onmousedown: keepSelected, onchange: (e) => moveTo(n, e.target) }),
+        h("span", { class: "ps-pos-off", text: "Removed" }),
+      ),
       h(
         "div",
         { class: "ps-thumb-tools" },

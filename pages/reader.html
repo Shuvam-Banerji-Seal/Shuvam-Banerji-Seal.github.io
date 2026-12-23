@@ -23,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Read e-books and Markdown notes with rendered maths in the browser, in light or dark themes. Free, with nothing to install."
+      content="Read EPUB books and Markdown notes with rendered maths in the browser, in light or dark themes. Free, with nothing to install."
     />
     <link
       rel="canonical"
@@ -33,7 +33,7 @@
     <meta property="og:title" content="E-reader" />
     <meta
       property="og:description"
-      content="Read e-books and Markdown notes with rendered maths in the browser, in light or dark themes. Free, with nothing to install."
+      content="Read EPUB books and Markdown notes with rendered maths in the browser, in light or dark themes. Free, with nothing to install."
     />
     <meta
       property="og:url"
@@ -47,7 +47,7 @@
     <meta name="twitter:title" content="E-Reader - Shuvam Banerji Seal" />
     <meta
       name="twitter:description"
-      content="Read e-books and Markdown notes with rendered maths in the browser, in light or dark themes. Free, with nothing to install."
+      content="Read EPUB books and Markdown notes with rendered maths in the browser, in light or dark themes. Free, with nothing to install."
     />
     <meta
       name="twitter:image"
@@ -356,12 +356,31 @@
         text-decoration: none;
       }
       .toc-list a:hover {
-        background: var(--surface-2);
         color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
       }
       .toc-list a[aria-current="location"] {
-        background: var(--nitrogen-wash);
         color: var(--ink);
+      }
+      /* One marker for the current heading; reader.js sets where it sits. */
+      .toc-list {
+        position: relative;
+      }
+      .toc-list::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: var(--mark-h, 0);
+        border-radius: var(--r-s);
+        background: var(--nitrogen-wash);
+        transform: translateY(var(--mark-y, 0));
+        pointer-events: none;
+      }
+      .toc-list li {
+        position: relative;
       }
       .toc-list .toc-3 a {
         padding-left: 1.25rem;
@@ -505,6 +524,7 @@
       .reader-content pre code {
         background: none;
         padding: 0;
+        border: 0;
         font-size: inherit;
       }
       .reader-content table {
@@ -622,6 +642,17 @@
         font: 400 0.9375rem/1.4 var(--font-body);
         color: var(--graphite);
       }
+      .start-open {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--nitrogen);
+        font: inherit;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+        cursor: pointer;
+      }
       .start-hint {
         margin-top: 1.5rem;
         font-size: 0.9375rem;
@@ -696,6 +727,36 @@
           border-radius: var(--r-l) var(--r-l) 0 0;
         }
       }
+      /* Panels open from where they live (the rest is in motion-kit.js) */
+      @media (prefers-reduced-motion: no-preference) {
+        .toc-list::before {
+          transition:
+            transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+            height 0.2s ease;
+        }
+        .settings-panel:not([hidden]) {
+          animation: rd-open 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+        }
+        @media (max-width: 1023px) {
+          .reader-layout[data-doc="open"][data-side="open"] .reader-side {
+            animation: rd-side 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+          }
+        }
+      }
+      :root[data-motion="off"] :is(.settings-panel, .reader-side) {
+        animation: none !important;
+      }
+      @keyframes rd-open {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+      @keyframes rd-side {
+        from {
+          transform: translateX(100%);
+        }
+      }
       @media print {
         .reader-controls,
         .reader-side,
@@ -751,10 +812,10 @@
           <button type="button" class="tool-btn" id="settings-toggle" aria-expanded="false" aria-controls="settings-panel" title="Text size, font, width and colour">
             <i data-lucide="a-large-small" aria-hidden="true"></i> Text
           </button>
-          <button type="button" class="tool-btn" id="open-btn" title="Read a Markdown file from your computer">
+          <button type="button" class="tool-btn" id="open-btn" title="Read an EPUB, Markdown or text file from your computer">
             <i data-lucide="file-up" aria-hidden="true"></i> Open a file
           </button>
-          <input type="file" id="open-file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden />
+          <input type="file" id="open-file" accept=".epub,.md,.markdown,.txt,application/epub+zip,text/markdown,text/plain" hidden />
           <button type="button" class="tool-btn" id="theme-btn" aria-label="Switch to dark mode" title="Switch light and dark">
             <i data-lucide="moon" aria-hidden="true"></i>
           </button>
@@ -833,8 +894,8 @@
           <div class="start">
             <h2>Choose something to read</h2>
             <p>
-              Pick a book above, or open a Markdown file from your computer, or
-              drop one here. Maths and code are rendered. The reader remembers
+              Pick a book above, or open an EPUB, Markdown or text file from your
+              computer, or drop one here. Maths and code are rendered. The reader remembers
               where you stopped, and keeps your bookmarks and text settings in
               this browser.
             </p>

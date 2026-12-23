@@ -183,7 +183,7 @@
                   <option value="0.6667">Portrait 2:3</option>
                   <option value="0.5625">Portrait 9:16</option>
                 </select>
-                <p class="im-hint">Crops from the centre.</p>
+                <p class="im-hint">Crops from the centre. Use the crop button under a picture to move it.</p>
               </div>
             </fieldset>
 
@@ -318,10 +318,14 @@
 
           <div class="im-summary" id="img-summary" hidden>
             <p class="im-summary-text" aria-live="polite">
-              <strong id="sum-count">0</strong> images,
+              <strong id="sum-count">0</strong> <span id="sum-noun">images</span>,
               <span id="sum-before">0 KB</span> to
               <span id="sum-after">0 KB</span>.
               <span class="total-saved" id="sum-saved">Saved 0%</span>
+            </p>
+            <span class="im-bar" aria-hidden="true"><span id="sum-bar"></span></span>
+            <p class="im-hint im-summary-note" id="sum-note" hidden>
+              The files grew. Lower the quality, pick WebP, or set a smaller size.
             </p>
             <div class="im-summary-actions">
               <button type="button" class="btn btn-primary" id="dl-all-btn">
@@ -353,6 +357,24 @@
         <input type="range" id="cmp-slider" min="0" max="100" value="50" />
       </div>
       <p class="im-compare-info" id="cmp-info" aria-live="polite"></p>
+    </dialog>
+
+    <dialog class="im-dialog" id="crop-dialog" aria-labelledby="crop-title">
+      <div class="im-dialog-head">
+        <h2 id="crop-title">Crop</h2>
+        <button type="button" class="im-x" id="crop-x" aria-label="Close without moving the crop">&times;</button>
+      </div>
+      <p class="im-hint">Drag to choose what stays in the picture, or use the arrow keys.</p>
+      <div class="im-crop-room">
+        <div class="im-crop-stage" id="crop-stage">
+          <div class="im-crop-frame" id="crop-frame" role="slider" tabindex="0" aria-label="Crop position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+        </div>
+      </div>
+      <div class="im-dialog-actions">
+        <button type="button" class="btn btn-primary" id="crop-apply">Use this crop</button>
+        <button type="button" class="btn" id="crop-centre">Centre it</button>
+        <button type="button" class="btn" id="crop-cancel">Cancel</button>
+      </div>
     </dialog>
 
     <div class="im-toasts" id="im-toasts" role="region" aria-label="Notifications"></div>

@@ -94,7 +94,7 @@
           <aside class="wp-side" id="wp-side" aria-label="Documents">
             <div class="wp-side-head">
               <h2 class="wp-side-title">Documents</h2>
-              <button class="btn btn-primary wp-new" id="wp-new" type="button" title="New document (Alt+N)">
+              <button class="btn btn-primary wp-new" id="wp-new" type="button" data-cmd="new" title="New document (Alt+N)">
                 <i data-lucide="file-plus" aria-hidden="true"></i> New
               </button>
             </div>
@@ -196,6 +196,8 @@
                     <dt>Ctrl+Alt+0</dt><dd>Normal text</dd>
                     <dt>Ctrl+Shift+7, 8</dt><dd>Numbered, bulleted list</dd>
                     <dt>Ctrl+Shift+L, E, R, J</dt><dd>Align left, centre, right, justify</dd>
+                    <dt>- or 1. then space</dt><dd>Start a list</dd>
+                    <dt># to #### then space</dt><dd>Heading 1 to 4</dd>
                     <dt>Tab, Shift+Tab</dt><dd>Indent or outdent a list item</dd>
                     <dt>Ctrl+K</dt><dd>Insert or edit a link</dd>
                     <dt>Ctrl+F, Ctrl+H</dt><dd>Find, find and replace</dd>
@@ -207,82 +209,90 @@
             </nav>
 
             <div class="wp-toolbar" role="toolbar" aria-label="Formatting" id="wp-toolbar">
-              <button class="wp-tb-btn" type="button" data-cmd="undo" title="Undo (Ctrl+Z)"><i data-lucide="undo-2" aria-hidden="true"></i><span class="wp-sr">Undo</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="redo" title="Redo (Ctrl+Y)"><i data-lucide="redo-2" aria-hidden="true"></i><span class="wp-sr">Redo</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="print" title="Print or save as PDF (Ctrl+P)"><i data-lucide="printer" aria-hidden="true"></i><span class="wp-sr">Print</span></button>
-              <span class="wp-sep" aria-hidden="true"></span>
-              <label class="wp-sr" for="wp-zoom">Zoom</label>
-              <select id="wp-zoom" class="wp-select wp-zoom" title="Zoom">
-                <option value="fit">Fit</option>
-                <option value="0.5">50%</option>
-                <option value="0.75">75%</option>
-                <option value="0.9">90%</option>
-                <option value="1">100%</option>
-                <option value="1.25">125%</option>
-                <option value="1.5">150%</option>
-                <option value="2">200%</option>
-              </select>
-              <span class="wp-sep" aria-hidden="true"></span>
-              <label class="wp-sr" for="wp-block">Text style</label>
-              <select id="wp-block" class="wp-select wp-block" title="Text style">
-                <option value="p">Normal text</option>
-                <option value="h1">Heading 1</option>
-                <option value="h2">Heading 2</option>
-                <option value="h3">Heading 3</option>
-                <option value="h4">Heading 4</option>
-                <option value="blockquote">Quote</option>
-                <option value="pre">Code</option>
-              </select>
-              <label class="wp-sr" for="wp-font">Font</label>
-              <select id="wp-font" class="wp-select wp-font" title="Font">
-                <option value="">Default font</option>
-                <option value="Arial, Helvetica, sans-serif">Arial</option>
-                <option value="Georgia, serif">Georgia</option>
-                <option value="'Times New Roman', Times, serif">Times New Roman</option>
-                <option value="Garamond, 'EB Garamond', serif">Garamond</option>
-                <option value="Verdana, sans-serif">Verdana</option>
-                <option value="Tahoma, sans-serif">Tahoma</option>
-                <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
-                <option value="'Courier New', Courier, monospace">Courier New</option>
-                <option value="'Hanken Grotesk', sans-serif">Hanken Grotesk</option>
-                <option value="Newsreader, serif">Newsreader</option>
-              </select>
-              <span class="wp-size" role="group" aria-label="Font size">
-                <button class="wp-tb-btn" type="button" data-cmd="size-down" title="Smaller text"><i data-lucide="minus" aria-hidden="true"></i><span class="wp-sr">Smaller</span></button>
-                <label class="wp-sr" for="wp-size">Font size in points</label>
-                <input id="wp-size" class="wp-size-input" type="number" min="6" max="96" step="1" value="11" title="Font size" />
-                <button class="wp-tb-btn" type="button" data-cmd="size-up" title="Larger text"><i data-lucide="plus" aria-hidden="true"></i><span class="wp-sr">Larger</span></button>
+              <span class="wp-group wp-group--history">
+                <button class="wp-tb-btn" type="button" data-cmd="undo" title="Undo (Ctrl+Z)"><i data-lucide="undo-2" aria-hidden="true"></i><span class="wp-sr">Undo</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="redo" title="Redo (Ctrl+Y)"><i data-lucide="redo-2" aria-hidden="true"></i><span class="wp-sr">Redo</span></button>
               </span>
-              <span class="wp-sep" aria-hidden="true"></span>
-              <button class="wp-tb-btn" type="button" data-cmd="bold" title="Bold (Ctrl+B)" aria-pressed="false"><i data-lucide="bold" aria-hidden="true"></i><span class="wp-sr">Bold</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="italic" title="Italic (Ctrl+I)" aria-pressed="false"><i data-lucide="italic" aria-hidden="true"></i><span class="wp-sr">Italic</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="underline" title="Underline (Ctrl+U)" aria-pressed="false"><i data-lucide="underline" aria-hidden="true"></i><span class="wp-sr">Underline</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="strikeThrough" title="Strikethrough (Alt+Shift+5)" aria-pressed="false"><i data-lucide="strikethrough" aria-hidden="true"></i><span class="wp-sr">Strikethrough</span></button>
-              <label class="wp-color" title="Text colour">
-                <i data-lucide="baseline" aria-hidden="true"></i>
-                <span class="wp-sr">Text colour</span>
-                <input type="color" id="wp-fore" value="#d93025" />
-              </label>
-              <label class="wp-color" title="Highlight colour">
-                <i data-lucide="highlighter" aria-hidden="true"></i>
-                <span class="wp-sr">Highlight colour</span>
-                <input type="color" id="wp-back" value="#ffff00" />
-              </label>
-              <span class="wp-sep" aria-hidden="true"></span>
-              <button class="wp-tb-btn" type="button" data-cmd="link" title="Insert link (Ctrl+K)"><i data-lucide="link" aria-hidden="true"></i><span class="wp-sr">Link</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="image" title="Insert image"><i data-lucide="image" aria-hidden="true"></i><span class="wp-sr">Image</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="table" title="Insert table"><i data-lucide="table" aria-hidden="true"></i><span class="wp-sr">Table</span></button>
-              <span class="wp-sep" aria-hidden="true"></span>
-              <button class="wp-tb-btn" type="button" data-cmd="justifyLeft" title="Align left (Ctrl+Shift+L)" aria-pressed="false"><i data-lucide="align-left" aria-hidden="true"></i><span class="wp-sr">Align left</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="justifyCenter" title="Centre (Ctrl+Shift+E)" aria-pressed="false"><i data-lucide="align-center" aria-hidden="true"></i><span class="wp-sr">Centre</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="justifyRight" title="Align right (Ctrl+Shift+R)" aria-pressed="false"><i data-lucide="align-right" aria-hidden="true"></i><span class="wp-sr">Align right</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="justifyFull" title="Justify (Ctrl+Shift+J)" aria-pressed="false"><i data-lucide="align-justify" aria-hidden="true"></i><span class="wp-sr">Justify</span></button>
-              <span class="wp-sep" aria-hidden="true"></span>
-              <button class="wp-tb-btn" type="button" data-cmd="insertOrderedList" title="Numbered list (Ctrl+Shift+7)" aria-pressed="false"><i data-lucide="list-ordered" aria-hidden="true"></i><span class="wp-sr">Numbered list</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="insertUnorderedList" title="Bulleted list (Ctrl+Shift+8)" aria-pressed="false"><i data-lucide="list" aria-hidden="true"></i><span class="wp-sr">Bulleted list</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="outdent" title="Decrease indent (Shift+Tab in a list)"><i data-lucide="indent-decrease" aria-hidden="true"></i><span class="wp-sr">Decrease indent</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="indent" title="Increase indent (Tab in a list)"><i data-lucide="indent-increase" aria-hidden="true"></i><span class="wp-sr">Increase indent</span></button>
-              <button class="wp-tb-btn" type="button" data-cmd="removeFormat" title="Clear formatting (Ctrl+\)"><i data-lucide="remove-formatting" aria-hidden="true"></i><span class="wp-sr">Clear formatting</span></button>
+              <span class="wp-group wp-group--zoom">
+                <button class="wp-tb-btn" type="button" data-cmd="print" title="Print or save as PDF (Ctrl+P)"><i data-lucide="printer" aria-hidden="true"></i><span class="wp-sr">Print</span></button>
+                <label class="wp-sr" for="wp-zoom">Zoom</label>
+                <select id="wp-zoom" class="wp-select wp-zoom" title="Zoom">
+                  <option value="fit">Fit</option>
+                  <option value="0.5">50%</option>
+                  <option value="0.75">75%</option>
+                  <option value="0.9">90%</option>
+                  <option value="1">100%</option>
+                  <option value="1.25">125%</option>
+                  <option value="1.5">150%</option>
+                  <option value="2">200%</option>
+                </select>
+              </span>
+              <span class="wp-group wp-group--type">
+                <label class="wp-sr" for="wp-block">Text style</label>
+                <select id="wp-block" class="wp-select wp-block" title="Text style">
+                  <option value="p">Normal text</option>
+                  <option value="h1">Heading 1</option>
+                  <option value="h2">Heading 2</option>
+                  <option value="h3">Heading 3</option>
+                  <option value="h4">Heading 4</option>
+                  <option value="blockquote">Quote</option>
+                  <option value="pre">Code</option>
+                </select>
+                <label class="wp-sr" for="wp-font">Font</label>
+                <select id="wp-font" class="wp-select wp-font" title="Font">
+                  <option value="">Default font</option>
+                  <option value="Arial, Helvetica, sans-serif">Arial</option>
+                  <option value="Georgia, serif">Georgia</option>
+                  <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                  <option value="Garamond, 'EB Garamond', serif">Garamond</option>
+                  <option value="Verdana, sans-serif">Verdana</option>
+                  <option value="Tahoma, sans-serif">Tahoma</option>
+                  <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                  <option value="'Courier New', Courier, monospace">Courier New</option>
+                  <option value="'Hanken Grotesk', sans-serif">Hanken Grotesk</option>
+                  <option value="Newsreader, serif">Newsreader</option>
+                </select>
+                <span class="wp-size" role="group" aria-label="Font size">
+                  <button class="wp-tb-btn" type="button" data-cmd="size-down" title="Smaller text"><i data-lucide="minus" aria-hidden="true"></i><span class="wp-sr">Smaller</span></button>
+                  <label class="wp-sr" for="wp-size">Font size in points</label>
+                  <input id="wp-size" class="wp-size-input" type="number" min="6" max="96" step="1" value="11" title="Font size" />
+                  <button class="wp-tb-btn" type="button" data-cmd="size-up" title="Larger text"><i data-lucide="plus" aria-hidden="true"></i><span class="wp-sr">Larger</span></button>
+                </span>
+              </span>
+              <span class="wp-group wp-group--marks">
+                <button class="wp-tb-btn" type="button" data-cmd="bold" title="Bold (Ctrl+B)" aria-pressed="false"><i data-lucide="bold" aria-hidden="true"></i><span class="wp-sr">Bold</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="italic" title="Italic (Ctrl+I)" aria-pressed="false"><i data-lucide="italic" aria-hidden="true"></i><span class="wp-sr">Italic</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="underline" title="Underline (Ctrl+U)" aria-pressed="false"><i data-lucide="underline" aria-hidden="true"></i><span class="wp-sr">Underline</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="strikeThrough" title="Strikethrough (Alt+Shift+5)" aria-pressed="false"><i data-lucide="strikethrough" aria-hidden="true"></i><span class="wp-sr">Strikethrough</span></button>
+                <label class="wp-color" title="Text colour">
+                  <i data-lucide="baseline" aria-hidden="true"></i>
+                  <span class="wp-sr">Text colour</span>
+                  <input type="color" id="wp-fore" value="#d93025" />
+                </label>
+                <label class="wp-color" title="Highlight colour">
+                  <i data-lucide="highlighter" aria-hidden="true"></i>
+                  <span class="wp-sr">Highlight colour</span>
+                  <input type="color" id="wp-back" value="#ffff00" />
+                </label>
+              </span>
+              <span class="wp-group wp-group--insert">
+                <button class="wp-tb-btn" type="button" data-cmd="link" title="Insert link (Ctrl+K)"><i data-lucide="link" aria-hidden="true"></i><span class="wp-sr">Link</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="image" title="Insert image"><i data-lucide="image" aria-hidden="true"></i><span class="wp-sr">Image</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="table" title="Insert table"><i data-lucide="table" aria-hidden="true"></i><span class="wp-sr">Table</span></button>
+              </span>
+              <span class="wp-group wp-group--align">
+                <button class="wp-tb-btn" type="button" data-cmd="justifyLeft" title="Align left (Ctrl+Shift+L)" aria-pressed="false"><i data-lucide="align-left" aria-hidden="true"></i><span class="wp-sr">Align left</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="justifyCenter" title="Centre (Ctrl+Shift+E)" aria-pressed="false"><i data-lucide="align-center" aria-hidden="true"></i><span class="wp-sr">Centre</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="justifyRight" title="Align right (Ctrl+Shift+R)" aria-pressed="false"><i data-lucide="align-right" aria-hidden="true"></i><span class="wp-sr">Align right</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="justifyFull" title="Justify (Ctrl+Shift+J)" aria-pressed="false"><i data-lucide="align-justify" aria-hidden="true"></i><span class="wp-sr">Justify</span></button>
+              </span>
+              <span class="wp-group wp-group--lists">
+                <button class="wp-tb-btn" type="button" data-cmd="insertOrderedList" title="Numbered list (Ctrl+Shift+7)" aria-pressed="false"><i data-lucide="list-ordered" aria-hidden="true"></i><span class="wp-sr">Numbered list</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="insertUnorderedList" title="Bulleted list (Ctrl+Shift+8)" aria-pressed="false"><i data-lucide="list" aria-hidden="true"></i><span class="wp-sr">Bulleted list</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="outdent" title="Decrease indent (Shift+Tab in a list)"><i data-lucide="indent-decrease" aria-hidden="true"></i><span class="wp-sr">Decrease indent</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="indent" title="Increase indent (Tab in a list)"><i data-lucide="indent-increase" aria-hidden="true"></i><span class="wp-sr">Increase indent</span></button>
+                <button class="wp-tb-btn" type="button" data-cmd="removeFormat" title="Clear formatting (Ctrl+\)"><i data-lucide="remove-formatting" aria-hidden="true"></i><span class="wp-sr">Clear formatting</span></button>
+              </span>
             </div>
 
             <div class="wp-context" id="wp-ctx-table" role="toolbar" aria-label="Table" hidden>

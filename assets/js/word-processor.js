@@ -20,6 +20,7 @@ import {
   countWords,
 } from "./word-processor/convert.js";
 import { toHex } from "./word-processor/docx.js";
+import { enter, flash, flip, roll } from "./motion-kit.js";
 
 const INDEX_KEY = "wp:index";
 const DOC_PREFIX = "wp:doc:";
@@ -87,17 +88,41 @@ const toastEl = $("wp-toast");
 
 /* ---------- Small helpers ---------- */
 let toastTimer = 0;
-function toast(msg) {
+/** A short message. With an action ({ label, run, keep }) it shows a button and stays longer, or until used. */
+function toast(msg, action = null) {
   toastEl.textContent = msg;
+  toastEl.classList.toggle("has-action", !!action);
+  if (action) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = action.label;
+    b.addEventListener("click", () => {
+      toastEl.classList.remove("is-on");
+      action.run();
+    });
+    toastEl.append(b);
+  }
   toastEl.classList.add("is-on");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("is-on"), 2800);
+  if (action?.keep) return;
+  const hide = () => {
+    // Do not take the button away from under the pointer or the keyboard.
+    if (action && toastEl.matches(":hover, :focus-within")) toastTimer = setTimeout(hide, 1500);
+    else toastEl.classList.remove("is-on");
+  };
+  toastTimer = setTimeout(hide, action ? 12000 : 2800);
 }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 function escapeHtml(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function unescapeHtml(s) {
+  const t = document.createElement("textarea"); // text only: nothing in it runs or loads
+  t.innerHTML = s;
+  return t.value;
 }
 
 function fileSafe(name) {
@@ -235,10 +260,22 @@ function saveNow() {
   }
 }
 
+/** Save the open document before it is replaced. False means: stay, or the edits are lost. */
+function leaveDoc() {
+  if (!doc || !dirty || saveNow()) return true;
+  return confirm(
+    `The latest changes to "${titleInput.value.trim() || "Untitled document"}" are not saved, because this browser's storage is full. Leave it anyway and lose them?\n\nTo keep them, choose Cancel and download a copy from the File menu.`,
+  );
+}
+
 function openDoc(id, { focus = false } = {}) {
-  if (doc && dirty) saveNow();
+  const switching = !!doc && doc.id !== id;
+  if (!leaveDoc()) return false;
   const d = loadDoc(id);
-  if (!d) return false;
+  if (!d) {
+    if (doc) toast("That document could not be read from this browser's storage.");
+    return false;
+  }
   doc = d;
   prefs.current = id;
   savePrefs();
@@ -253,12 +290,17 @@ function openDoc(id, { focus = false } = {}) {
   renderList();
   renderStorageNote();
   refreshAll();
+  if (switching) {
+    $("wp-canvas").scrollTop = 0;
+    enter(editor.children, { y: 10, stagger: 22, max: 9, duration: 300 });
+  }
   if (focus) placeCaretAtStart();
   return true;
 }
 
 function createDoc(title, html, page) {
-  if (doc && dirty) saveNow();
+  if (!leaveDoc()) return null;
+  dirty = false;
   const d = newDocRecord(title, html, page);
   try {
     storeDoc(d);
@@ -273,8 +315,13 @@ function createDoc(title, html, page) {
 function deleteDoc(id) {
   const entry = index.find((x) => x.id === id);
   if (!entry) return;
-  if (!confirm(`Delete "${entry.title}"? This cannot be undone. You can download a copy first from the File menu.`)) return;
+  if (!confirm(`Delete "${entry.title}"? You can undo this for a few seconds afterwards.`)) return;
+  let raw = null;
   try {
+    if (doc && doc.id === id) {
+      if (dirty) saveNow(); // so that Undo brings back the latest text, even if it did not fit in storage
+      raw = JSON.stringify(doc);
+    } else raw = localStorage.getItem(DOC_PREFIX + id);
     localStorage.removeItem(DOC_PREFIX + id);
   } catch {
     /* ignore */
@@ -290,16 +337,36 @@ function deleteDoc(id) {
   }
   renderList();
   renderStorageNote();
-  toast(`Deleted ${entry.title}`);
+  toast(`Deleted ${entry.title}`, raw && { label: "Undo", run: () => undelete(id, raw) });
 }
 
+function undelete(id, raw) {
+  try {
+    storeDoc({ ...JSON.parse(raw), id });
+  } catch {
+    // No room any more: keep offering it rather than dropping the only copy.
+    return toast("There is no room in this browser's storage to bring it back. Delete another document or large image, then press Undo.", { label: "Undo", keep: true, run: () => undelete(id, raw) });
+  }
+  openDoc(id);
+  toast("Document restored");
+}
+
+let listShown = false;
+/** The list is rebuilt, and rows that changed place (or are new) travel there. */
 function renderList() {
+  if (!listShown) buildList();
+  else flip(() => docList.children, buildList, { key: (li) => li.dataset.id || "note", duration: 380 });
+  listShown = true;
+}
+
+function buildList() {
   const q = docSearch.value.trim().toLowerCase();
   docList.textContent = "";
   const items = [...index].sort((a, b) => b.updated - a.updated).filter((d) => !q || d.title.toLowerCase().includes(q));
   for (const d of items) {
     const li = document.createElement("li");
     li.className = "wp-doc" + (doc && d.id === doc.id ? " is-current" : "");
+    li.dataset.id = d.id;
     const open = document.createElement("button");
     open.type = "button";
     open.className = "wp-doc-open";
@@ -351,8 +418,38 @@ function setEditorHtml(html) {
   fixupEditor();
 }
 
+const NESTS_WRONG = "ul,ol,table,p,h1,h2,h3,h4,h5,h6,pre,blockquote,hr,div";
+
+/**
+ * Browsers build a list inside the paragraph it came from. Saved like that, the
+ * paragraph is split when the document is opened again and leaves an empty line
+ * above and below the list, so lift blocks out of paragraphs straight away.
+ */
+function unnestBlocks() {
+  const bad = [...editor.querySelectorAll("p")].filter((p) => [...p.children].some((c) => c.matches(NESTS_WRONG)));
+  if (!bad.length) return;
+  const s = getSelection();
+  const at = s.rangeCount && inEditor(s.anchorNode) ? [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] : null;
+  for (const p of bad.reverse()) {
+    const out = [];
+    let line = null;
+    for (const c of [...p.childNodes]) {
+      if (c.nodeType === 1 && c.matches(NESTS_WRONG)) {
+        line = null;
+        out.push(c);
+      } else if (line || c.nodeType !== 3 || c.nodeValue.trim()) {
+        if (!line) out.push((line = p.cloneNode(false)));
+        line.append(c);
+      }
+    }
+    p.replaceWith(...out);
+  }
+  if (at && inEditor(at[0]) && inEditor(at[2])) s.setBaseAndExtent(...at);
+}
+
 /** Things that must hold after any content change. */
 function fixupEditor() {
+  unnestBlocks();
   editor.querySelectorAll(".wp-pagebreak").forEach((d) => (d.contentEditable = "false"));
   editor.querySelectorAll("a[href]").forEach((a) => {
     a.target = "_blank";
@@ -377,11 +474,16 @@ function inEditor(node) {
   return node && (node === editor || editor.contains(node));
 }
 
+let countTimer = 0;
 document.addEventListener("selectionchange", () => {
   const s = getSelection();
   if (s.rangeCount && inEditor(s.anchorNode)) {
     savedRange = s.getRangeAt(0).cloneRange();
     scheduleToolbarUpdate();
+  }
+  if (!s.isCollapsed || / selected$/.test(countEl.textContent)) {
+    clearTimeout(countTimer);
+    countTimer = setTimeout(showCount, 200);
   }
 });
 
@@ -878,6 +980,8 @@ function tableCommand(cmd) {
   changed();
   editor.focus({ preventScroll: true });
   if (focus && editor.contains(focus)) caretInto(focus);
+  if (/^row-(above|below)$/.test(cmd)) flash(focus.parentElement.cells);
+  else if (/^col-(left|right)$/.test(cmd)) flash([...table.rows].map((r) => r.cells[focus.cellIndex]).filter(Boolean));
 }
 
 function tabInTable(cell, back) {
@@ -1030,12 +1134,19 @@ function showMatch(i) {
   }
   matchPos = (i + matches.length) % matches.length;
   const r = matches[matchPos];
-  const s = getSelection();
-  s.removeAllRanges();
-  s.addRange(r);
-  savedRange = r.cloneRange();
+  savedRange = r.cloneRange(); // closing the bar selects this match
+  if (!canHighlight) {
+    // Selecting text in the page takes the focus with it. Give it back, or the
+    // next key typed into Find would land in the document.
+    const field = document.activeElement;
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+    if (findBar.contains(field)) field.focus({ preventScroll: true });
+  }
   const rect = r.getBoundingClientRect();
-  if (rect.top < 120 || rect.bottom > innerHeight - 40) {
+  const view = $("wp-canvas").getBoundingClientRect();
+  if (rect.top < view.top + 20 || rect.bottom > view.bottom - 20) {
     (r.startContainer.parentElement || editor).scrollIntoView({ block: "center", behavior: "smooth" });
   }
   findCount.textContent = `${matchPos + 1} of ${matches.length}${matches.length >= 5000 ? "+" : ""}`;
@@ -1088,8 +1199,10 @@ function replaceAll() {
   if (!matches.length) return toast("No matches to replace");
   commit();
   const n = matches.length;
+  const touched = new Set();
   for (let i = matches.length - 1; i >= 0; i--) {
     const r = matches[i];
+    touched.add(blockOf(r.startContainer));
     r.deleteContents();
     if (findR.value) r.insertNode(document.createTextNode(findR.value));
   }
@@ -1097,6 +1210,8 @@ function replaceAll() {
   changed();
   computeMatches();
   showMatch(0);
+  touched.delete(editor);
+  flash([...touched].slice(0, 200));
   toast(`Replaced ${n} match${n === 1 ? "" : "es"}`);
 }
 
@@ -1137,20 +1252,40 @@ function updateToolbar() {
   if (selectedImg && !editor.contains(selectedImg)) selectImage(null);
 }
 
+const wordsText = (n) => `${n.toLocaleString()} word${n === 1 ? "" : "s"}`;
+let lastWords = 0;
+
+/** Word count of the document, or of the selection while some text is selected. */
+function showCount() {
+  const s = getSelection();
+  const picked = s.rangeCount && !s.isCollapsed && inEditor(s.anchorNode) && inEditor(s.focusNode) ? countWords(s.toString()) : 0;
+  const text = editor.innerText || "";
+  const words = countWords(text);
+  if (picked) {
+    countEl.textContent = `${picked.toLocaleString()} of ${wordsText(words)} selected`;
+    return;
+  }
+  const chars = text.replace(/\n/g, "").length;
+  const full = `${wordsText(words)}, ${chars.toLocaleString()} characters`;
+  // Turning digits help after a paste, an undo or a new document, not while typing.
+  if (Math.abs(words - lastWords) > 2 && lastWords) roll(countEl, full);
+  else if (countEl.textContent !== full) countEl.textContent = full;
+  lastWords = words;
+}
+
 let refreshTimer = 0;
 function refreshAll() {
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
-    const text = editor.innerText || "";
-    const words = countWords(text);
-    const chars = text.replace(/\n/g, "").length;
-    countEl.textContent = `${words.toLocaleString()} word${words === 1 ? "" : "s"}, ${chars.toLocaleString()} characters`;
+    showCount();
     const size = PAGE[doc?.page?.size] || PAGE.a4;
     const m = (MARGIN[doc?.page?.margin] || MARGIN.normal).px;
     const contentH = editor.getBoundingClientRect().height / currentZoom() - 2 * m;
     const breaks = editor.querySelectorAll(".wp-pagebreak").length;
     const pages = Math.max(1, Math.ceil(contentH / (size.h - 2 * m) - 0.02) + breaks);
-    pagesEl.textContent = `About ${pages} page${pages === 1 ? "" : "s"} (${doc?.page?.size === "letter" ? "Letter" : "A4"})`;
+    const about = `About ${pages} page${pages === 1 ? "" : "s"} (${doc?.page?.size === "letter" ? "Letter" : "A4"})`;
+    if (pagesEl.textContent) roll(pagesEl, about);
+    else pagesEl.textContent = about;
     renderOutline();
     if (!findBar.hidden) refreshFind(true);
   }, 150);
@@ -1194,25 +1329,25 @@ async function importFile(file) {
         { arrayBuffer: await file.arrayBuffer() },
         { styleMap: ["p[style-name='Title'] => h1:fresh", "p[style-name='Subtitle'] => h2:fresh", "p[style-name='Quote'] => blockquote:fresh", "p[style-name='Code'] => pre:fresh"] },
       );
-      createDoc(name, sanitizeHtml(res.value));
+      if (!createDoc(name, sanitizeHtml(res.value))) return;
       const lost = (res.messages || []).filter((m) => m.type === "warning").length;
       toast(lost ? `Opened ${file.name}. Some Word formatting has no match here and was left out.` : `Opened ${file.name}`);
     } else if (ext === "md" || ext === "markdown") {
       const marked = await loadScript(MARKED_SRC, "marked", "the Markdown reader");
       const html = marked.parse(await file.text(), { gfm: true, breaks: false });
-      createDoc(name, sanitizeHtml(html));
-      toast(`Opened ${file.name}`);
+      if (createDoc(name, sanitizeHtml(html))) toast(`Opened ${file.name}`);
     } else if (ext === "html" || ext === "htm") {
       const raw = await file.text();
       const t = /<title[^>]*>([^<]*)<\/title>/i.exec(raw);
       const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(raw);
-      createDoc((t && t[1].trim()) || name, sanitizeHtml(tidyOfficeHtml(body ? body[1] : raw)));
-      toast(`Opened ${file.name}`);
+      const box = document.createElement("div");
+      box.innerHTML = sanitizeHtml(tidyOfficeHtml(body ? body[1] : raw));
+      stripDefaultStyles(box);
+      if (createDoc(unescapeHtml((t && t[1].trim()) || name), box.innerHTML)) toast(`Opened ${file.name}`);
     } else if (ext === "json") {
       importBackup(JSON.parse(await file.text()));
     } else {
-      createDoc(name, textToHtml(await file.text()));
-      toast(`Opened ${file.name}`);
+      if (createDoc(name, textToHtml(await file.text()))) toast(`Opened ${file.name}`);
     }
   } catch (e) {
     toast(`Could not open ${file.name}: ${e.message}`);
@@ -1224,6 +1359,7 @@ function importBackup(data) {
   if (!list) throw new Error("this JSON file is not a word processor backup");
   let n = 0;
   let last = null;
+  let full = false;
   for (const d of list) {
     if (typeof d.html !== "string") continue;
     const rec = newDocRecord(String(d.title || "Restored document").slice(0, 120), sanitizeHtml(d.html), d.page);
@@ -1233,12 +1369,12 @@ function importBackup(data) {
       n++;
       last = rec;
     } catch {
-      toast("Storage is full, so not every document was restored.");
+      full = true;
       break;
     }
   }
   if (last) openDoc(last.id);
-  toast(`Restored ${n} document${n === 1 ? "" : "s"}`);
+  toast(full ? `Restored ${n} of ${list.length} documents. The rest did not fit in this browser's storage.` : `Restored ${n} document${n === 1 ? "" : "s"}`);
 }
 
 function exportName(ext) {
@@ -1258,10 +1394,13 @@ async function exportAs(kind) {
         margin: (MARGIN[doc?.page?.margin] || MARGIN.normal).twips,
       });
       downloadBlob(blob, exportName("docx"));
+      toast(`Saved ${exportName("docx")}`);
     } else if (kind === "md") {
       downloadBlob(new Blob([htmlToMarkdown(root)], { type: "text/markdown;charset=utf-8" }), exportName("md"));
+      toast(`Saved ${exportName("md")}`);
     } else if (kind === "txt") {
       downloadBlob(new Blob([htmlToText(root)], { type: "text/plain;charset=utf-8" }), exportName("txt"));
+      toast(`Saved ${exportName("txt")}`);
     } else if (kind === "html") {
       const size = doc?.page?.size === "letter" ? "letter" : "A4";
       const m = (MARGIN[doc?.page?.margin] || MARGIN.normal).css;
@@ -1289,6 +1428,7 @@ ${root.innerHTML}
 </html>
 `;
       downloadBlob(new Blob([html], { type: "text/html;charset=utf-8" }), exportName("html"));
+      toast(`Saved ${exportName("html")}`);
     } else if (kind === "backup") {
       if (dirty) saveNow();
       const documents = index.map((e) => loadDoc(e.id)).filter(Boolean).map(({ title: t, html, page, created, updated }) => ({ title: t, html, page, created, updated }));
@@ -1312,8 +1452,7 @@ function run(cmd) {
     case "duplicate":
       if (!doc) return;
       saveNow();
-      createDoc(`Copy of ${doc.title}`, doc.html, { ...doc.page });
-      return toast("Made a copy");
+      return createDoc(`Copy of ${doc.title}`, doc.html, { ...doc.page }) ? toast("Made a copy") : undefined;
     case "delete":
       return doc && deleteDoc(doc.id);
     case "dl-docx":
@@ -1533,6 +1672,9 @@ $("wp-side").addEventListener("keydown", (e) => {
     sideToggle.focus();
   }
 });
+$("wp-new").addEventListener("click", () => {
+  if (narrowScreen.matches) setDrawer(false);
+});
 $("wp-doc-list").addEventListener("click", (e) => {
   if (narrowScreen.matches && e.target.closest(".wp-doc-open")) setDrawer(false);
 });
@@ -1608,8 +1750,47 @@ $("wp-find-one").addEventListener("click", replaceOne);
 $("wp-find-all").addEventListener("click", replaceAll);
 $("wp-find-close").addEventListener("click", closeFind);
 
+/* ---------- Lists and headings while typing ---------- */
+let formatting = false;
+const MARKERS = [
+  [/^[-*]$/, () => ["insertUnorderedList"]],
+  [/^1[.)]$/, () => ["insertOrderedList"]],
+  [/^#{1,4}$/, (m) => ["formatBlock", `<h${m.length}>`]],
+  [/^>$/, () => ["formatBlock", "<blockquote>"]],
+];
+
+/** "- ", "1. ", "# " or "> " at the start of a paragraph becomes the real thing. Undo gives the characters back. */
+function formatAsTyped(e) {
+  if (e.inputType !== "insertText" || !/^[ \u00a0]$/.test(e.data || "")) return false;
+  const s = getSelection();
+  const block = closestIn(anchorElement(), BLOCK_SELECTOR);
+  if (!s.isCollapsed || !block || !/^(P|DIV)$/.test(block.tagName) || closestIn(block, "li,blockquote,pre")) return false;
+  const r = document.createRange();
+  r.setStart(block, 0);
+  r.setEnd(s.anchorNode, s.anchorOffset);
+  const typed = r.toString().replace(/[ \u00a0]$/, "");
+  const hit = MARKERS.find(([re]) => re.test(typed));
+  if (!hit) return false;
+  commit(); // the characters as typed: one undo step back
+  s.removeAllRanges();
+  s.addRange(r);
+  document.execCommand("delete");
+  const [cmd, value] = hit[1](typed);
+  document.execCommand(cmd, false, value ?? null);
+  fixupEditor();
+  changed();
+  return true;
+}
+
 /* ---------- Editor events ---------- */
-editor.addEventListener("input", () => {
+editor.addEventListener("input", (e) => {
+  if (formatting) return; // our own delete and list commands fire this event too
+  formatting = true;
+  try {
+    if (formatAsTyped(e)) return;
+  } finally {
+    formatting = false;
+  }
   normalizeFonts();
   if (!editor.firstElementChild && !editor.textContent) editor.innerHTML = "<p><br></p>";
   clearTimeout(typingTimer);
@@ -1628,13 +1809,20 @@ editor.addEventListener("beforeinput", (e) => {
   }
 });
 
+const isBlack = (hex) => {
+  const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return Math.max(...c) < 0x40 && Math.max(...c) - Math.min(...c) < 0x10;
+};
+
 /** Pasted text keeps headings, lists, tables and simple formatting, not page styles. */
 function stripDefaultStyles(box) {
   const cs = getComputedStyle(editor);
   const ink = toHex(cs.color);
   const fam = cs.fontFamily.split(",")[0].replace(/["']/g, "").trim().toLowerCase();
   box.querySelectorAll("[style]").forEach((n) => {
-    if (toHex(n.style.color) === ink) n.style.removeProperty("color");
+    // Black is the default text colour elsewhere; kept, it would vanish on a dark page.
+    const hex = toHex(n.style.color);
+    if (hex && (hex === ink || isBlack(hex)) && !n.style.backgroundColor) n.style.removeProperty("color");
     const f = n.style.fontFamily.split(",")[0].replace(/["']/g, "").trim().toLowerCase();
     if (f && f === fam) n.style.removeProperty("font-family");
     if (/^(rgba\(0, 0, 0, 0\)|transparent)$/.test(n.style.backgroundColor)) n.style.removeProperty("background-color");

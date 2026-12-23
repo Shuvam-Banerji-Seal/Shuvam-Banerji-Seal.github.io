@@ -14,6 +14,7 @@ import {
   pageDropTarget,
   libs,
 } from "./core.js";
+import { enter } from "../motion-kit.js";
 import { initCompress } from "./compress.js";
 import { initToImages, initImagesToPdf, initOcr } from "./convert.js";
 import { initMerge, initSplit, initExtract, initReorder, initRotate, initCrop } from "./organise.js";
@@ -44,6 +45,7 @@ const ALIASES = {
 function activate(id, { focus = false, hash = true, title = true } = {}) {
   const btn = tabs.find((b) => b.dataset.mode === id);
   if (!btn) return false;
+  const changed = btn.getAttribute("aria-selected") !== "true";
   for (const b of tabs) {
     const on = b === btn;
     b.setAttribute("aria-selected", String(on));
@@ -51,6 +53,7 @@ function activate(id, { focus = false, hash = true, title = true } = {}) {
   }
   for (const p of panes) p.classList.toggle("active", p.id === "pane-" + id);
   setActivePane(id);
+  if (changed) enter($("#pane-" + id), { y: 8, duration: 220 });
   if (hash) {
     try {
       history.replaceState(null, "", "#" + id);

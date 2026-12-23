@@ -5,6 +5,7 @@
  * and re-encoded (which also strips EXIF metadata).
  */
 import { applyLook, palette, isNeutral } from "./image-studio/pixels.js";
+import { burst, enter, flip, roll, tween } from "./motion-kit.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const byId = (id) => document.getElementById(id);
@@ -133,7 +134,10 @@ const lookSel = byId("look");
 const LOOK_IDS = ["adj-brightness", "adj-contrast", "adj-saturation", "adj-warmth", "adj-blur", "adj-sharpen"];
 const wmText = byId("wm-text");
 
-let items = []; // { id, file, state: "queued"|"working"|"done"|"error", out, error, origW, origH }
+// { id, file, state: "queued"|"working"|"done"|"error", out, error, origW, origH, at }
+// While a file is queued again after a settings change, `out` keeps the previous result, so the
+// picture stays on screen until the new one is ready. `at` is where its crop sits: 0..1 each way.
+let items = [];
 let uid = 0;
 let runToken = 0;
 let timer = 0;
@@ -287,7 +291,7 @@ function addFiles(list) {
       notify(`${file.name} is ${fmtSize(file.size)}. The limit is ${fmtSize(MAX_FILE)} per image.`, "error");
       continue;
     }
-    const it = { id: ++uid, file, state: "queued", out: null, error: "", origW: 0, origH: 0 };
+    const it = { id: ++uid, file, state: "queued", out: null, error: "", origW: 0, origH: 0, at: { x: 0.5, y: 0.5 } };
     items.push(it);
     fresh.push(it);
   }
@@ -295,8 +299,11 @@ function addFiles(list) {
   // On a phone, tuck the settings away so the results are not pushed off screen.
   if (!settingsSeen && matchMedia("(max-width: 640px)").matches) byId("img-settings").open = false;
   settingsSeen = true;
-  renderAll();
-  run(fresh);
+  for (const it of fresh) batch.append(buildItem(it));
+  icons();
+  enter(fresh.map(itemEl), { y: 18, scale: 0.96 });
+  // Files still waiting from an earlier drop belong to this run too.
+  run(items.filter((it) => it.state === "queued" || it.state === "working"), { celebrate: true });
 }
 
 drop.addEventListener("click", (e) => {
@@ -417,18 +424,21 @@ function targetSize(sw, sh, s) {
   if (exact) {
     // Exact output size. Pad fits the picture inside it; cover fills it after cropping.
     const k = Math.min(s.maxW / cw, s.maxH / ch);
-    return { w: s.maxW, h: s.maxH, cw, ch, k, contentW: Math.max(1, Math.round(cw * k)) };
+    return { w: s.maxW, h: s.maxH, cw, ch, rw, rh, k, contentW: Math.max(1, Math.round(cw * k)) };
   }
   let k = s.pct;
   if (s.maxW > 0) k = Math.min(k, s.maxW / cw);
   if (s.maxH > 0) k = Math.min(k, s.maxH / ch);
   k = Math.min(1, k);
   const w = Math.max(1, Math.round(cw * k));
-  return { w, h: Math.max(1, Math.round(ch * k)), cw, ch, k, contentW: w };
+  return { w, h: Math.max(1, Math.round(ch * k)), cw, ch, rw, rh, k, contentW: w };
 }
 
-/** Draw the source into a w by h canvas with rotation, flips and a centred crop. */
-function draw(bitmap, sw, sh, t, s) {
+/** True when the crop leaves something out, so its position matters. */
+const isCropped = (t) => t.rw - t.cw > 0.5 || t.rh - t.ch > 0.5;
+
+/** Draw the source into a w by h canvas with rotation, flips and a crop placed at `at`. */
+function draw(bitmap, sw, sh, t, s, at = { x: 0.5, y: 0.5 }) {
   const { w, h: h2, cw, contentW } = t;
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -450,6 +460,7 @@ function draw(bitmap, sw, sh, t, s) {
   }
   ctx.translate(w / 2, h2 / 2);
   ctx.scale(contentW / cw, contentW / cw);
+  ctx.translate((0.5 - at.x) * (t.rw - cw), (0.5 - at.y) * (t.rh - t.ch));
   ctx.scale(s.flipH ? -1 : 1, s.flipV ? -1 : 1);
   ctx.rotate((s.rotate * Math.PI) / 180);
   ctx.drawImage(bitmap, -sw / 2, -sh / 2, sw, sh);
@@ -534,7 +545,7 @@ async function encodeToTarget(canvas, type, targetBytes, startQ) {
   return { blob, w: c.width, h: c.height, q: 0.05 };
 }
 
-async function processOne(file, s) {
+async function processOne({ file, at }, s) {
   const bitmap = await createImageBitmap(file); // applies EXIF rotation
   try {
     const sw = bitmap.width;
@@ -542,7 +553,7 @@ async function processOne(file, s) {
     if (sw * sh > MAX_PIXELS) throw new Error("This image has too many pixels for the browser to process.");
     const t = targetSize(sw, sh, s);
     if (t.w * t.h > MAX_PIXELS) throw new Error("That output size is too large for the browser.");
-    const canvas = draw(bitmap, sw, sh, t, s);
+    const canvas = draw(bitmap, sw, sh, t, s, at);
     bitmap.close?.(); // free the decoded original before the heavy work
     if (!isNeutral(s.look)) await adjust(canvas, s.look);
     if (s.wm) stampText(canvas, s.wm);
@@ -556,7 +567,7 @@ async function processOne(file, s) {
     if (result.blob.type && result.blob.type !== s.fmt) {
       throw new Error(`Your browser cannot save ${EXT[s.fmt].toUpperCase()} files. Pick another format.`);
     }
-    return { ...result, origW: sw, origH: sh, fmt: s.fmt, palette: pal };
+    return { ...result, origW: sw, origH: sh, fmt: s.fmt, palette: pal, cropped: isCropped(t), settings: s, at };
   } finally {
     bitmap.close?.();
   }
@@ -577,17 +588,23 @@ function assignNames() {
   }
 }
 
-async function run(list) {
+/** Load the picture before it replaces the old one, so the card never blinks. */
+async function ready(url) {
+  const img = new Image();
+  img.src = url;
+  await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
+}
+
+async function run(list, { celebrate = false } = {}) {
   const token = ++runToken;
   const s = readSettings();
   const todo = list.filter((it) => items.includes(it));
-  todo.forEach((it) => {
-    if (it.out?.url) URL.revokeObjectURL(it.out.url);
+  for (const it of todo) {
     it.state = "queued";
-    it.out = null;
     it.error = "";
-  });
-  renderAll();
+    showState(it);
+  }
+  updateSummary();
   statusEl.hidden = false;
   for (let i = 0; i < todo.length; i++) {
     if (token !== runToken) return; // settings changed: a newer run owns the list
@@ -595,28 +612,35 @@ async function run(list) {
     if (!items.includes(it)) continue;
     it.state = "working";
     statusText.textContent = `Processing ${i + 1} of ${todo.length}: ${it.file.name}`;
-    renderItem(it);
+    showState(it);
+    const old = it.out;
     try {
-      const out = await processOne(it.file, s);
+      const out = await processOne(it, s);
       if (token !== runToken) return;
-      it.out = { ...out, url: URL.createObjectURL(out.blob) };
+      out.url = URL.createObjectURL(out.blob);
+      await ready(out.url);
+      if (token !== runToken) return URL.revokeObjectURL(out.url);
+      it.out = out;
       it.origW = out.origW;
       it.origH = out.origH;
       it.state = "done";
     } catch (e) {
       if (token !== runToken) return;
       console.warn("Image Studio:", it.file.name, e);
+      it.out = null;
       it.state = "error";
       it.error = /decode|source image|InvalidState|could not be/i.test(String(e?.message)) || e?.name === "InvalidStateError" ? "This file could not be read as an image." : e.message || "Processing failed.";
     }
     assignNames();
-    renderItem(it);
+    renderItem(it, old);
+    if (old) URL.revokeObjectURL(old.url);
     updateSummary();
     await tick();
   }
   if (token === runToken) {
     statusEl.hidden = true;
     updateSummary();
+    if (celebrate && todo.some((it) => it.state === "done")) burst(byId("dl-all-btn"));
   }
 }
 
@@ -628,26 +652,48 @@ function schedule() {
 }
 
 // ---------- Rendering ----------
-function renderAll() {
-  assignNames();
-  batch.replaceChildren(...items.map((it) => buildItem(it)));
+const itemEl = (it) => batch.querySelector(`[data-id="${it.id}"]`);
+
+const savedPct = (it, out = it.out) => Math.round((1 - out.blob.size / it.file.size) * 100);
+const pctText = (n) => (n > 0 ? `\u2212${n}%` : n < 0 ? `+${-n}%` : "Same size");
+
+/** Swap one card for its new state, keeping keyboard focus and rolling the saving to its new value. */
+function renderItem(it, old = null) {
+  const was = itemEl(it);
+  if (!was) return;
+  const act = was.contains(document.activeElement) ? document.activeElement.dataset.act : "";
+  const li = buildItem(it);
+  was.replaceWith(li);
   icons();
-  drop.classList.toggle("has-files", items.length > 0);
-  updateSummary();
+  if (act) (li.querySelector(`[data-act="${act}"]`) || li.querySelector("button"))?.focus({ preventScroll: true });
+  if (it.state !== "done") return;
+  if (!old) enter($(".im-preview img", li), { y: 0, scale: 0.97, duration: 320 });
+  else if (savedPct(it, old) !== savedPct(it)) {
+    const el = $(".im-saving", li);
+    el.textContent = pctText(savedPct(it, old));
+    roll(el, pctText(savedPct(it)));
+  }
 }
 
-function renderItem(it) {
-  const old = batch.querySelector(`[data-id="${it.id}"]`);
-  if (!old) return renderAll();
-  old.replaceWith(buildItem(it));
-  icons();
+/** Mark a card as waiting or being worked on without taking its picture away. */
+function showState(it) {
+  const li = itemEl(it);
+  if (!li) return;
+  li.classList.toggle("is-stale", it.state !== "done" && !!it.out);
+  li.setAttribute("aria-busy", String(it.state === "queued" || it.state === "working"));
+  if (it.out) {
+    li.querySelectorAll('[data-act="save"], [data-act="compare"]').forEach((b) => (b.disabled = true));
+    return;
+  }
+  $(".im-preview", li).className = "im-preview";
+  $(".im-preview", li).replaceChildren(h("span", { class: "im-state", text: it.state === "working" ? "Processing…" : "Waiting…" }));
 }
 
 function buildItem(it) {
   const li = h("li", { class: "im-item", "data-id": String(it.id) });
   const preview = h("div", { class: "im-preview" + (it.state === "error" ? " error" : "") });
   if (it.state === "done") {
-    preview.append(h("img", { src: it.out.url, alt: `${it.file.name} after processing`, decoding: "async", loading: "lazy" }));
+    preview.append(h("img", { src: it.out.url, alt: `${it.file.name} after processing`, decoding: "async" }));
   } else if (it.state === "error") {
     preview.append(h("span", { class: "im-state", text: it.error }));
   } else {
@@ -655,22 +701,24 @@ function buildItem(it) {
   }
   const stats = h("div", { class: "im-stats" });
   const actions = h("div", { class: "im-actions" });
+  const tool = (act, ic, label, title, fn) =>
+    h("button", { type: "button", class: "im-icon-btn", "data-act": act, "aria-label": label, title, onclick: fn }, icon(ic));
   if (it.state === "done") {
-    const saved = Math.round((1 - it.out.blob.size / it.file.size) * 100);
-    const name = it.out.name;
+    const saved = savedPct(it);
     stats.append(
       h("span", { text: `${it.out.w}×${it.out.h}` }),
       h("span", { text: `${fmtSize(it.file.size)} → ${fmtSize(it.out.blob.size)}` }),
-      saved > 0 ? h("span", { class: "saved", text: `−${saved}%` }) : saved < 0 ? h("span", { class: "grew", text: `+${-saved}%` }) : null,
+      h("span", { class: "im-saving " + (saved > 0 ? "saved" : saved < 0 ? "grew" : ""), text: pctText(saved) }),
     );
     actions.append(
-      h("button", { type: "button", class: "btn btn-sm", "aria-label": `Download ${name}`, onclick: () => download(it.out.blob, name) }, icon("download"), EXT[it.out.fmt].toUpperCase()),
-      h("button", { type: "button", class: "im-icon-btn", "aria-label": `Compare ${it.file.name} with the original`, title: "Compare with original", onclick: () => openCompare(it) }, icon("columns-2")),
+      h("button", { type: "button", class: "btn btn-sm", "data-act": "save", "aria-label": `Download ${it.out.name}`, onclick: () => download(it.out.blob, it.out.name) }, icon("download"), EXT[it.out.fmt].toUpperCase()),
+      ...(it.out.cropped ? [tool("crop", "crop", `Move the crop of ${it.file.name}`, "Move the crop", () => openCrop(it))] : []),
+      tool("compare", "columns-2", `Compare ${it.file.name} with the original`, "Compare with original", () => openCompare(it)),
     );
   } else {
     stats.append(h("span", { text: `${fmtSize(it.file.size)}` }));
   }
-  actions.append(h("button", { type: "button", class: "im-icon-btn", "aria-label": `Remove ${it.file.name}`, title: "Remove", onclick: () => removeItem(it) }, icon("x")));
+  actions.append(tool("remove", "x", `Remove ${it.file.name}`, "Remove", () => removeItem(it)));
   li.append(preview, h("div", { class: "im-name", text: it.file.name, title: it.file.name }), stats);
   if (it.state === "done" && it.out.palette?.length) {
     li.append(
@@ -704,30 +752,48 @@ async function copyText(text) {
 }
 
 function updateSummary() {
-  const done = items.filter((it) => it.state === "done");
+  drop.classList.toggle("has-files", items.length > 0);
+  const known = items.filter((it) => it.out); // includes results that are being redone
+  const busy = items.some((it) => it.state === "queued" || it.state === "working");
+  const done = items.filter((it) => it.state === "done").length;
   summary.hidden = items.length === 0;
-  const before = done.reduce((n, it) => n + it.file.size, 0);
-  const after = done.reduce((n, it) => n + it.out.blob.size, 0);
-  byId("sum-count").textContent = String(done.length);
-  byId("sum-before").textContent = fmtSize(before);
-  byId("sum-after").textContent = fmtSize(after);
+  const before = known.reduce((n, it) => n + it.file.size, 0);
+  const after = known.reduce((n, it) => n + it.out.blob.size, 0);
+  roll(byId("sum-count"), String(known.length));
+  byId("sum-noun").textContent = known.length === 1 ? "image" : "images";
+  roll(byId("sum-before"), fmtSize(before));
+  roll(byId("sum-after"), fmtSize(after));
   const pct = before > 0 ? Math.round((1 - after / before) * 100) : 0;
   const el = byId("sum-saved");
-  el.textContent = pct >= 0 ? `Saved ${pct}%` : `${-pct}% larger`;
+  roll(el, pct >= 0 ? `Saved ${pct}%` : `${-pct}% larger`);
   el.classList.toggle("good", pct > 0);
-  byId("dl-all-btn").disabled = done.length === 0;
-  byId("pdf-btn").disabled = done.length === 0;
-  byId("dl-all-label").textContent = done.length === 1 ? "Download image" : "Download all (ZIP)";
+  byId("sum-bar").style.transform = `scaleX(${before > 0 ? Math.min(1, after / before) : 1})`;
+  byId("sum-note").hidden = busy || pct >= 0;
+  // Saving waits for the whole list, so an old result is never mixed with new ones.
+  byId("dl-all-btn").disabled = !done || busy;
+  byId("pdf-btn").disabled = !done || busy;
+  byId("dl-all-label").textContent = done === 1 && items.length === 1 ? "Download image" : "Download all (ZIP)";
 }
 
 function removeItem(it) {
   if (it.out?.url) URL.revokeObjectURL(it.out.url);
+  const i = items.indexOf(it);
   items = items.filter((x) => x !== it);
   if (!items.length) {
     runToken++; // nothing left to wait for
     statusEl.hidden = true;
   }
-  renderAll();
+  flip(() => batch.children, () => itemEl(it)?.remove(), { key: (li) => li.dataset.id });
+  assignNames();
+  relabel();
+  updateSummary();
+  const next = items[Math.min(i, items.length - 1)];
+  (next ? itemEl(next).querySelector('[data-act="remove"]') : drop).focus({ preventScroll: true });
+}
+
+/** Download names depend on the other files and on the suffix; put the current ones on the buttons. */
+function relabel() {
+  for (const it of items) if (it.state === "done") itemEl(it)?.querySelector('[data-act="save"]')?.setAttribute("aria-label", `Download ${it.out.name}`);
 }
 
 byId("clear-btn").addEventListener("click", () => {
@@ -735,7 +801,9 @@ byId("clear-btn").addEventListener("click", () => {
   items.forEach((it) => it.out?.url && URL.revokeObjectURL(it.out.url));
   items = [];
   statusEl.hidden = true;
-  renderAll();
+  batch.replaceChildren();
+  updateSummary();
+  drop.focus({ preventScroll: true });
 });
 
 byId("dl-all-btn").addEventListener("click", async () => {
@@ -818,23 +886,56 @@ function setReveal() {
   byId("cmp-orig").style.clipPath = `inset(0 ${100 - v}% 0 0)`;
   byId("cmp-divider").style.left = v + "%";
 }
-slider.addEventListener("input", setReveal);
+let stopSweep = () => {};
+slider.addEventListener("input", () => {
+  stopSweep();
+  setReveal();
+});
 
-function openCompare(it) {
-  origUrl = URL.createObjectURL(it.file);
+/** The untouched picture, turned and cropped like the result so the two halves line up. */
+async function originalFor({ file, out }) {
+  const s = out.settings;
+  if (!out.cropped && !s.rotate && !s.flipH && !s.flipV && s.fit !== "pad") return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const t = targetSize(bmp.width, bmp.height, s);
+    const f = Math.min(1, 1600 / Math.max(t.w, t.h)); // plenty for the dialog, and it opens at once
+    const small = { ...t, w: Math.max(1, Math.round(t.w * f)), h: Math.max(1, Math.round(t.h * f)), k: t.k * f, contentW: Math.max(1, Math.round(t.contentW * f)) };
+    const c = draw(bmp, bmp.width, bmp.height, small, s, out.at);
+    bmp.close?.();
+    return (await canvasToBlob(c, s.fmt === "image/jpeg" ? "image/jpeg" : "image/png", 0.95)) || file;
+  } catch (_) {
+    return file;
+  }
+}
+
+async function openCompare(it) {
+  const original = await originalFor(it);
+  if (dialog.open || it.state !== "done") return; // a second click, or new settings meanwhile
+  origUrl = URL.createObjectURL(original);
   byId("cmp-title").textContent = it.file.name;
   byId("cmp-orig").src = origUrl;
   byId("cmp-result").src = it.out.url;
   byId("cmp-info").textContent = `Left: original, ${it.origW}×${it.origH}, ${fmtSize(it.file.size)}. Right: result, ${it.out.w}×${it.out.h}, ${fmtSize(it.out.blob.size)}.`;
-  slider.value = 50;
-  setReveal();
   dialog.showModal();
   slider.focus();
+  // The divider crosses the picture once: that is what the slider does.
+  stopSweep();
+  stopSweep = tween(
+    96,
+    50,
+    (v) => {
+      slider.value = v;
+      setReveal();
+    },
+    { duration: 700 },
+  );
 }
 function closeCompare() {
   if (dialog.open) dialog.close();
 }
 dialog.addEventListener("close", () => {
+  stopSweep();
   if (origUrl) URL.revokeObjectURL(origUrl);
   origUrl = "";
   byId("cmp-orig").removeAttribute("src");
@@ -842,6 +943,101 @@ dialog.addEventListener("close", () => {
 byId("cmp-close").addEventListener("click", closeCompare);
 dialog.addEventListener("click", (e) => {
   if (e.target === dialog) closeCompare(); // click on the backdrop
+});
+
+// ---------- Crop position ----------
+const cropDialog = byId("crop-dialog");
+const cropStage = byId("crop-stage");
+const cropFrame = byId("crop-frame");
+let cropping = null; // { it, t, at } while the dialog is open
+
+function placeFrame() {
+  const { t, at } = cropping;
+  cropFrame.style.width = `${(t.cw / t.rw) * 100}%`;
+  cropFrame.style.height = `${(t.ch / t.rh) * 100}%`;
+  cropFrame.style.left = `${at.x * (1 - t.cw / t.rw) * 100}%`;
+  cropFrame.style.top = `${at.y * (1 - t.ch / t.rh) * 100}%`;
+  const say = (v, a, b) => (Math.abs(v - 0.5) < 0.005 ? "centred" : v < 0.5 ? `${Math.round((0.5 - v) * 200)}% towards the ${a}` : `${Math.round((v - 0.5) * 200)}% towards the ${b}`);
+  const wide = t.rw - t.cw > 0.5;
+  cropFrame.setAttribute("aria-valuenow", String(Math.round((wide ? at.x : at.y) * 100)));
+  cropFrame.setAttribute("aria-valuetext", wide ? say(at.x, "left", "right") : say(at.y, "top", "bottom"));
+  cropFrame.setAttribute("aria-orientation", wide ? "horizontal" : "vertical");
+}
+
+async function openCrop(it) {
+  const s = readSettings();
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(it.file);
+  } catch (_) {
+    return notify("This image could not be opened.", "error");
+  }
+  const t = targetSize(bitmap.width, bitmap.height, s);
+  // The whole picture as it will be turned and flipped, small enough to move around in.
+  const whole = { ...s, fit: "shrink", ratio: 0, pct: 1, maxW: 1000, maxH: 1000 };
+  const view = draw(bitmap, bitmap.width, bitmap.height, targetSize(bitmap.width, bitmap.height, whole), whole);
+  bitmap.close?.();
+  view.setAttribute("role", "img");
+  view.setAttribute("aria-label", it.file.name);
+  cropStage.querySelector("canvas")?.remove();
+  cropStage.prepend(view);
+  cropping = { it, t, at: { ...it.at } };
+  byId("crop-title").textContent = it.file.name;
+  placeFrame();
+  cropDialog.showModal();
+  cropFrame.focus();
+}
+
+function moveCrop(dx, dy) {
+  // dx and dy are fractions of the whole picture; turn them into fractions of the room to move.
+  const { t, at } = cropping;
+  const go = (v, d, room) => (room > 0.001 ? Math.min(1, Math.max(0, v + d / room)) : v);
+  cropping.at = { x: go(at.x, dx, 1 - t.cw / t.rw), y: go(at.y, dy, 1 - t.ch / t.rh) };
+  placeFrame();
+}
+cropStage.addEventListener("pointerdown", (e) => {
+  if (e.button) return;
+  e.preventDefault();
+  cropFrame.focus();
+  cropStage.setPointerCapture(e.pointerId);
+  const box = cropStage.getBoundingClientRect();
+  let { clientX: x, clientY: y } = e;
+  const move = (m) => {
+    moveCrop((m.clientX - x) / box.width, (m.clientY - y) / box.height);
+    ({ clientX: x, clientY: y } = m);
+  };
+  cropStage.addEventListener("pointermove", move);
+  for (const end of ["pointerup", "pointercancel"]) cropStage.addEventListener(end, () => cropStage.removeEventListener("pointermove", move), { once: true });
+});
+cropFrame.addEventListener("keydown", (e) => {
+  const d = e.shiftKey ? 0.1 : 0.02;
+  const step = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  moveCrop(...step);
+});
+byId("crop-centre").addEventListener("click", () => {
+  const from = cropping.at;
+  tween(0, 1, (p) => {
+    if (!cropping) return;
+    cropping.at = { x: from.x + (0.5 - from.x) * p, y: from.y + (0.5 - from.y) * p };
+    placeFrame();
+  }, { duration: 260 });
+});
+byId("crop-apply").addEventListener("click", () => {
+  const { it, at } = cropping;
+  it.at = at;
+  cropDialog.close();
+  // This picture, plus anything an earlier run had not finished.
+  if (items.includes(it)) run(items.filter((x) => x === it || x.state === "queued" || x.state === "working"));
+});
+for (const id of ["crop-cancel", "crop-x"]) byId(id).addEventListener("click", () => cropDialog.close());
+cropDialog.addEventListener("click", (e) => {
+  if (e.target === cropDialog) cropDialog.close();
+});
+cropDialog.addEventListener("close", () => {
+  cropping = null;
+  cropStage.querySelector("canvas")?.remove();
 });
 
 // ---------- Wiring ----------
@@ -916,7 +1112,8 @@ LOOK_IDS.forEach((id) =>
 suffix.addEventListener("input", () => {
   syncControls();
   saveSettings();
-  renderAll();
+  assignNames();
+  relabel();
 });
 preset.addEventListener("change", () => {
   if (preset.value === "custom") return;

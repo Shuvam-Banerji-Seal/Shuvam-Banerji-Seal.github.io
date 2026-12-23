@@ -32,6 +32,7 @@ import {
   listRow,
   areaCappedScale,
 } from "./core.js";
+import { enter, flip } from "../motion-kit.js";
 
 // ======================================================================
 // PDF to images
@@ -139,6 +140,7 @@ export function initToImages() {
     );
     grid.append(li);
     icons();
+    enter(li, { y: 10, scale: 0.95, duration: 300 });
   }
 
   runBtn.addEventListener("click", () => {
@@ -318,14 +320,15 @@ export function initImagesToPdf() {
   function drop(i) {
     URL.revokeObjectURL(items[i].url);
     items.splice(i, 1);
-    render();
+    render({ i: Math.min(i, items.length - 1), act: "remove" });
   }
 
-  function render(focus) {
+  function buildRows() {
     list.replaceChildren(
       ...items.map((it, i) => {
         const thumb = h("img", { class: "ps-row-thumb", src: it.url, alt: "", decoding: "async" });
         return listRow({
+          id: it.id,
           index: i,
           count: items.length,
           name: it.file.name,
@@ -343,13 +346,20 @@ export function initImagesToPdf() {
         });
       }),
     );
+    icons();
+  }
+
+  function render(focus) {
+    flip(() => list.children, buildRows, { key: (li) => li.dataset.id, duration: 360 });
     foot.hidden = items.length === 0;
     byId("i2p-count").textContent = plural(items.length, "image");
     runBtn.disabled = items.length === 0 || job.busy;
     result.hidden = true;
     zone.setHasFile(items.length > 0);
-    icons();
-    if (focus) list.children[focus.i]?.querySelector(`[data-act="${focus.act}"]:not(:disabled)`)?.focus();
+    if (focus) {
+      const row = list.children[focus.i];
+      (row?.querySelector(`[data-act="${focus.act}"]:not(:disabled)`) || row?.querySelector("button:not(:disabled)") || byId("i2p-drop")).focus();
+    }
   }
   enableRowDnD(list, (a, b) => {
     moveItem(items, a, b);

@@ -134,7 +134,15 @@ body.wp-body > footer {
   margin-top: 0.5rem;
 }
 
+.wp-new svg {
+  width: 16px;
+  height: 16px;
+}
+
 .wp-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   min-height: 36px;
   padding: 0.35rem 0.75rem;
 }
@@ -204,6 +212,13 @@ body.wp-body > footer {
   opacity: 1;
 }
 
+/* No hover on a touch screen, so the button must not be invisible there. */
+@media (hover: none) {
+  .wp-doc-del {
+    opacity: 1;
+  }
+}
+
 .wp-outline li button {
   width: 100%;
   padding: 0.25rem 0.5rem;
@@ -255,9 +270,6 @@ body.wp-body > footer {
 }
 
 a.wp-tb-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   color: var(--ink);
   text-decoration: none;
 }
@@ -305,6 +317,8 @@ a.wp-tb-btn {
 }
 
 .wp-save-state.is-bad {
+  flex: 0 1 auto;
+  max-width: 34rem;
   color: var(--oxygen-text);
   font-weight: 700;
 }
@@ -341,6 +355,8 @@ a.wp-tb-btn {
   left: 0;
   z-index: 40;
   display: grid;
+  max-height: calc(100vh - 8rem);
+  overflow: auto;
   min-width: 17rem;
   padding: 0.35rem;
   border: 1px solid var(--rule-strong);
@@ -436,15 +452,24 @@ a.wp-tb-btn {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  gap: 2px 14px;
   margin: 0.25rem 0.6rem 0;
   padding: 0.3rem 0.45rem;
-  border-radius: 999px;
+  border-radius: var(--r-m);
   background: var(--surface-2);
+}
+
+/* Tools that belong together stay on one line when the toolbar wraps. */
+.wp-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
 }
 
 .wp-tb-btn {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 32px;
@@ -476,13 +501,6 @@ a.wp-tb-btn {
 .wp-menu-btn:focus-visible {
   outline: 2px solid var(--nitrogen);
   outline-offset: 1px;
-}
-
-.wp-sep {
-  width: 1px;
-  height: 22px;
-  margin: 0 4px;
-  background: var(--rule-strong);
 }
 
 .wp-select {
@@ -657,15 +675,19 @@ a.wp-tb-btn {
 /* A thin line where each printed page would end: the content area of
    one printed page is the page height less the top and bottom margins. */
 .wp-paper.has-guides {
-  background-image: linear-gradient( /* data */
-    to bottom,
-    transparent calc(100% - 1px),
-    var(--rule-strong) calc(100% - 1px)
-  );
+  /* The empty second layer is there for the paper colour: background-color is
+     clipped like the last layer, so it must cover the margins too. */
+  background-image:
+    linear-gradient( /* data */
+      to bottom,
+      transparent calc(100% - 1px),
+      var(--rule-strong) calc(100% - 1px)
+    ),
+    none;
   background-size: 100% calc(var(--wp-page-h) - 2 * var(--wp-margin));
   background-repeat: repeat-y;
   background-position: 0 var(--wp-margin);
-  background-clip: content-box;
+  background-clip: content-box, border-box;
   background-origin: border-box;
 }
 
@@ -836,9 +858,15 @@ a.wp-tb-btn {
   transform: translateX(-50%);
 }
 
-.wp-paper .wp-find-hit {
-  background: #fce8b2;
+/* Find matches, painted with the CSS highlight API so the text is untouched. */
+::highlight(wp-find) {
+  background-color: #fce8b2;
   color: #1f1f1f;
+}
+::highlight(wp-find-current) {
+  background-color: var(--sulfur);
+  color: #1f1f1f;
+  text-decoration: underline 2px;
 }
 
 .wp-statusbar {
@@ -890,12 +918,73 @@ a.wp-tb-btn {
   font-size: 0.9rem;
   transform: translateX(-50%);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.2s ease;
 }
 
 .wp-toast.is-on {
   opacity: 1;
+  visibility: visible;
+}
+
+.wp-toast.has-action {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  pointer-events: auto;
+}
+
+.wp-toast button {
+  flex: none;
+  min-height: 40px;
+  margin: -0.35rem -0.4rem -0.35rem 0;
+  padding: 0 0.8rem;
+  border: 1px solid currentColor;
+  border-radius: var(--r-m);
+  background: none;
+  color: inherit;
+  font: 600 0.9rem/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+.wp-toast button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Menus, bars and messages open towards the text they act on. */
+@media (prefers-reduced-motion: no-preference) {
+  .wp-toast {
+    transform: translate(-50%, 10px);
+    transition:
+      opacity 0.2s ease,
+      transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+      visibility 0.2s;
+  }
+  .wp-toast.is-on {
+    transform: translate(-50%, 0);
+  }
+  .wp-menu-list:not([hidden]) {
+    animation: wp-open 0.16s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .wp-context:not([hidden]),
+  .wp-find:not([hidden]) {
+    animation: wp-open 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .wp-dialog[open] {
+    animation: wp-open 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+:root[data-motion="off"] :is(.wp-menu-list, .wp-context, .wp-find, .wp-dialog) {
+  animation: none;
+}
+
+@keyframes wp-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 
 /* Narrow screens: the documents list slides in over the editor, the
@@ -903,6 +992,9 @@ a.wp-tb-btn {
 @media (max-width: 960px) {
   .wp-app {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .wp-main {
+    padding: 0;
   }
   .wp-side {
     position: fixed;
@@ -930,16 +1022,44 @@ a.wp-tb-btn {
     display: block;
     background: rgba(10, 14, 12, 0.45);
   }
-  .wp-home,
-  .wp-save-state {
+  a.wp-home,
+  .wp-save-state:not(.is-bad) {
     display: none;
+  }
+  /* "Not saved" must never be hidden: it gets a line of its own. */
+  .wp-titlebar {
+    flex-wrap: wrap;
+  }
+  .wp-title {
+    flex-basis: 6rem;
+  }
+  .wp-save-state.is-bad {
+    order: 1;
+    flex: 1 0 100%;
+    padding: 0 0.5rem 0.3rem;
   }
   .wp-title {
     font-size: 1rem;
   }
   .wp-menubar {
+    position: relative;
     flex-wrap: nowrap;
     padding: 0.1rem 0.4rem;
+  }
+  /* Menus hang from the bar, not from their button, so none runs off the side. */
+  .wp-menu {
+    position: static;
+  }
+  .wp-menu-list {
+    right: 0.4rem;
+    left: 0.4rem;
+    min-width: 0;
+    max-width: 26rem;
+  }
+  .wp-find input[type="search"],
+  .wp-find input[type="text"] {
+    flex: 1 1 9rem;
+    width: auto;
   }
   .wp-toolbar {
     flex-wrap: nowrap;
@@ -948,8 +1068,18 @@ a.wp-tb-btn {
     border-radius: var(--r-m);
     scrollbar-width: thin;
   }
-  .wp-toolbar > * {
-    flex: none;
+  /* What a thumb needs most comes first; print and zoom sit at the far end. */
+  .wp-group--marks {
+    order: 1;
+  }
+  .wp-group--lists {
+    order: 2;
+  }
+  .wp-group--type {
+    order: 3;
+  }
+  .wp-group:is(.wp-group--insert, .wp-group--align, .wp-group--zoom) {
+    order: 4;
   }
   .wp-canvas {
     padding: 0.5rem 0.4rem 2rem;
@@ -961,6 +1091,7 @@ a.wp-tb-btn {
   }
   .wp-paper.has-guides {
     background-image: none;
+    background-clip: border-box;
   }
   .wp-statusbar {
     padding: 0.35rem 0.6rem;
@@ -1057,7 +1188,10 @@ a.wp-tb-btn {
   #wp-editor tr {
     break-inside: avoid;
   }
-  #wp-editor .wp-find-hit {
-    background: none;
+  ::highlight(wp-find),
+  ::highlight(wp-find-current) {
+    background-color: transparent;
+    color: inherit;
+    text-decoration: none;
   }
 }

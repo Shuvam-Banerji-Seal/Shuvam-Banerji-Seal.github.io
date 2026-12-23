@@ -2,12 +2,14 @@
  * reader.js: the e-reader on pages/reader.html.
  *
  * Books are listed in BOOKS below (chapters are Markdown files under
- * /books/all_books/). Any Markdown file can also be opened from disk or
- * dropped onto the page. Everything is client-side: reading position,
+ * /books/all_books/). An EPUB, Markdown or text file can also be opened from
+ * disk or dropped onto the page. Everything is client-side: reading position,
  * bookmarks and text settings are kept in localStorage.
  *
  * Window API kept from the earlier version: window.eReader.navigateChapter(n).
  */
+
+import { enter, flash, flip, roll, shake } from "./motion-kit.js";
 
 /* ---------- Library ---------- */
 
@@ -81,6 +83,9 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const WORDS_PER_MIN = 220;
+/** "Chapter 3: The river", or just the title where chapters carry no number of ours (EPUB). */
+const chapterName = (c) => (c.number ? `Chapter ${c.number}: ${c.title}` : c.title);
+const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 const store = {
   read(key, fallback) {
@@ -158,13 +163,207 @@ function stripLeadingTitle(md, chapter) {
   while (i < lines.length && !lines[i].trim()) i++;
   const h1 = /^#\s+(.+?)\s*#*\s*$/.exec(lines[i] || "");
   if (!h1) return md;
-  const norm = (x) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   if (norm(h1[1]) !== norm(chapter.title) && norm(h1[1]) !== `chapter ${chapter.number}`) return md;
   i++;
   while (i < lines.length && !lines[i].trim()) i++;
   const h2 = /^##\s+(.+?)\s*#*\s*$/.exec(lines[i] || "");
   if (h2 && norm(h2[1]) === `chapter ${chapter.number}`) i++;
   return lines.slice(i).join("\n");
+}
+
+/* ---------- EPUB: a ZIP of XHTML files ---------- */
+
+const MAX_UNPACKED = 400 * 1024 * 1024;
+
+/** List a ZIP file. Returns name -> function that unpacks that entry to bytes. */
+async function openZip(file) {
+  const buf = await file.arrayBuffer();
+  const v = new DataView(buf);
+  let end = buf.byteLength - 22;
+  const stop = Math.max(0, end - 65535);
+  while (end >= stop && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < stop || end < 0) throw new Error("it is not a valid EPUB file");
+  const entries = new Map();
+  const count = v.getUint16(end + 10, true);
+  let p = v.getUint32(end + 16, true);
+  let total = 0;
+  for (let i = 0; i < count; i++) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error("its file list is damaged");
+    const method = v.getUint16(p + 10, true);
+    const packed = v.getUint32(p + 20, true);
+    total += v.getUint32(p + 24, true);
+    const nameLen = v.getUint16(p + 28, true);
+    const at = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nameLen));
+    entries.set(name, async () => {
+      const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+      const data = new Uint8Array(buf, from, packed);
+      if (method === 0) return data;
+      if (method !== 8) throw new Error("it is packed in a way browsers cannot read");
+      const out = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return new Uint8Array(await new Response(out).arrayBuffer());
+    });
+    p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  if (total > MAX_UNPACKED) throw new Error("it is too large to open here");
+  return entries;
+}
+
+const parseXml = (text, type = "application/xml") => new DOMParser().parseFromString(text, type);
+const byName = (node, name) => Array.from(node.getElementsByTagNameNS("*", name));
+/** Path of `href` as seen from the file `from`, both inside the EPUB. */
+function resolvePath(from, href) {
+  try {
+    const u = new URL(href, `epub:///${from.split("/").map(encodeURIComponent).join("/")}`);
+    return { path: decodeURIComponent(u.pathname.replace(/^\/+/, "")), hash: decodeURIComponent(u.hash.slice(1)), outside: u.protocol !== "epub:" };
+  } catch (_) {
+    return { path: "", hash: "", outside: true }; // not an address at all
+  }
+}
+
+/** Parse XHTML strictly, and forgivingly if that fails. Nothing in the result runs or loads. */
+function parseXhtml(src) {
+  const doc = parseXml(src, "application/xhtml+xml");
+  if (doc.body && !doc.querySelector("parsererror")) return doc;
+  // HTML does not know <a id="x"/>: it would leave the element open.
+  return parseXml(src.replace(/<([a-z][\w:-]*)((?:\s[^<>]*)?)\/>/gi, (m, t, rest) => (/^(area|br|col|hr|img|input|link|meta|image|path|rect|circle|line|use)$/i.test(t) ? m : `<${t}${rest}></${t}>`)), "text/html");
+}
+
+async function readEpub(file) {
+  if (typeof DecompressionStream === "undefined") throw new Error("this browser is too old to unpack EPUB files");
+  const zip = await openZip(file);
+  const bytes = (path) => {
+    const get = zip.get(path);
+    if (!get) throw new Error(`${path} is missing from the file`);
+    return get();
+  };
+  const text = async (path) => new TextDecoder().decode(await bytes(path));
+
+  const root = byName(parseXml(await text("META-INF/container.xml")), "rootfile")[0]?.getAttribute("full-path");
+  if (!root) throw new Error("it does not say where its book is");
+  const opf = parseXml(await text(root));
+  const manifest = new Map();
+  for (const it of byName(opf, "item"))
+    manifest.set(it.getAttribute("id"), {
+      path: resolvePath(root, it.getAttribute("href") || "").path,
+      type: it.getAttribute("media-type") || "",
+      props: it.getAttribute("properties") || "",
+    });
+  const spineEl = byName(opf, "spine")[0];
+  const spine = byName(opf, "itemref")
+    .filter((x) => x.getAttribute("linear") !== "no")
+    .map((x) => manifest.get(x.getAttribute("idref"))?.path)
+    .filter((x) => x && zip.has(x));
+  if (!spine.length) throw new Error("it has no chapters");
+  if (zip.has("META-INF/encryption.xml")) {
+    const locked = byName(parseXml(await text("META-INF/encryption.xml")), "CipherReference").map((x) => decodeURIComponent(x.getAttribute("URI") || ""));
+    if (spine.some((x) => locked.includes(x))) throw new Error("it is copy protected, so only the shop's own app can read it");
+  }
+
+  // Chapter titles come from the navigation document (EPUB 3) or the NCX (EPUB 2).
+  const titles = new Map();
+  const addTitle = (from, href, label) => {
+    const { path } = resolvePath(from, href);
+    const t = label.replace(/\s+/g, " ").trim();
+    if (t && spine.includes(path) && !titles.has(path)) titles.set(path, t);
+  };
+  const items = [...manifest.values()];
+  const nav = items.find((x) => /\bnav\b/.test(x.props));
+  const ncx = manifest.get(spineEl?.getAttribute("toc")) || items.find((x) => x.type === "application/x-dtbncx+xml");
+  try {
+    if (nav && zip.has(nav.path)) {
+      const doc = parseXhtml(await text(nav.path));
+      const toc = [...doc.querySelectorAll("nav")].find((n) => /\btoc\b/.test(n.getAttribute("epub:type") || "")) || doc.querySelector("nav");
+      toc?.querySelectorAll("a[href]").forEach((a) => addTitle(nav.path, a.getAttribute("href"), a.textContent));
+    }
+    if (!titles.size && ncx && zip.has(ncx.path)) {
+      for (const pt of byName(parseXml(await text(ncx.path)), "navPoint"))
+        addTitle(ncx.path, byName(pt, "content")[0]?.getAttribute("src") || "", byName(pt, "text")[0]?.textContent || "");
+    }
+  } catch (_) {
+    /* without a list of contents the sections are numbered */
+  }
+
+  // A chapter is often cut into several files; the ones the contents do not name belong to the one before.
+  const chapters = [];
+  spine.forEach((path, i) => {
+    const t = titles.get(path);
+    if (t || !titles.size || !chapters.length) chapters.push({ title: t || (titles.size ? "Front matter" : `Section ${i + 1}`), files: [path] });
+    else chapters.at(-1).files.push(path);
+  });
+  const chapterOf = new Map(chapters.flatMap((c, i) => c.files.map((f) => [f, i])));
+
+  const pictures = new Map(); // path -> object URL, made when a chapter first shows it
+  const picture = async (path) => {
+    if (!pictures.has(path)) {
+      const type = items.find((x) => x.path === path)?.type || "";
+      pictures.set(path, URL.createObjectURL(new Blob([await bytes(path)], { type })));
+    }
+    return pictures.get(path);
+  };
+  for (const c of chapters) c.load = async () => (await Promise.all(c.files.map((f) => epubPage(f, { text, picture, spine, chapterOf })))).join("\n");
+
+  const meta = (name) => byName(opf, name)[0]?.textContent.trim() || "";
+  return { title: meta("title") || file.name.replace(/\.[^.]+$/, ""), author: meta("creator"), chapters };
+}
+
+/**
+ * A book must not be able to call home: opening it would tell a server who is
+ * reading and when. Only pictures from inside the book stay (as blob: URLs);
+ * sound and video give way to the text the book has for readers without them.
+ */
+function keepOffline(body) {
+  body.querySelectorAll("video, audio").forEach((m) => {
+    m.querySelectorAll("source, track").forEach((s) => s.remove());
+    m.replaceWith(...m.childNodes);
+  });
+  const inside = /^\s*(blob:|data:image\/|#)/i;
+  for (const el of body.querySelectorAll("*")) {
+    for (const a of [...el.attributes]) {
+      const loads = /^(src|srcset|poster|data|background|ping)$/i.test(a.name) || (/^(xlink:)?href$/i.test(a.name) && el.tagName !== "A");
+      if ((loads && !inside.test(a.value)) || /url\((?!\s*["']?#)/i.test(a.value)) el.removeAttribute(a.name);
+    }
+  }
+}
+
+/** One XHTML file of an EPUB as clean HTML: the book's own text and pictures, in the reader's type and colours. */
+async function epubPage(path, { text, picture, spine, chapterOf }) {
+  const { body } = document.implementation.createHTMLDocument("");
+  body.append(...[...parseXhtml(await text(path)).body.childNodes].map((n) => body.ownerDocument.importNode(n, true)));
+  const name = (file, id) => `e${spine.indexOf(file)}-${id}`;
+  // Covers are usually an <image> inside an <svg>.
+  for (const im of body.querySelectorAll("svg image")) {
+    const img = body.ownerDocument.createElement("img");
+    img.setAttribute("src", im.getAttribute("href") || im.getAttribute("xlink:href") || "");
+    im.closest("svg").replaceWith(img);
+  }
+  for (const img of body.querySelectorAll("img")) {
+    const from = resolvePath(path, img.getAttribute("src") || "");
+    img.removeAttribute("srcset");
+    if (!img.hasAttribute("alt")) img.setAttribute("alt", "");
+    try {
+      if (from.outside) throw new Error("not in the book");
+      img.setAttribute("src", await picture(from.path));
+    } catch (_) {
+      img.replaceWith(img.alt); // missing picture: keep its description
+    }
+  }
+  for (const a of body.querySelectorAll("a[href]")) {
+    const to = resolvePath(path, a.getAttribute("href"));
+    if (to.outside) continue;
+    if (!chapterOf.has(to.path)) {
+      a.removeAttribute("href");
+      continue;
+    }
+    a.setAttribute("href", `#${to.hash ? name(to.path, to.hash) : `e${spine.indexOf(to.path)}`}`);
+    a.dataset.chapter = String(chapterOf.get(to.path));
+  }
+  for (const el of body.querySelectorAll("*")) {
+    for (const attr of ["style", "class", "color", "bgcolor", "face", "align", "background"]) el.removeAttribute(attr);
+    if (el.id) el.id = name(path, el.id);
+  }
+  keepOffline(body);
+  return `<section id="e${spine.indexOf(path)}">${sanitize(body.innerHTML)}</section>`;
 }
 
 const slug = (s) =>
@@ -188,13 +387,31 @@ if (!LEADING[settings.leading]) settings.leading = DEFAULTS.leading;
 if (!MEASURE[settings.measure]) settings.measure = DEFAULTS.measure;
 if (!FONT[settings.font]) settings.font = DEFAULTS.font;
 
+/** Go to a link's target inside the open chapter and show which line it was. */
+function goAnchor(id, behavior) {
+  const spot = document.getElementById(id);
+  if (!spot) return false;
+  R.userMoved = true; // the link says where to be; do not settle back to the saved place
+  spot.scrollIntoView({ block: "start", behavior });
+  if (spot.tagName !== "SECTION") flash(spot.closest("p, li, aside, h1, h2, h3, h4") || spot);
+  return true;
+}
+
+/** Run a change that alters the height of the text, keeping the line at the top of the window where it is. */
+function keepPlace(change) {
+  const line = $("#chapter-body")?.getBoundingClientRect().top < 90 && topBlock();
+  const y = line ? line.getBoundingClientRect().top : 0;
+  change();
+  if (line) scrollBy({ top: line.getBoundingClientRect().top - y, behavior: "instant" });
+}
+
 function applySettings(persist = true) {
   const el = $("#reader-content");
   el.style.setProperty("--font-size", `${settings.size}px`);
   el.style.setProperty("--leading", LEADING[settings.leading]);
   el.style.setProperty("--measure", MEASURE[settings.measure]);
   el.style.setProperty("--reading-font", FONT[settings.font]);
-  $("#font-size-display").textContent = `${settings.size}px`;
+  roll($("#font-size-display"), `${settings.size}px`);
   $$("[data-setting]").forEach((b) => b.setAttribute("aria-pressed", String(settings[b.dataset.setting] === b.dataset.value)));
   if (persist) store.write(SETTINGS_KEY, settings);
   // Heights change with text settings; keep the bar and the place honest.
@@ -203,7 +420,7 @@ function applySettings(persist = true) {
 
 function changeFontSize(delta) {
   settings.size = clamp(settings.size + delta, 14, 30);
-  applySettings();
+  keepPlace(applySettings);
 }
 
 /* ---------- Saved reading state ---------- */
@@ -265,9 +482,14 @@ function showStart() {
     last && last.chapters[saved.last.chapter]
       ? `<li><button type="button" data-book="${esc(last.id)}" data-chapter="${saved.last.chapter}">
            <span class="start-title">Continue reading</span>
-           <small>${esc(last.title)}, chapter ${last.chapters[saved.last.chapter].number}: ${esc(last.chapters[saved.last.chapter].title)}</small>
+           <small>${esc(last.title)}, ${esc(chapterName(last.chapters[saved.last.chapter]))}</small>
          </button></li>`
       : "";
+  // A file from this device is not kept, but the place in it is.
+  const gone = !last && /^local:(.+):\d+$/.exec(saved.last?.book || "");
+  const again = gone
+    ? `<p class="start-hint">You were reading ${esc(gone[1])}. <button type="button" class="start-open" data-open>Open the file again</button> to go on where you stopped.</p>`
+    : "";
   const list = R.books
     .map(
       (b) => `<li><button type="button" data-book="${esc(b.id)}" data-chapter="0">
@@ -278,7 +500,8 @@ function showStart() {
     .join("");
   els.content.innerHTML = `<div class="start">
     <h2>Choose something to read</h2>
-    <p>Pick a book below or above, or open a Markdown file from your computer, or drop one here. Maths and code are rendered. The reader remembers where you stopped, and keeps your bookmarks and text settings in this browser.</p>
+    <p>Pick a book below or above, or open an EPUB, Markdown or text file from your computer, or drop one here. Maths and code are rendered. The reader remembers where you stopped, and keeps your bookmarks and text settings in this browser.</p>
+    ${again}
     <ul class="start-list">${resume}${list}</ul>
     <p class="start-hint">Keys: [ and ] change chapter, f finds, b bookmarks, c shows or hides contents, + and - change the text size.</p>
   </div>`;
@@ -302,7 +525,7 @@ function populateBooks() {
 function populateChapters() {
   const sel = els.chapterSelect;
   sel.innerHTML = R.book.chapters
-    .map((c, i) => `<option value="${i}">Chapter ${c.number}: ${esc(c.title)}</option>`)
+    .map((c, i) => `<option value="${i}">${esc(chapterName(c))}</option>`)
     .join("");
   sel.disabled = false;
   sel.value = String(R.index);
@@ -326,10 +549,24 @@ async function openBook(bookId, chapterIndex = 0, opts = {}) {
   await openChapter(chapterIndex, opts);
 }
 
-async function openChapter(index, { ratio = null } = {}) {
+/** The chapter of a book that was read last, from the saved places. */
+function lastChapter(book) {
+  if (saved.last && saved.last.book === book.id && book.chapters[saved.last.chapter]) return saved.last.chapter;
+  let best = 0;
+  let t = 0;
+  book.chapters.forEach((_, i) => {
+    const e = saved.progress[`${book.id}#${i}`];
+    if (e && e.t > t) [best, t] = [i, e.t];
+  });
+  return best;
+}
+
+async function openChapter(index, { ratio = null, anchor = "" } = {}) {
   const book = R.book;
   if (!book || index < 0 || index >= book.chapters.length) return;
   const token = ++R.token;
+  const from = els.layout.dataset.doc === "open" && R.shown === book.id ? R.index : index;
+  R.shown = book.id;
   R.index = index;
   const chapter = book.chapters[index];
   populateChapters();
@@ -340,9 +577,11 @@ async function openChapter(index, { ratio = null } = {}) {
   els.content.innerHTML = '<div class="reader-status-msg">Loading chapter&hellip;</div>';
   els.content.setAttribute("aria-busy", "true");
 
-  let markdown;
+  let markdown = "";
+  let html = "";
   try {
-    markdown = await getMarkdown(chapter);
+    if (chapter.load) html = await chapter.load();
+    else markdown = await getMarkdown(chapter);
   } catch (err) {
     if (token !== R.token) return;
     els.content.removeAttribute("aria-busy");
@@ -354,16 +593,31 @@ async function openChapter(index, { ratio = null } = {}) {
   }
   if (token !== R.token) return; // another chapter was chosen meanwhile
 
-  const body = renderMarkdown(stripLeadingTitle(markdown, chapter));
-  const words = (markdown.match(/\S+/g) || []).length;
+  let body;
+  let words;
+  if (chapter.load) {
+    const page = parseXml(html, "text/html").body;
+    // The heading above already shows the title.
+    const first = page.querySelector("h1, h2, h3");
+    if (first && norm(first.textContent) === norm(chapter.title) && !first.querySelector("img")) first.remove();
+    body = page.innerHTML;
+    words = (page.textContent.match(/\S+/g) || []).length;
+  } else {
+    body = renderMarkdown(stripLeadingTitle(markdown, chapter));
+    words = (markdown.match(/\S+/g) || []).length;
+  }
   R.words = words;
   const minutes = Math.max(1, Math.round(words / WORDS_PER_MIN));
   const last = index === book.chapters.length - 1;
   els.content.innerHTML = `<div class="chapter-content">
       <div class="chapter-header">
         <p class="chapter-book">${esc(book.title)}${book.author ? ` by ${esc(book.author)}` : ""}</p>
-        <h1 class="chapter-title-main">Chapter ${chapter.number}</h1>
-        <h2 class="chapter-subtitle">${esc(chapter.title)}</h2>
+        ${
+          chapter.number
+            ? `<h1 class="chapter-title-main">Chapter ${chapter.number}</h1>
+        <h2 class="chapter-subtitle">${esc(chapter.title)}</h2>`
+            : `<h1 class="chapter-title-main">${esc(chapter.title)}</h1>`
+        }
         <p class="chapter-meta">${words.toLocaleString()} words, about ${minutes} min</p>
       </div>
       <div class="chapter-body" id="chapter-body">${body}</div>
@@ -378,7 +632,7 @@ async function openChapter(index, { ratio = null } = {}) {
     </div>`;
   els.content.removeAttribute("aria-busy");
 
-  if (window.renderMathInElement) {
+  if (window.renderMathInElement && !chapter.load) {
     window.renderMathInElement(els.content, {
       delimiters: [
         { left: "$$", right: "$$", display: true },
@@ -396,7 +650,12 @@ async function openChapter(index, { ratio = null } = {}) {
   const savedPos = saved.progress[progressKey()];
   const target = ratio != null ? ratio : savedPos && !savedPos.done ? savedPos.r : 0;
   R.userMoved = false;
-  if (target > 0.005 || !R.firstLoad) placeAt(target, ratio == null && target > 0.005);
+  if (anchor && goAnchor(anchor, "instant")) {
+    /* already there */
+  } else if (target > 0.005 || !R.firstLoad) placeAt(target, ratio == null && target > 0.005);
+  // The next chapter comes in from the right, the previous one from the left.
+  if (index !== from) enter($(".chapter-content", els.content), { x: index > from ? 36 : -36, y: 0, duration: 320 });
+  else if (target <= 0.005) enter($$(".chapter-header, #chapter-body > *", els.content).slice(0, 12), { y: 10, stagger: 24, duration: 300 });
   R.firstLoad = false;
   // Fonts and maths can change heights after first paint; correct once if the reader has not moved.
   const settle = () => {
@@ -500,6 +759,7 @@ function buildToc() {
     h.id = id;
     return { id, el: h, text: h.textContent.trim(), level: h.tagName === "H3" ? 3 : 2 };
   });
+  delete els.toc.dataset.current;
   els.toc.innerHTML = tocItems.length
     ? tocItems
         .map((t) => `<li class="toc-${t.level}"><a href="#${esc(t.id)}">${esc(t.text)}</a></li>`)
@@ -514,11 +774,20 @@ function updateTocCurrent() {
     if (t.el.getBoundingClientRect().top <= 110) current = t;
     else break;
   }
+  if (current?.id === els.toc.dataset.current && els.toc.dataset.current) return;
+  els.toc.dataset.current = current?.id || "";
+  let mark = null;
   $$("a", els.toc).forEach((a) => {
     const on = current && a.getAttribute("href") === `#${current.id}`;
-    if (on) a.setAttribute("aria-current", "location");
-    else a.removeAttribute("aria-current");
+    if (on) {
+      a.setAttribute("aria-current", "location");
+      mark = a;
+    } else a.removeAttribute("aria-current");
   });
+  // One marker slides along the list as you read.
+  const row = mark?.parentElement;
+  els.toc.style.setProperty("--mark-h", row ? `${row.offsetHeight}px` : "0px");
+  if (row) els.toc.style.setProperty("--mark-y", `${row.offsetTop}px`);
 }
 
 /* ---------- Find in chapter ---------- */
@@ -590,6 +859,7 @@ function goToHit(i) {
   const h = hits[hitIndex];
   h.classList.add("current");
   h.scrollIntoView({ block: "center", behavior: "instant" });
+  flash(h, { colour: "var(--nitrogen)", duration: 500 });
   els.findCount.textContent = `Match ${hitIndex + 1} of ${hits.length}.`;
 }
 
@@ -604,13 +874,14 @@ function nearestHeading() {
   return best ? best.text : "";
 }
 
-function textAtTop() {
+/** The first block of text that is not above the window. */
+function topBlock() {
   const body = $("#chapter-body");
-  if (!body) return "";
-  for (const el of $$("p, li, blockquote, pre, h1, h2, h3, h4", body)) {
-    if (el.getBoundingClientRect().bottom > 90) return el.textContent.trim().replace(/\s+/g, " ").slice(0, 80);
-  }
-  return "";
+  return (body && $$("p, li, blockquote, pre, h1, h2, h3, h4", body).find((el) => el.getBoundingClientRect().bottom > 90)) || null;
+}
+
+function textAtTop() {
+  return (topBlock()?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80);
 }
 
 function addBookmark() {
@@ -631,9 +902,10 @@ function addBookmark() {
     t: Date.now(),
   });
   persist();
-  renderBookmarks();
-  setNotice("Bookmark added.");
   if (els.layout.dataset.side !== "open") toggleSide(true);
+  flip(() => els.bookmarks.children, renderBookmarks, { key: (li) => li.dataset.id });
+  flash(els.bookmarks.querySelector(`[data-id="${saved.bookmarks.at(-1).id}"]`));
+  setNotice("Bookmark added.");
 }
 
 function renderBookmarks() {
@@ -644,10 +916,10 @@ function renderBookmarks() {
         .map((b) => {
           const ch = R.book.chapters[b.chapter];
           const label = b.heading || b.snippet || "Start of chapter";
-          return `<li>
+          return `<li data-id="${esc(b.id)}">
             <button type="button" class="bookmark-go" data-go="${esc(b.id)}">
               ${esc(label)}
-              <small>Chapter ${ch ? ch.number : b.chapter + 1}, ${Math.round(b.ratio * 100)}%</small>
+              <small>${ch && !ch.number ? esc(ch.title) : `Chapter ${ch ? ch.number : b.chapter + 1}`}, ${Math.round(b.ratio * 100)}%</small>
             </button>
             <button type="button" class="bookmark-del" data-del="${esc(b.id)}" aria-label="Remove bookmark: ${esc(label)}">Remove</button>
           </li>`;
@@ -672,6 +944,7 @@ function toggleSide(force) {
   const open = force ?? els.layout.dataset.side !== "open";
   els.layout.dataset.side = open ? "open" : "closed";
   els.sideToggle.setAttribute("aria-expanded", String(open));
+  delete els.toc.dataset.current; // measure the marker again now that the list shows
   requestAnimationFrame(updateProgress);
 }
 
@@ -722,7 +995,12 @@ function setTheme(id) {
 /* ---------- Files from disk ---------- */
 
 function splitChapters(text, fileName) {
-  const lines = text.replace(/^﻿/, "").split("\n");
+  const lines = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n").split("\n");
+  // Settings some note apps keep at the top of a file (--- title: ... ---) are not part of the text.
+  if (/^---\s*$/.test(lines[0]) && /^[\w-]+:(\s|$)/.test(lines[1] || "")) {
+    const close = lines.findIndex((l, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(l));
+    if (close > 0) lines.splice(0, close + 1);
+  }
   const starts = [];
   let fence = false;
   lines.forEach((line, i) => {
@@ -731,32 +1009,51 @@ function splitChapters(text, fileName) {
   });
   if (starts.length < 2) {
     const first = starts.length ? lines[starts[0]].replace(/^#\s+/, "").trim() : fileName.replace(/\.[^.]+$/, "");
-    return [{ title: first, number: 1, markdown: text }];
+    return [{ title: first, number: 1, markdown: lines.join("\n") }];
   }
   return starts.map((s, n) => {
     const end = starts[n + 1] ?? lines.length;
-    return { title: lines[s].replace(/^#\s+/, "").replace(/\s*#+\s*$/, "").trim(), number: n + 1, markdown: lines.slice(s, end).join("\n") };
+    // Text above the first heading belongs to the first chapter; it must not disappear.
+    const lead = n === 0 && lines.slice(0, s).join("\n").trim() ? 0 : s;
+    return { title: lines[s].replace(/^#\s+/, "").replace(/\s*#+\s*$/, "").trim(), number: n + 1, markdown: lines.slice(lead, end).join("\n") };
   });
 }
 
 async function openLocal(file) {
   if (!file) return;
-  let text;
+  const refuse = (why) => {
+    shake(els.openBtn);
+    setNotice(why, 8000);
+  };
+  const epub = /\.epub$/i.test(file.name) || file.type === "application/epub+zip";
+  let made;
+  let size = file.size;
   try {
-    text = await file.text();
-  } catch (_) {
-    setNotice("That file could not be read.");
-    return;
+    if (epub) {
+      setNotice(`Opening ${file.name}…`);
+      made = await readEpub(file);
+    } else {
+      if (/\.pdf$/i.test(file.name)) return refuse("That is a PDF. This reader opens EPUB, Markdown and text files.");
+      const text = await file.text();
+      if (text.slice(0, 4000).includes("\u0000")) return refuse(`${file.name} is not an EPUB, Markdown or text file.`);
+      if (!text.trim()) return refuse(`${file.name} is empty.`);
+      size = text.length;
+      made = { title: file.name.replace(/\.[^.]+$/, ""), author: "", chapters: splitChapters(text, file.name) };
+    }
+  } catch (err) {
+    return refuse(epub ? `Could not open ${file.name}: ${err instanceof RangeError || err instanceof TypeError ? "it is damaged" : err.message}.` : "That file could not be read.");
   }
-  const id = `local:${file.name}:${text.length}`;
+  const id = `local:${file.name}:${size}`;
   let book = R.books.find((b) => b.id === id);
   if (!book) {
-    book = { id, local: true, title: file.name.replace(/\.[^.]+$/, ""), author: "", description: "From your computer", chapters: splitChapters(text, file.name) };
+    book = { id, local: true, description: "From your computer", ...made };
     R.books.push(book);
     populateBooks();
   }
-  await openBook(id, 0);
-  setNotice(`Opened ${file.name}. The file stays on your computer.`);
+  const at = lastChapter(book);
+  await openBook(id, at);
+  const back = at > 0 || saved.progress[`${id}#${at}`]?.r > 0.005;
+  setNotice(`${back ? "Back where you stopped in" : "Opened"} ${file.name}. The file stays on your computer.`);
 }
 
 /* ---------- Events ---------- */
@@ -770,8 +1067,8 @@ function wire() {
     const id = els.bookSelect.value;
     if (!id) showStart();
     else {
-      const last = saved.last && saved.last.book === id ? saved.last.chapter : 0;
-      openBook(id, R.books.find((b) => b.id === id)?.chapters[last] ? last : 0);
+      const book = R.books.find((b) => b.id === id);
+      openBook(id, book ? lastChapter(book) : 0);
     }
   });
   els.chapterSelect.addEventListener("change", () => {
@@ -784,7 +1081,16 @@ function wire() {
     if (nav) return navigateChapter(Number(nav.dataset.nav));
     const start = e.target.closest("[data-book]");
     if (start) return openBook(start.dataset.book, Number(start.dataset.chapter) || 0);
-    if (e.target.closest("[data-retry]")) openChapter(R.index);
+    if (e.target.closest("[data-retry]")) return void openChapter(R.index);
+    if (e.target.closest("[data-open]")) return els.openFile.click();
+    // Links between chapters of an EPUB (contents, notes, cross references).
+    const link = e.target.closest("a[data-chapter]");
+    if (link) {
+      e.preventDefault();
+      const id = link.getAttribute("href").slice(1);
+      if (Number(link.dataset.chapter) !== R.index) return void openChapter(Number(link.dataset.chapter), { ratio: 0, anchor: id });
+      goAnchor(id, "smooth");
+    }
   });
 
   els.toc.addEventListener("click", (e) => {
@@ -797,7 +1103,7 @@ function wire() {
     if (del) {
       saved.bookmarks = saved.bookmarks.filter((b) => b.id !== del.dataset.del);
       persist();
-      renderBookmarks();
+      flip(() => els.bookmarks.children, renderBookmarks, { key: (li) => li.dataset.id });
     }
   });
 
@@ -822,7 +1128,7 @@ function wire() {
     const opt = e.target.closest("[data-setting]");
     if (opt) {
       settings[opt.dataset.setting] = opt.dataset.value;
-      applySettings();
+      keepPlace(applySettings);
     }
   });
   $("#settings-close").addEventListener("click", () => {
@@ -831,7 +1137,7 @@ function wire() {
   });
   $("#settings-reset").addEventListener("click", () => {
     Object.assign(settings, DEFAULTS);
-    applySettings();
+    keepPlace(applySettings);
   });
 
   // Find
@@ -885,7 +1191,10 @@ function wire() {
   });
 
   addEventListener("scroll", onScroll, { passive: true });
-  addEventListener("resize", onScroll);
+  addEventListener("resize", () => {
+    delete els.toc.dataset.current;
+    onScroll();
+  });
   for (const ev of ["wheel", "touchstart", "keydown"]) addEventListener(ev, () => (R.userMoved = true), { passive: true });
 
   document.addEventListener("keydown", (e) => {

@@ -324,6 +324,24 @@
 .im-summary .total-saved.good {
   color: var(--nitrogen);
 }
+.im-bar {
+  order: 1;
+  flex: 1 0 100%;
+  height: 8px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border-radius: var(--r-s);
+}
+.im-bar span {
+  display: block;
+  height: 100%;
+  background: var(--nitrogen); /* size after, drawn against size before */
+  transform-origin: left;
+}
+.im-summary-note {
+  order: 2;
+  flex-basis: 100%;
+}
 .im-summary-actions {
   display: flex;
   flex-wrap: wrap;
@@ -359,6 +377,12 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+/* Settings changed: the old result stays, dimmed, until the new one replaces it. */
+.im-item.is-stale .im-preview img,
+.im-item.is-stale .im-stats,
+.im-item.is-stale .im-palette {
+  opacity: 0.45;
 }
 .im-preview .im-state {
   padding: 12px;
@@ -431,6 +455,46 @@
   cursor: not-allowed;
 }
 
+/* ---------- Crop position ---------- */
+.im-crop-room {
+  display: grid;
+  place-items: center;
+  margin-top: 12px;
+}
+.im-crop-stage {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--surface-2);
+  border-radius: var(--r-s);
+  cursor: move;
+  touch-action: none;
+}
+.im-crop-stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(58vh, 520px);
+}
+.im-crop-frame {
+  position: absolute;
+  border: 2px solid #fff; /* over any photo, in every theme */
+  outline: 2000px solid rgba(0, 0, 0, 0.55); /* scrim over what is cut off */
+}
+.im-crop-frame:focus-visible {
+  border: 3px solid var(--nitrogen);
+}
+.im-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.im-dialog .btn-primary {
+  background: var(--nitrogen);
+  border-color: var(--nitrogen);
+  color: var(--on-nitrogen) !important;
+}
+
 /* ---------- Compare dialog (floats above the page) ---------- */
 .im-dialog {
   width: min(900px, calc(100vw - 32px));
@@ -476,6 +540,7 @@
 .im-stage {
   position: relative;
   display: grid;
+  grid-template-rows: 100%; /* or a tall picture would stretch its row and lose its foot */
   height: min(62vh, 560px);
   overflow: hidden;
   background: var(--surface-2);
@@ -625,6 +690,29 @@
 .im-swatch:focus-visible {
   outline: 2px solid var(--nitrogen);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .im-bar span {
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .im-preview img,
+  .im-stats,
+  .im-palette {
+    transition: opacity 0.2s ease;
+  }
+  .im-toast,
+  .im-dialog[open] {
+    animation: im-arrive 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+:root[data-motion="off"] :is(.im-toast, .im-dialog) {
+  animation: none;
+}
+@keyframes im-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .im-swatch {

@@ -42,7 +42,7 @@
   overscroll-behavior: contain;
 }
 .mode-group-title {
-  margin: 20px 12px 6px;
+  margin: 12px 12px 4px;
   font: 600 0.8125rem/1.3 var(--font-body);
   color: var(--graphite);
 }
@@ -54,8 +54,8 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 36px; /* all seventeen tools fit beside the page at 850px */
+  padding: 6px 12px;
   margin: 0;
   background: transparent;
   border: 1px solid transparent;
@@ -674,6 +674,13 @@ fieldset.ps-group > legend {
   background: var(--surface-2);
   border-radius: var(--r-s);
 }
+/* First page of a PDF: shown whole, in the shape of paper. */
+.ps-row-thumb--page {
+  width: 36px;
+  height: 48px;
+  object-fit: contain;
+  border: 1px solid var(--rule);
+}
 .ps-row-text {
   flex: 1;
   min-width: 0;
@@ -806,6 +813,24 @@ fieldset.ps-group > legend {
 .ps-thumb-foot .name {
   color: var(--ink);
   font-weight: 500;
+}
+.ps-thumb-foot .name {
+  white-space: nowrap;
+}
+.ps-wrap .ps-thumb-foot .ps-pos {
+  flex: none;
+  width: 48px;
+  min-height: 32px;
+  padding: 2px 4px;
+  font-size: 0.875rem;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.ps-pos::-webkit-inner-spin-button,
+.ps-pos::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
 }
 .ps-thumb-badge {
   position: absolute;
@@ -1073,6 +1098,7 @@ fieldset.ps-group > legend {
     display: none;
   }
   .mode-btn {
+    min-height: 44px;
     width: auto;
     flex: none;
     border-color: var(--rule-strong);
@@ -1124,6 +1150,16 @@ fieldset.ps-group > legend {
     left: 16px;
     width: auto;
   }
+  .ps-wrap .ps-thumb-foot .ps-pos {
+    width: 44px;
+    min-height: 40px;
+  }
+  .ps-thumb-tools .ps-icon-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 0;
+    flex: 1;
+  }
 }
 
 /* ---------- Layout helpers used by the markup ---------- */
@@ -1161,4 +1197,29 @@ fieldset.ps-group > legend {
 .ps-list.scroll {
   max-height: 340px;
   overflow: auto;
+}
+
+/* ---------- Motion (the rest is in assets/js/motion-kit.js) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .ps-thumb-page {
+    transition: opacity 0.2s ease;
+  }
+  .ps-toast {
+    animation: ps-arrive 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .ps-drop svg {
+    transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .ps-drop.dragover svg {
+    transform: translateY(4px);
+  }
+}
+:root[data-motion="off"] .ps-toast {
+  animation: none;
+}
+@keyframes ps-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }

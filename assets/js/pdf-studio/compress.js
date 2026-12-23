@@ -1,7 +1,8 @@
 /**
  * Compress. Two methods:
- *  - images: find every embedded JPEG in the file, downscale and re-encode it,
- *    and write the PDF back. Text, fonts and vector art are not touched.
+ *  - images: find every embedded JPEG and every large losslessly stored picture
+ *    (how PNG screenshots, plots and scans end up in a PDF), downscale and
+ *    re-encode it, and write the PDF back. Text, fonts and vector art are not touched.
  *  - raster: draw each page to a canvas and rebuild the PDF from JPEGs.
  * The result is only offered as a download when it is actually smaller.
  */
@@ -32,6 +33,7 @@ import {
   loadPdfLib,
   areaCappedScale,
 } from "./core.js";
+import { roll, tween } from "../motion-kit.js";
 
 const IMAGE_PRESETS = {
   low: { maxSide: 2800, quality: 0.85 },
@@ -44,6 +46,14 @@ const RASTER_PRESETS = {
   high: { dpi: 72, quality: 0.55 },
 };
 const MIN_IMAGE_BYTES = 12000; // smaller images are not worth re-encoding
+// A lossless picture gives up exactness when it becomes a JPEG, so it has to win by a lot.
+// Plots, diagrams and screenshots of text already pack to a small part of their raw size
+// (photos and scans hardly do) and would get smudged edges, so those are left alone.
+const MIN_LOSSLESS_BYTES = 40000;
+const FLAT_ART_RATIO = 0.2;
+const LOSSLESS_GAIN = 0.6;
+const LOSSLESS_MIN_QUALITY = 0.75;
+const MAX_LOSSLESS_PIXELS = 60e6;
 
 /** Number of colour components of an image XObject, or 0 if we should leave it alone. */
 function components(L, ctx, dict) {
@@ -91,6 +101,78 @@ function withoutExif(bytes) {
   return new Blob(parts, { type: "image/jpeg" });
 }
 
+/** Undo zlib. The browser does it natively; pdf-lib's own decoder is the fallback. */
+async function inflate(L, stream) {
+  if (typeof DecompressionStream !== "undefined") {
+    try {
+      const out = new Blob([stream.contents]).stream().pipeThrough(new DecompressionStream("deflate"));
+      return new Uint8Array(await new Response(out).arrayBuffer());
+    } catch (_) {
+      /* padding after the data, which the native decoder refuses */
+    }
+  }
+  return L.decodePDFRawStream(stream).decode();
+}
+
+/**
+ * Pixels of a losslessly stored 8-bit image as a bitmap, or null if it is
+ * stored in a way this does not handle (it is then left as it was).
+ */
+async function losslessBitmap(L, stream, n) {
+  const { PDFName, PDFDict } = L;
+  const d = stream.dict;
+  const num = (dict, key, fallback) => dict?.lookup(PDFName.of(key))?.asNumber?.() ?? fallback;
+  const w = num(d, "Width", 0);
+  const hh = num(d, "Height", 0);
+  if (!(w > 0) || !(hh > 0) || w * hh > MAX_LOSSLESS_PIXELS || num(d, "BitsPerComponent", 0) !== 8) return null;
+  if (stream.contents.length < w * hh * n * FLAT_ART_RATIO) return null;
+  let parms = d.lookup(PDFName.of("DecodeParms"));
+  if (parms instanceof L.PDFArray) parms = parms.size() === 1 ? parms.lookup(0) : null;
+  if (parms && !(parms instanceof PDFDict)) parms = null;
+  const predictor = num(parms, "Predictor", 1);
+  if (predictor !== 1) {
+    if (predictor < 10 || num(parms, "Colors", 1) !== n || num(parms, "Columns", 1) !== w || num(parms, "BitsPerComponent", 8) !== 8) return null;
+  }
+  const raw = await inflate(L, stream);
+  const row = w * n;
+  const stride = predictor === 1 ? row : row + 1;
+  if (raw.length < stride * hh) return null;
+  if (predictor !== 1) {
+    // PNG filters: each row starts with a byte that says how it was predicted.
+    for (let y = 0; y < hh; y++) {
+      const o = y * stride + 1;
+      const type = raw[o - 1];
+      if (type > 4) return null;
+      for (let x = 0; x < row && type; x++) {
+        const a = x >= n ? raw[o + x - n] : 0;
+        const b = y ? raw[o + x - stride] : 0;
+        if (type === 1) raw[o + x] += a;
+        else if (type === 2) raw[o + x] += b;
+        else if (type === 3) raw[o + x] += (a + b) >> 1;
+        else {
+          const c = x >= n && y ? raw[o + x - stride - n] : 0;
+          const p = a + b - c;
+          const pa = Math.abs(p - a);
+          const pb = Math.abs(p - b);
+          const pc = Math.abs(p - c);
+          raw[o + x] += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+        }
+      }
+    }
+  }
+  const rgba = new Uint8ClampedArray(w * hh * 4);
+  for (let y = 0, j = 0; y < hh; y++) {
+    let i = y * stride + (stride - row);
+    for (let x = 0; x < w; x++, i += n, j += 4) {
+      rgba[j] = raw[i];
+      rgba[j + 1] = raw[n === 3 ? i + 1 : i];
+      rgba[j + 2] = raw[n === 3 ? i + 2 : i];
+      rgba[j + 3] = 255;
+    }
+  }
+  return createImageBitmap(new ImageData(rgba, w, hh));
+}
+
 async function shrinkImages(file, level, { set, check }) {
   const L = await libs.pdflib();
   const { PDFDocument, PDFName, PDFArray, PDFRawStream } = L;
@@ -106,20 +188,25 @@ async function shrinkImages(file, level, { set, check }) {
     if (d.lookup(PDFName.of("Subtype")) !== PDFName.of("Image")) continue;
     let f = d.lookup(PDFName.of("Filter"));
     if (f instanceof PDFArray) f = f.size() === 1 ? f.lookup(0) : null;
-    if (f !== PDFName.of("DCTDecode")) continue;
+    const jpeg = f === PDFName.of("DCTDecode");
+    if (!jpeg && f !== PDFName.of("FlateDecode")) continue;
     if (d.has(PDFName.of("Mask")) || d.has(PDFName.of("Decode")) || d.has(PDFName.of("ImageMask"))) continue;
-    if (obj.contents.length < MIN_IMAGE_BYTES) continue;
-    if (!components(L, ctx, d)) continue;
-    targets.push([ref, obj]);
+    if (obj.contents.length < (jpeg ? MIN_IMAGE_BYTES : MIN_LOSSLESS_BYTES)) continue;
+    const n = components(L, ctx, d);
+    if (!n) continue;
+    // A soft mask with a matte colour has to keep the size of its picture.
+    if (d.lookup(PDFName.of("SMask"))?.dict?.has(PDFName.of("Matte"))) continue;
+    targets.push([ref, obj, jpeg, n]);
   }
 
   let shrunk = 0;
   for (let i = 0; i < targets.length; i++) {
     check();
     set(5 + (85 * i) / targets.length, `Image ${i + 1} of ${targets.length}`);
-    const [ref, obj] = targets[i];
+    const [ref, obj, jpeg, n] = targets[i];
     try {
-      const bmp = await createImageBitmap(withoutExif(obj.contents));
+      const bmp = jpeg ? await createImageBitmap(withoutExif(obj.contents)) : await losslessBitmap(L, obj, n);
+      if (!bmp) continue;
       const k = Math.min(1, preset.maxSide / Math.max(bmp.width, bmp.height));
       const w = Math.max(1, Math.round(bmp.width * k));
       const hh = Math.max(1, Math.round(bmp.height * k));
@@ -130,11 +217,11 @@ async function shrinkImages(file, level, { set, check }) {
       g.imageSmoothingQuality = "high";
       g.drawImage(bmp, 0, 0, w, hh);
       bmp.close?.();
-      const blob = await canvasBlob(canvas, "image/jpeg", preset.quality);
+      const blob = await canvasBlob(canvas, "image/jpeg", jpeg ? preset.quality : Math.max(preset.quality, LOSSLESS_MIN_QUALITY));
       canvas.width = canvas.height = 0;
       if (!blob) continue;
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      if (bytes.length >= obj.contents.length * 0.97) continue;
+      if (bytes.length >= obj.contents.length * (jpeg ? 0.97 : LOSSLESS_GAIN)) continue;
       const dict = ctx.obj({
         Type: "XObject",
         Subtype: "Image",
@@ -270,7 +357,7 @@ export function initCompress() {
         method === "images"
           ? out.found
             ? `${plural(out.shrunk, "image")} of ${out.found} shrunk.`
-            : "No large JPEG images were found in this file."
+            : "No large photos or scans were found in this file."
           : out.note;
       if (smaller) {
         saving.replaceChildren(
@@ -295,8 +382,17 @@ export function initCompress() {
       dlAlt.onclick = saveAs(f, f.name);
       const keep = smaller ? blob : f;
       offerNext(byId("cmp-next"), keep, smaller ? name : f.name, ["rotate", "reorder", "pagenumbers", "watermark", "protect"]);
-      showResult(result);
+      showResult(result, { good: smaller });
       icons();
+      if (smaller) {
+        // The bar shrinks from the size it was to the size it is.
+        const bar = byId("cmp-bar-new");
+        tween(100, (now / orig) * 100, (v) => (bar.style.width = `${v.toFixed(1)}%`), { duration: 900 });
+        const pct = byId("cmp-pct");
+        const said = pct.textContent;
+        pct.textContent = "0%";
+        roll(pct, said, { duration: 600 });
+      }
     });
   });
 }

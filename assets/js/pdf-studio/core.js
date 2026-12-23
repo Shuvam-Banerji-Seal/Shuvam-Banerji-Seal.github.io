@@ -3,6 +3,7 @@
  * progress and cancel, page ranges, thumbnails and saved settings.
  * Everything runs in the browser; no file is uploaded anywhere.
  */
+import { burst, enter } from "../motion-kit.js";
 
 export const MAX_PDF_SIZE = 100 * 1024 * 1024; // 100 MB
 
@@ -242,13 +243,16 @@ export class Job {
   }
 }
 
-/** Show a result block and move reading position to it. */
-export function showResult(el) {
+/** Show a result block and move reading position to it. `good: false` for a job that ran but gained nothing. */
+export function showResult(el, { good = true } = {}) {
   el.hidden = false;
   icons();
   const heading = $("h3", el);
+  enter(el.children, { y: 12, stagger: 45, duration: 340 });
   el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   heading?.focus({ preventScroll: true });
+  // Wait for the scroll above, so the atoms leave from where the tick ends up.
+  if (good && heading) setTimeout(() => burst($("svg", heading) || heading), 400);
 }
 
 // ---------- Files ----------
@@ -340,7 +344,13 @@ export function dropZone({ drop, input, accept = "pdf", multiple = false, label,
   const pane = drop.closest(".mode-pane");
   const modeId = pane ? pane.id.replace(/^pane-/, "") : "";
   if (modeId && !zones.has(modeId)) zones.set(modeId, { handle, el: drop });
-  return { handle, setHasFile: (v) => drop.classList.toggle("has-file", v) };
+  return {
+    handle,
+    setHasFile(v) {
+      drop.classList.toggle("has-file", v);
+      if (v) enter($(".ps-file", pane), { y: -10, duration: 300 }); // the file lands under the drop zone
+    },
+  };
 }
 
 /** Dropping a file anywhere on the page goes to the open tool, instead of the browser opening it. */
@@ -471,8 +481,11 @@ export async function openPdfJs(file) {
   return lib.getDocument({ data }).promise;
 }
 
-/** Read page count, first page size (pt) and the info dictionary without rendering. */
-export async function inspectPdf(file) {
+/**
+ * Read page count, first page size (pt) and the info dictionary without rendering.
+ * With thumb: true, also a small picture of page 1 as an object URL (the caller revokes it).
+ */
+export async function inspectPdf(file, { thumb = false } = {}) {
   const pdf = await openPdfJs(file);
   try {
     const first = await pdf.getPage(1);
@@ -483,7 +496,17 @@ export async function inspectPdf(file) {
     } catch (_) {
       /* metadata is optional */
     }
-    return { pages: pdf.numPages, width: vp.width, height: vp.height, info };
+    let url = "";
+    if (thumb) {
+      try {
+        const canvas = await renderPageCanvas(first, 96);
+        const blob = await canvasBlob(canvas, "image/jpeg", 0.85);
+        if (blob) url = URL.createObjectURL(blob);
+      } catch (_) {
+        /* a page that cannot be drawn can still be merged */
+      }
+    }
+    return { pages: pdf.numPages, width: vp.width, height: vp.height, info, thumb: url };
   } finally {
     pdf.destroy();
   }
@@ -535,6 +558,7 @@ export function lazyThumbs(pdf, hosts, { width = 220 } = {}) {
         host.querySelector("canvas, img")?.remove();
         host.prepend(blob ? img : canvas);
         host.classList.remove("loading");
+        enter(host, { y: 0, scale: 0.94, duration: 300 });
         host.dispatchEvent(new CustomEvent("thumb-ready", { bubbles: true }));
       } catch (e) {
         host.classList.remove("loading");
@@ -710,8 +734,8 @@ export function moveItem(arr, a, b) {
 }
 
 /** Build one row of a reorderable list. Returns { li, up, down, remove }. */
-export function listRow({ index, count, name, meta, metaError, thumb, onUp, onDown, onRemove }) {
-  const li = h("li", { class: "ps-row", draggable: "true", dataset: { index: String(index) } });
+export function listRow({ id, index, count, name, meta, metaError, thumb, onUp, onDown, onRemove }) {
+  const li = h("li", { class: "ps-row", draggable: "true", dataset: { index: String(index), id: String(id) } });
   li.append(h("i", { class: "ps-row-grip", "data-lucide": "grip-vertical", "aria-hidden": "true" }));
   li.append(h("span", { class: "ps-row-index", text: String(index + 1) }));
   if (thumb) li.append(thumb);
