@@ -187,11 +187,13 @@
                 <option value="equals">Equals</option>
                 <option value="present">Field is present</option>
                 <option value="missing">Field is missing</option>
+                <option value="type">Is of type</option>
               </select>
             </label>
             <label class="jl-check">
               <input type="checkbox" id="jl-regex" /> Regular expression
             </label>
+            <p class="jl-q-msg" id="jl-q-msg" role="status" hidden></p>
             <div class="jl-row jl-filter-actions">
               <button class="btn" id="jl-add" type="button">
                 <i data-lucide="plus" aria-hidden="true"></i> Add record
@@ -210,10 +212,10 @@
               <label class="jl-check">
                 <input type="checkbox" id="jl-flat" /> Show nested fields as their own columns
               </label>
-              <span class="jl-hint">Double-click a cell to edit it. Click a heading to sort.</span>
+              <span class="jl-hint">Double-click a cell or press Enter to edit it. Arrow keys move. Click a heading to sort.</span>
             </div>
             <div class="jl-table-wrap" id="jl-table-wrap">
-              <table class="jl-table" id="jl-table"></table>
+              <table class="jl-table" id="jl-table" role="grid" aria-label="Records"></table>
             </div>
           </div>
 
@@ -253,12 +255,21 @@
             <p class="jl-hint" id="jl-err-hint"></p>
             <ol class="jl-errors" id="jl-errors"></ol>
             <div class="jl-row" id="jl-err-actions" hidden>
+              <button class="btn btn-primary" id="jl-fix-all" type="button" hidden>Repair the lines</button>
               <button class="btn" id="jl-drop-bad" type="button">Remove the lines that are not valid</button>
             </div>
           </div>
 
           <div class="jl-view" id="view-schema" role="tabpanel" aria-labelledby="tab-schema" hidden>
-            <table class="jl-table jl-schema" id="jl-schema"></table>
+            <div class="jl-schema-wrap"><table class="jl-table jl-schema" id="jl-schema"></table></div>
+            <div class="jl-dup" id="jl-dup" hidden>
+              <label class="jl-field">
+                <span>Look for repeats in</span>
+                <select id="jl-dup-field"><option value="">The whole record</option></select>
+              </label>
+              <p id="jl-dup-out" role="status"></p>
+              <button class="btn" id="jl-dup-drop" type="button" hidden>Remove the repeats</button>
+            </div>
           </div>
 
           <div class="jl-view" id="view-convert" role="tabpanel" aria-labelledby="tab-convert" hidden>

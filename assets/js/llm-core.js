@@ -342,6 +342,16 @@ function buildRequest(p, model, apiKey, system, messages, params, stream, skip) 
  * Resolves { text, reasoning, usage: {input, output}|null, finish, ttftMs, totalMs, notes[] }
  */
 export async function runChat(opts) {
+  try {
+    return await chat(opts);
+  } catch (err) {
+    // Some providers repeat the key in their error message. Never show it.
+    if (opts.apiKey && err?.message?.includes(opts.apiKey)) err.message = err.message.replaceAll(opts.apiKey, "[your key]");
+    throw err;
+  }
+}
+
+async function chat(opts) {
   const p = opts.providerOverride || PROVIDERS[opts.providerId];
   if (!p) throw new LLMError("Unknown provider.");
   const { model, apiKey, system, messages, params = {}, signal } = opts;
@@ -409,6 +419,7 @@ async function readStream(p, res, opts, t0) {
   let reasoning = "";
   let usage = null;
   let finish = "";
+  let ended = false;
   let ttft = null;
   const push = (t) => {
     if (!t) return;
@@ -424,7 +435,10 @@ async function readStream(p, res, opts, t0) {
   };
   try {
     for await (const ev of sseEvents(res)) {
-      if (ev.data === "[DONE]") break;
+      if (ev.data === "[DONE]") {
+        ended = true;
+        break;
+      }
       let j;
       try {
         j = JSON.parse(ev.data);
@@ -467,7 +481,8 @@ async function readStream(p, res, opts, t0) {
     e.partial = finishResult(text, reasoning, usage, "error", ttft, t0);
     throw e;
   }
-  return finishResult(text, reasoning, usage, finish, ttft, t0);
+  // A connection that closes early looks like the end. Providers say when they are done.
+  return finishResult(text, reasoning, usage, finish || (ended ? "" : "incomplete"), ttft, t0);
 }
 
 async function readJson(p, res, opts, t0) {
@@ -603,6 +618,17 @@ function cleanMessage(m) {
   };
   if (m.meta && typeof m.meta === "object") out.meta = m.meta;
   if (typeof m.reasoning === "string") out.reasoning = m.reasoning.slice(0, 30000);
+  if (Array.isArray(m.versions) && m.versions.length > 1) {
+    const versions = m.versions
+      .filter((v) => v && typeof v.content === "string")
+      .map((v) => ({
+        content: v.content,
+        ts: Number(v.ts) || out.ts,
+        ...(v.meta && typeof v.meta === "object" ? { meta: v.meta } : {}),
+        ...(typeof v.reasoning === "string" ? { reasoning: v.reasoning.slice(0, 30000) } : {}),
+      }));
+    if (versions[m.v]?.content === out.content) Object.assign(out, { versions, v: m.v });
+  }
   if (Array.isArray(m.attachments)) {
     out.attachments = m.attachments
       .filter((a) => a && typeof a.name === "string" && typeof a.text === "string")

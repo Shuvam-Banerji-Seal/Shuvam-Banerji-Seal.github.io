@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import { EASE, moving } from "../../../assets/js/motion-kit.js";
+import { describeError } from "../errors";
 
 // Mermaid is a large third-party engine (~600 kB minified). Load it on demand
 // so the editor shell paints before the engine downloads, and so the bundler
@@ -39,8 +41,57 @@ export async function renderPlainSvg(code) {
   }
 }
 
+// Nodes keep their name from one drawing to the next; the ids around it change.
+const nodeName = (el, svg) => el.id.replace(`${svg.id}-`, "").replace(/-\d+$/, "");
+const centre = (el) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
+/** Where each node of the drawing on screen is, before it is replaced. */
+function measureNodes(sheet) {
+  const svg = sheet?.querySelector("svg");
+  const at = new Map();
+  if (svg && moving()) for (const el of svg.querySelectorAll("g.node[id]")) at.set(nodeName(el, svg), centre(el));
+  return at;
+}
+
+/**
+ * After an edit the layout is new: let the nodes travel from where they were,
+ * and fade in what is new. An edit that moves nothing is not animated.
+ */
+function travelNodes(sheet, before) {
+  const svg = sheet?.querySelector("svg");
+  const nodes = svg ? [...svg.querySelectorAll("g.node[id]")] : [];
+  if (!before?.size || !moving() || nodes.length > 200) return;
+  const timing = { duration: 420, easing: EASE, fill: "backwards" };
+  let changed = false;
+  for (const el of nodes) {
+    const was = before.get(nodeName(el, svg));
+    const m = /^translate\(\s*([-\d.e]+)[ ,]+([-\d.e]+)\s*\)$/.exec(el.getAttribute("transform") || "");
+    if (!was) {
+      changed = true;
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, delay: 140 });
+      continue;
+    }
+    const k = el.parentNode.getScreenCTM?.();
+    if (!m || !k) continue;
+    const now = centre(el);
+    const [dx, dy] = [(was.x - now.x) / k.a, (was.y - now.y) / k.d];
+    if (Math.hypot(dx * k.a, dy * k.d) < 2) continue;
+    changed = true;
+    const [x, y] = [Number(m[1]), Number(m[2])];
+    el.animate([{ transform: `translate(${x + dx}px, ${y + dy}px)` }, { transform: `translate(${x}px, ${y}px)` }], timing);
+  }
+  if (!changed && nodes.length === before.size) return;
+  for (const el of svg.querySelectorAll(".edgePaths, .edgeLabels, .clusters"))
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, duration: 300, delay: 220 });
+}
+
 function Preview({ code, theme, diagramTheme = "default", onError }) {
   const containerRef = useRef(null);
+  const sheetRef = useRef(null);
+  const nodesBefore = useRef(null);
   const [svg, setSvg] = useState("");
   const [error, setError] = useState(null);
   const [scale, setScale] = useState(1);
@@ -91,6 +142,7 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
 
   // Render diagram
   useEffect(() => {
+    let stale = false;
     const renderDiagram = async () => {
       if (!code.trim()) {
         setSvg("");
@@ -103,12 +155,18 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
       try {
         const mermaid = await loadMermaid();
         const { svg } = await mermaid.render(id, code);
+        if (stale) return;
+        nodesBefore.current = measureNodes(sheetRef.current);
         setSvg(svg);
         setError(null);
         onError?.(null);
       } catch (err) {
-        setError(err.message || "Syntax error in diagram");
-        onError?.(err.message);
+        if (stale) return;
+        // The last drawing that worked stays up, so it does not vanish while
+        // a line is half typed.
+        const found = describeError(err.message, code);
+        setError(found);
+        onError?.(found);
       } finally {
         // A failed render leaves its scratch element in <body>; drop it.
         document.getElementById(`d${id}`)?.remove();
@@ -117,8 +175,16 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
     };
 
     const debounce = setTimeout(renderDiagram, 300);
-    return () => clearTimeout(debounce);
+    return () => {
+      stale = true;
+      clearTimeout(debounce);
+    };
   }, [code, theme, diagramTheme, onError]);
+
+  useLayoutEffect(() => {
+    travelNodes(sheetRef.current, nodesBefore.current);
+    nodesBefore.current = null;
+  }, [svg]);
 
   // Zoom with Ctrl or Cmd plus the wheel. React registers wheel listeners as
   // passive, which cannot stop the browser zooming the page, so bind natively.
@@ -291,7 +357,7 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
         onKeyDown={handleKeyDown}
         style={{ cursor: isPanning ? "grabbing" : "grab", touchAction: "none" }}
       >
-        {error ? (
+        {error && !svg ? (
           <div className="preview-error">
             <div className="error-icon">
               <svg
@@ -307,15 +373,16 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
             </div>
-            <h3>Syntax Error</h3>
-            <pre className="error-message">{error}</pre>
+            <h3>{error.line ? `Syntax error on line ${error.line}` : "Syntax error"}</h3>
+            <pre className="error-message">{error.text}</pre>
             <p className="error-hint">
-              Check your Mermaid syntax and try again
+              Check that line, or open the templates for a working example
             </p>
           </div>
         ) : svg ? (
           <div
-            className="mermaid-preview"
+            className={`mermaid-preview${error ? " is-old" : ""}`}
+            ref={sheetRef}
             style={{
               transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
               transformOrigin: "center center",
@@ -345,6 +412,14 @@ function Preview({ code, theme, diagramTheme = "default", onError }) {
           </div>
         )}
       </div>
+
+      {error && svg && (
+        <div className="preview-problem">
+          <strong>{error.line ? `Syntax error on line ${error.line}` : "Syntax error"}</strong>
+          <span>Showing the last version that worked.</span>
+          <pre>{error.text}</pre>
+        </div>
+      )}
     </div>
   );
 }

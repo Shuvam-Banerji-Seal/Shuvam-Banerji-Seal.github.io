@@ -5,6 +5,7 @@
    - edit cells inline or whole records in a dialog; add, duplicate,
      delete; undo and redo
    - search any field or one field; sort by a column; pages of rows
+   - suggest repairs for lines that are not valid; find repeated records
    - convert to JSONL, JSON or CSV/TSV and download or copy
    - the working data is kept in this browser between visits
    Parsing and conversion live in jsonl-core.js.
@@ -25,11 +26,16 @@ import {
   schemaOf,
   typeName,
   toJsonl,
+  repairJson,
+  quoteIntegers,
+  repeatsOf,
 } from "./jsonl-core.js";
+import { burst, enter, flash, flip, roll, shake } from "./motion-kit.js";
 
 const STORE_KEY = "jsonl-studio:v1";
 const STORE_MAX = 2_000_000; // characters kept between visits
 const HISTORY_MAX = 40;
+const HISTORY_CHARS = 60_000_000; // and no more text than this in all of them
 const PREVIEW_LINES = 200;
 const TEXT_EDIT_MAX = 8_000_000; // larger texts are shown read-only
 
@@ -83,6 +89,7 @@ const ui = {
   csvNest: $("jl-csv-nest"),
   csvEmpty: $("jl-csv-empty"),
   q: $("jl-q"),
+  qMsg: $("jl-q-msg"),
   field: $("jl-field"),
   mode: $("jl-mode"),
   regex: $("jl-regex"),
@@ -99,6 +106,10 @@ const ui = {
   errActions: $("jl-err-actions"),
   errBadge: $("jl-err-badge"),
   schema: $("jl-schema"),
+  dup: $("jl-dup"),
+  dupField: $("jl-dup-field"),
+  dupOut: $("jl-dup-out"),
+  dupDrop: $("jl-dup-drop"),
   out: $("jl-out"),
   name: $("jl-name"),
   onlyFiltered: $("jl-only-filtered"),
@@ -123,6 +134,7 @@ const ui = {
 };
 
 /* ---------- Helpers ---------- */
+let textDirty = false;
 let toastTimer = 0;
 function toast(msg) {
   ui.toast.textContent = msg;
@@ -164,6 +176,7 @@ function parseLoose(s, preferString) {
 
 /* ---------- Loading ---------- */
 function load(text, { format = ui.format.value, name = state.fileName, keepView = false } = {}) {
+  textDirty = false; // new data replaces whatever was typed in the text view
   const res = parseAny(text, format, name, csvOpts());
   state.text = String(text).replace(/^\uFEFF/, "");
   state.textFormat = res.format;
@@ -173,10 +186,17 @@ function load(text, { format = ui.format.value, name = state.fileName, keepView 
   ui.name.value = state.fileName;
   state.page = 0;
   state.sort = null;
+  if (!keepView) {
+    // A search set for the last file would hide records of this one.
+    ui.q.value = "";
+    ui.field.value = "";
+    ui.mode.value = "contains";
+  }
   if (!keepView) state.view = res.errors.some((e) => !e.warning) && !res.records.length ? "errors" : "table";
   ui.work.hidden = false;
   render();
   persist();
+  if (!keepView) enter(tableRows(), { y: 8, stagger: 22 });
 }
 
 async function loadFile(file) {
@@ -193,13 +213,15 @@ async function loadFile(file) {
 
 /* ---------- History ---------- */
 function snapshot() {
-  return { text: state.text, textFormat: state.textFormat, fileName: state.fileName };
+  // Text typed but not read yet counts too, so opening a file over it can be undone.
+  return { text: textDirty ? ui.text.value : state.text, textFormat: state.textFormat, fileName: state.fileName };
 }
 
 function pushHistory() {
   if (!state.text && !state.records.length) return;
   state.history.push(snapshot());
-  if (state.history.length > HISTORY_MAX) state.history.shift();
+  let chars = state.history.reduce((n, h) => n + h.text.length, 0);
+  while (state.history.length > 1 && (state.history.length > HISTORY_MAX || chars > HISTORY_CHARS)) chars -= state.history.shift().text.length;
   state.future = [];
   updateUndo();
 }
@@ -211,7 +233,8 @@ function restore(snap) {
   state.records = res.records;
   state.errors = res.errors;
   state.fileName = snap.fileName;
-  render();
+  textDirty = false;
+  render({ travel: "k" });
   persist();
 }
 
@@ -250,7 +273,7 @@ function ensureJsonl() {
   state.errors = res.errors;
 }
 
-function editLines(fn) {
+function editLines(fn, travel = "k") {
   pushHistory();
   ensureJsonl();
   const lines = state.text.replace(/\r\n|\r/g, "\n").split("\n");
@@ -260,40 +283,35 @@ function editLines(fn) {
   const res = parseJsonl(state.text);
   state.records = res.records;
   state.errors = res.errors;
-  render();
+  render({ travel });
   persist();
 }
 
+// Inside editLines the records are JSON Lines, so each has a line of its own
+// even if they came from CSV or JSON.
 function setRecord(idx, value) {
-  const rec = state.records[idx];
-  if (!rec) return;
-  if (state.textFormat !== "jsonl") {
-    // Records from CSV or JSON have no line of their own yet.
-    ensureJsonl();
-  }
-  const line = state.records[idx].line;
+  if (!state.records[idx]) return;
+  // The record keeps its place in the file, so rows are followed by number.
   editLines((lines) => {
-    lines[line - 1] = JSON.stringify(value);
-  });
+    lines[state.records[idx].line - 1] = JSON.stringify(value);
+  }, "idx");
 }
 
 function deleteRecord(idx) {
-  if (state.textFormat !== "jsonl") ensureJsonl();
-  const line = state.records[idx]?.line;
-  if (!line) return;
+  if (!state.records[idx]) return;
   editLines((lines) => {
-    lines.splice(line - 1, 1);
+    lines.splice(state.records[idx].line - 1, 1);
   });
   toast("Record deleted. Ctrl+Z brings it back.");
 }
 
 function duplicateRecord(idx) {
-  if (state.textFormat !== "jsonl") ensureJsonl();
-  const rec = state.records[idx];
-  if (!rec) return;
+  if (!state.records[idx]) return;
   editLines((lines) => {
-    lines.splice(rec.line, 0, JSON.stringify(rec.value));
+    const { line, value } = state.records[idx];
+    lines.splice(line, 0, JSON.stringify(value));
   });
+  flash(rowOf(idx + 1));
   toast("Record duplicated");
 }
 
@@ -301,10 +319,18 @@ function addRecord(value) {
   editLines((lines) => {
     lines.push(JSON.stringify(value));
   });
-  // Show the new record: clear filters and go to the last page.
-  const { rows } = visible();
-  state.page = Math.max(0, Math.ceil(rows.length / state.perPage) - 1);
+  // Show the new record: clear a search that hides it, and go to its page.
+  const idx = state.records.length - 1;
+  if (!visible().rows.includes(idx)) {
+    ui.q.value = "";
+    ui.field.value = "";
+    ui.mode.value = "contains";
+  }
+  state.page = Math.floor(visible().rows.indexOf(idx) / state.perPage);
   render();
+  const row = rowOf(idx);
+  row?.scrollIntoView({ block: "nearest" });
+  flash(row);
 }
 
 /* ---------- Filtering and sorting ---------- */
@@ -312,13 +338,40 @@ function filterSpec() {
   return { query: ui.q.value, field: ui.field.value, mode: ui.mode.value, regex: ui.regex.checked };
 }
 
+/** Why the regular expression cannot be used, or "". */
+function regexProblem() {
+  if (!ui.regex.checked || !ui.q.value || ["present", "missing", "type"].includes(ui.mode.value)) return "";
+  try {
+    new RegExp(ui.q.value, "i");
+    return "";
+  } catch (e) {
+    return `This regular expression cannot be used yet: ${e.message.replace(/^.*:\s*/, "").toLowerCase()}. All records are shown.`;
+  }
+}
+
 function filterActive() {
   const f = filterSpec();
+  if (regexProblem()) return false;
   return !!f.query || f.mode === "missing" || (f.mode === "present" && !!f.field);
 }
 
+/** Columns of every record. Walking a big file is slow, so keep the answer until the records change. */
+const colMemo = new WeakMap();
+function allColumns(flat) {
+  let m = colMemo.get(state.records);
+  if (!m) colMemo.set(state.records, (m = {}));
+  return (m[flat] ??= columnsOf(values(), { flat }));
+}
+
 /** Indices into state.records that pass the filter, in sort order. */
+let seen = {};
 function visible() {
+  const key = JSON.stringify([filterSpec(), state.sort]);
+  if (seen.records !== state.records || seen.key !== key) seen = { records: state.records, key, out: findVisible() };
+  return seen.out;
+}
+
+function findVisible() {
   const spec = filterSpec();
   const active = filterActive();
   let rows = [];
@@ -348,7 +401,44 @@ function pageSlice(rows) {
 }
 
 /* ---------- Rendering ---------- */
-function render() {
+const tableRows = () => ui.table.tBodies[0]?.rows || [];
+const rowOf = (idx) => [...tableRows()].find((r) => Number(r.dataset.idx) === idx);
+
+// Rebuilding the table between a press and its click would swallow the click
+// (leaving a cell by pressing a button does both), so wait for the click.
+let held = false;
+let waiting = null;
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!ui.table.querySelector(".jl-cell-input") || e.target.closest(".jl-cell-input")) return;
+    held = true;
+    const release = () => {
+      removeEventListener("pointerup", release, true);
+      removeEventListener("pointercancel", release, true);
+      setTimeout(() => {
+        held = false;
+        if (waiting) render(waiting);
+      });
+    };
+    addEventListener("pointerup", release, true);
+    addEventListener("pointercancel", release, true);
+  },
+  true,
+);
+
+/** travel: rows move to their new places, matched by content ("k") or by record number ("idx"). */
+function render({ travel = "" } = {}) {
+  if (held) {
+    waiting = { travel };
+    return;
+  }
+  waiting = null;
+  if (travel && state.view === "table") flip(tableRows, renderAll, { key: (r) => r.dataset[travel] });
+  else renderAll();
+}
+
+function renderAll() {
   renderSummary();
   renderFieldOptions();
   renderTabs();
@@ -365,40 +455,54 @@ function render() {
   if (window.lucide) window.lucide.createIcons();
 }
 
+let sizeMemo = {};
+function textSize() {
+  if (sizeMemo.text !== state.text) sizeMemo = { text: state.text, size: formatBytes(new Blob([state.text]).size) };
+  return sizeMemo.size;
+}
+
 function renderSummary() {
-  const s = ui.summary;
-  s.textContent = "";
-  if (ui.work.hidden) return;
+  const s = document.createDocumentFragment();
+  if (ui.work.hidden) return ui.summary.replaceChildren();
   const bad = state.errors.filter((e) => !e.warning).length;
   const warn = state.errors.length - bad;
-  const cols = columnsOf(values()).length;
+  const cols = allColumns(false).length;
   const fmt = { jsonl: "JSON Lines", json: "JSON", csv: "CSV", tsv: "TSV" }[state.textFormat] || state.textFormat;
   s.append(
     el("strong", { text: plural(state.records.length, "record") }),
-    ` with ${plural(cols, "field")}, read as ${fmt}, ${formatBytes(new Blob([state.text]).size)}. `,
+    ` with ${plural(cols, "field")}, read as ${fmt}, ${textSize()}. `,
   );
   if (bad) s.append(el("span", { class: "is-bad", text: `${plural(bad, "line")} could not be read.` }), " ");
-  if (warn) s.append(el("span", { text: `${plural(warn, "row")} had a different number of fields. ` }));
+  if (warn) s.append(el("span", { text: `${plural(warn, "warning")}, listed under Problems. ` }));
   if (!bad && !warn && state.records.length) s.append("Every line is valid.");
   const { rows, active } = visible();
-  if (active) s.append(` ${plural(rows.length, "record")} match the search.`);
+  if (active) s.append(` ${plural(rows.length, "record")} ${rows.length === 1 ? "matches" : "match"} the search.`);
+  // Rewriting the same words would make a screen reader say them again.
+  if (s.textContent !== ui.summary.textContent) ui.summary.replaceChildren(s);
 }
 
 function renderFieldOptions() {
   const keep = ui.field.value;
-  const cols = columnsOf(values(), { flat: true });
-  const top = columnsOf(values());
-  const all = [...new Set([...top, ...cols])];
-  ui.field.textContent = "";
-  ui.field.append(el("option", { value: "", text: "Any field" }));
-  for (const c of all) ui.field.append(el("option", { value: c, text: c }));
-  ui.field.value = all.includes(keep) ? keep : "";
+  const all = [...new Set([...allColumns(false), ...allColumns(true)])];
+  const fill = (sel, first, was) => {
+    sel.replaceChildren(el("option", { value: "", text: first }), ...all.map((c) => el("option", { value: c, text: c })));
+    sel.value = all.includes(was) ? was : "";
+  };
+  fill(ui.field, "Any field", keep);
+  fill(ui.dupField, "The whole record", ui.dupField.value);
+  const bad = regexProblem();
+  ui.qMsg.textContent = bad;
+  ui.qMsg.hidden = !bad;
+  ui.q.setAttribute("aria-invalid", String(!!bad));
+  ui.q.placeholder = ui.mode.value === "type" ? "string, number, boolean, null, array or object" : "Text to find";
 }
 
 function renderTabs() {
   const bad = state.errors.filter((e) => !e.warning).length;
+  const had = !ui.errBadge.hidden;
   ui.errBadge.hidden = !state.errors.length;
-  ui.errBadge.textContent = String(state.errors.length);
+  roll(ui.errBadge, state.errors.length);
+  if (state.errors.length && !had) enter(ui.errBadge, { y: 0, scale: 0.3, duration: 320 });
   ui.errBadge.classList.toggle("is-warn", !bad && state.errors.length > 0);
   document.querySelectorAll(".jl-tab").forEach((t) => {
     const on = t.dataset.view === state.view;
@@ -431,8 +535,10 @@ function sortButton(key) {
         if (!state.sort || state.sort.key !== key) state.sort = { key, dir: "asc" };
         else if (state.sort.dir === "asc") state.sort.dir = "desc";
         else state.sort = null;
-        render();
+        render({ travel: "k" });
+        [...ui.table.querySelectorAll("thead button")].find((b) => b.dataset.sort === key)?.focus({ preventScroll: true });
       },
+      "data-sort": key,
     }),
   );
   return th;
@@ -451,6 +557,7 @@ function renderTable() {
   const flat = state.flat;
   const cols = columnsOf(shown, { flat });
   const t = ui.table;
+  const hadFocus = t.contains(document.activeElement);
   t.textContent = "";
   if (!state.records.length) {
     t.append(el("caption", { class: "jl-hint", text: "No records yet. Add one, paste text or open a file." }));
@@ -461,28 +568,28 @@ function renderTable() {
   head.append(el("th", { scope: "col", text: "Actions" }));
   t.append(el("thead", {}, head));
   const body = el("tbody");
-  slice.forEach((idx) => {
+  // One cell takes Tab; the arrow keys move between cells (see the keydown handler).
+  if (!slice.includes(cursor.idx)) cursor.idx = slice[Math.min(cursor.row, slice.length - 1)] ?? -1;
+  if (!cols.includes(cursor.key)) cursor.key = cols[0];
+  const times = new Map();
+  slice.forEach((idx, at) => {
     const rec = state.records[idx];
+    if (idx === cursor.idx) cursor.row = at;
     const row = flat ? flatten(rec.value) : rec.value !== null && typeof rec.value === "object" && !Array.isArray(rec.value) ? rec.value : { value: rec.value };
-    const tr = el("tr", {}, el("td", { class: "jl-num", text: rec.line ? `line ${rec.line}` : `#${idx + 1}`, title: `Record ${idx + 1}` }));
+    const text = JSON.stringify(rec.value) ?? "";
+    times.set(text, (times.get(text) || 0) + 1);
+    const tr = el("tr", { "data-idx": idx, "data-k": `${text}#${times.get(text)}` }, el("td", { class: "jl-num", text: rec.line ? `line ${rec.line}` : `#${idx + 1}`, title: `Record ${idx + 1}` }));
     for (const c of cols) {
       const has = Object.prototype.hasOwnProperty.call(row, c);
       const v = row[c];
       const td = el("td", {
         class: `jl-cell ${has ? "t-" + typeName(v) : "is-missing"}`,
-        tabindex: "0",
+        tabindex: idx === cursor.idx && c === cursor.key ? "0" : "-1",
         title: has ? cellText(v).slice(0, 500) : "Not present. Double-click to add.",
         text: has ? cellText(v) : "—",
       });
       td.dataset.idx = String(idx);
       td.dataset.key = c;
-      td.addEventListener("dblclick", () => editCell(td));
-      td.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === "F2") {
-          e.preventDefault();
-          editCell(td);
-        }
-      });
       tr.append(td);
     }
     tr.append(
@@ -497,10 +604,54 @@ function renderTable() {
     body.append(tr);
   });
   t.append(body);
+  if (hadFocus) cellAt(cursor.idx, cursor.key)?.focus({ preventScroll: true });
 }
 
+/* The active cell. Clicking or tabbing to a cell makes it active. */
+const cursor = { idx: -1, key: "", row: 0 };
+const cellAt = (idx, key) => [...(rowOf(idx)?.cells || [])].find((c) => c.dataset.key === key);
+
+function goToCell(td) {
+  if (!td?.dataset.key) return;
+  td.focus({ preventScroll: true });
+  td.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+ui.table.addEventListener("focusin", (e) => {
+  const td = e.target.closest("td.jl-cell");
+  if (!td) return;
+  cellAt(cursor.idx, cursor.key)?.setAttribute("tabindex", "-1");
+  Object.assign(cursor, { idx: Number(td.dataset.idx), key: td.dataset.key, row: td.parentNode.sectionRowIndex });
+  td.setAttribute("tabindex", "0");
+});
+ui.table.addEventListener("dblclick", (e) => editCell(e.target.closest("td.jl-cell")));
+// Touch has no comfortable double click: a tap on the active cell edits it.
+let tapped = null;
+ui.table.addEventListener("pointerdown", (e) => {
+  tapped = e.pointerType !== "mouse" && e.target === document.activeElement ? e.target : null;
+});
+ui.table.addEventListener("click", (e) => tapped && tapped === e.target && editCell(tapped.closest("td.jl-cell")));
+ui.table.addEventListener("keydown", (e) => {
+  const td = e.target;
+  if (!td.matches("td.jl-cell") || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tr = td.parentNode;
+  const cells = tr.querySelectorAll("td.jl-cell");
+  const to = {
+    ArrowLeft: () => td.previousElementSibling,
+    ArrowRight: () => td.nextElementSibling,
+    ArrowUp: () => tr.previousElementSibling?.cells[td.cellIndex],
+    ArrowDown: () => tr.nextElementSibling?.cells[td.cellIndex],
+    Home: () => cells[0],
+    End: () => cells[cells.length - 1],
+  }[e.key];
+  if (to) goToCell(to());
+  else if (e.key === "Enter" || e.key === "F2") editCell(td);
+  else return;
+  e.preventDefault();
+});
+
 function editCell(td) {
-  if (td.querySelector("input")) return;
+  if (!td || td.querySelector("input")) return;
   const idx = Number(td.dataset.idx);
   const key = td.dataset.key;
   const rec = state.records[idx];
@@ -514,15 +665,20 @@ function editCell(td) {
   input.focus();
   input.select();
   let done = false;
-  const finish = (commit) => {
+  const finish = (commit, stay = true) => {
     if (done) return;
     done = true;
-    if (!commit) return render();
+    // Put the cell back as it was, keeping the keyboard where it is.
+    const leave = () => {
+      td.textContent = cur === undefined ? "—" : cellText(cur);
+      if (stay) td.focus({ preventScroll: true });
+    };
+    if (!commit) return leave();
     const raw = input.value;
-    if (cur === undefined && raw === "") return render();
+    if (cur === undefined && raw === "") return leave();
     // A string stays a string; anything else is read as JSON when it parses.
     const next = parseLoose(raw, typeof cur === "string");
-    if (JSON.stringify(next) === JSON.stringify(cur)) return render();
+    if (JSON.stringify(next) === JSON.stringify(cur)) return leave();
     let value;
     if (!isObj && key === "value") value = next;
     else {
@@ -531,17 +687,27 @@ function editCell(td) {
       else setPath(value, key, next);
     }
     setRecord(idx, value);
+    if (held) return;
+    flash(cellAt(idx, key));
   };
   input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
     if (e.key === "Enter") {
       e.preventDefault();
       finish(true);
+    } else if (e.key === "Tab") {
+      // Save and go on to the next cell, or the one before.
+      e.preventDefault();
+      const to = e.shiftKey ? td.previousElementSibling : td.nextElementSibling;
+      const next = to?.dataset.key;
+      finish(true);
+      goToCell(cellAt(idx, next || key));
     } else if (e.key === "Escape") {
       e.preventDefault();
       finish(false);
     }
   });
-  input.addEventListener("blur", () => finish(true));
+  input.addEventListener("blur", () => finish(true, false));
 }
 
 /** Pretty JSON with light colouring, built as text nodes (never innerHTML). */
@@ -594,7 +760,6 @@ function renderCards() {
   }
 }
 
-let textDirty = false;
 function renderText() {
   const big = state.text.length > TEXT_EDIT_MAX;
   if (!textDirty) ui.text.value = state.text;
@@ -639,21 +804,65 @@ function goToLine(line) {
   ui.gutter.scrollTop = ui.text.scrollTop;
 }
 
+/** The suggested repair for a problem line, worked out once: { lines, fixes } or null. */
+function fixFor(e) {
+  if (state.textFormat !== "jsonl") return null;
+  if (e.fix === undefined) e.fix = e.big ? { lines: [quoteIntegers(e.text, e.big)], fixes: ["put quotes around the long number"] } : repairJson(e.text);
+  return e.fix;
+}
+
+function applyFixes(list) {
+  const todo = list.filter(fixFor);
+  if (!todo.length) return;
+  const at = [...ui.errors.children].findIndex((li) => li.contains(document.activeElement));
+  flip(
+    () => ui.errors.children,
+    () =>
+      editLines((lines) => {
+        for (const e of [...todo].sort((a, b) => b.line - a.line)) lines.splice(e.line - 1, 1, ...e.fix.lines);
+      }),
+    { key: (li) => li.dataset.k },
+  );
+  toast(`${todo.length === 1 ? `Line ${todo[0].line}` : plural(todo.length, "line")} repaired. Ctrl+Z takes it back.`);
+  if (!state.errors.length) burst($("tab-errors"));
+  // The button that was pressed is gone: go on to the next one.
+  const left = ui.errors.querySelectorAll(".jl-fix button");
+  if (at >= 0) (left[Math.min(at, left.length - 1)] || $("tab-errors")).focus({ preventScroll: true });
+}
+
 function renderErrors() {
   ui.errors.textContent = "";
   const bad = state.errors.filter((e) => !e.warning).length;
+  const fixable = state.errors.slice(0, 1000).filter(fixFor).length;
   ui.errHint.textContent = state.errors.length
-    ? "Choose a line to open it in the text view."
+    ? `Choose a line to open it in the text view.${fixable ? " Check a suggested repair before you use it." : ""}`
     : "No problems. Every line is valid.";
-  ui.errActions.hidden = !(bad && state.textFormat === "jsonl");
+  ui.errActions.hidden = !((bad || fixable) && state.textFormat === "jsonl");
+  $("jl-drop-bad").hidden = !bad;
+  $("jl-fix-all").hidden = fixable < 2;
+  $("jl-fix-all").textContent = state.errors.length > 1000 ? "Repair every line that can be repaired" : `Repair ${plural(fixable, "line")}`;
   for (const e of state.errors.slice(0, 1000)) {
     const where = e.line ? `Line ${e.line}${e.column ? `, column ${e.column}` : ""}` : "Text";
     const li = el("li", { class: e.warning ? "is-warn" : "" });
     li.append(
       e.line ? el("button", { type: "button", text: where, onclick: () => goToLine(e.line) }) : el("strong", { text: where }),
-      `: ${e.message}.`,
+      `${e.warning ? " (warning)" : ""}: ${e.message}.`,
     );
-    if (e.text) li.append(el("code", { text: e.text.length > 300 ? e.text.slice(0, 300) + "…" : e.text }));
+    const cut = (s) => (s.length > 300 ? s.slice(0, 300) + "…" : s);
+    if (e.text) li.append(el("code", { text: cut(e.text) }));
+    li.dataset.k = e.message + e.text;
+    const fix = fixFor(e);
+    if (fix) {
+      li.append(
+        el(
+          "div",
+          { class: "jl-fix" },
+          el("p", { text: `Suggested repair: ${fix.fixes.join(", ")}.` }),
+          el("code", { text: fix.lines.slice(0, 5).map(cut).join("\n") }),
+          el("button", { type: "button", class: "btn", "aria-label": `Repair line ${e.line}`, text: "Repair this line", onclick: () => applyFixes([e]) }),
+        ),
+      );
+    }
     ui.errors.append(li);
   }
   if (state.errors.length > 1000) ui.errors.append(el("li", { text: `And ${plural(state.errors.length - 1000, "more problem")}.` }));
@@ -663,6 +872,7 @@ function renderSchema() {
   const t = ui.schema;
   t.textContent = "";
   const sch = schemaOf(values());
+  ui.dup.hidden = !sch.length;
   if (!sch.length) {
     t.append(el("caption", { class: "jl-hint", text: "No fields yet." }));
     return;
@@ -676,19 +886,61 @@ function renderSchema() {
   );
   const body = el("tbody");
   const total = state.records.length;
+  const show = (text, label, filter) => el("button", { type: "button", class: "jl-link", text, "aria-label": label, onclick: () => showOnly(filter) });
   for (const f of sch) {
-    body.append(
-      el(
-        "tr",
-        {},
-        el("td", { text: f.key }),
-        el("td", { text: f.types.join(", ") }),
-        el("td", { text: `${f.count.toLocaleString()} of ${total.toLocaleString()} (${total ? Math.round((f.count / total) * 100) : 0}%)` }),
-      ),
-    );
+    const types = el("td");
+    if (f.types.length === 1) types.append(f.types[0]);
+    else {
+      // Mixed types are usually a mistake, so each one leads to its records.
+      f.typeCounts.forEach(([type, n], i) => {
+        if (i) types.append(", ");
+        types.append(show(`${type} in ${n.toLocaleString()}`, `Show the records where ${f.key} is ${type}`, { field: f.key, mode: "type", query: type }));
+      });
+    }
+    const present = el("td", { text: `${f.count.toLocaleString()} of ${total.toLocaleString()} (${total ? Math.round((f.count / total) * 100) : 0}%)` });
+    if (f.count < total) present.append(" ", show(`Show ${plural(total - f.count, "record")} without it`, `Show the records without ${f.key}`, { field: f.key, mode: "missing" }));
+    body.append(el("tr", {}, el("td", { text: f.key }), types, present));
   }
   t.append(body);
+  renderRepeats();
 }
+
+/** Open the table with a search already set. */
+function showOnly({ field = "", mode = "contains", query = "" }) {
+  ui.q.value = query;
+  ui.regex.checked = false;
+  ui.mode.value = mode;
+  ui.field.value = field;
+  state.page = 0;
+  state.view = "table";
+  render();
+  enter(tableRows(), { y: 8, stagger: 14 });
+  $("tab-table").focus({ preventScroll: true });
+}
+
+/* ---------- Repeated records ---------- */
+function renderRepeats() {
+  const again = repeatsOf(values(), ui.dupField.value);
+  ui.dupDrop.hidden = !again.length;
+  const names = again.slice(0, 6).map((i) => i + 1);
+  ui.dupOut.textContent = !again.length
+    ? ui.dupField.value
+      ? `No two records have the same ${ui.dupField.value}.`
+      : "No record repeats another."
+    : `${plural(again.length, "record")} ${again.length === 1 ? "repeats" : "repeat"} an earlier one: number ${names.join(", ")}${again.length > names.length ? " and others" : ""}.`;
+  ui.dupDrop.textContent = again.length === 1 ? "Remove the repeat" : `Remove ${again.length.toLocaleString()} repeats`;
+  return again;
+}
+ui.dupField.addEventListener("change", renderRepeats);
+ui.dupDrop.addEventListener("click", () => {
+  const again = renderRepeats();
+  if (!again.length) return;
+  editLines((lines) => {
+    for (const i of again.reverse()) lines.splice(state.records[i].line - 1, 1);
+  });
+  $("tab-schema").focus({ preventScroll: true });
+  toast(`Removed ${plural(again.length, "record")}. The first of each was kept. Ctrl+Z brings them back.`);
+});
 
 function exportValues() {
   if (ui.onlyFiltered.checked) return visible().rows.map((i) => state.records[i].value);
@@ -710,6 +962,8 @@ function renderConvert() {
   const notes = [`${plural(vals.length, "record")}, ${formatBytes(new Blob([text]).size)}.`];
   const bad = state.errors.filter((e) => !e.warning).length;
   if (bad) notes.push(`${plural(bad, "line")} that could not be read ${bad === 1 ? "is" : "are"} left out.`);
+  const long = state.errors.filter((e) => e.big).length;
+  if (long) notes.push(`${plural(long, "record")} ${long === 1 ? "has" : "have"} a number with too many digits, which is rounded here. See Problems.`);
   if (isCsv) {
     const hasArrays = vals.some((v) => v && typeof v === "object" && Object.values(ui.outFlat.checked ? flatten(v) : v).some((x) => x !== null && typeof x === "object"));
     if (hasArrays) notes.push("Lists and nested objects are written into one cell as JSON.");
@@ -766,9 +1020,8 @@ ui.dialogText.addEventListener("input", validateDialog);
 ui.dialogText.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
-    if (validateDialog()) {
-      ui.dialog.close("save");
-    }
+    if (validateDialog()) ui.dialog.close("save");
+    else shake(ui.dialogMsg);
   }
 });
 $("jl-dialog-pretty").addEventListener("click", () => {
@@ -924,6 +1177,19 @@ $("jl-paste-btn").addEventListener("click", async () => {
   }
 });
 
+// Ctrl+V anywhere outside a text box opens what was copied.
+document.addEventListener("paste", (e) => {
+  if (e.target.closest?.("input, textarea, [contenteditable]") || ui.dialog.open) return;
+  const file = e.clipboardData?.files?.[0];
+  const text = e.clipboardData?.getData("text/plain") || "";
+  if (!file && !text.trim()) return;
+  e.preventDefault();
+  if (file) return void loadFile(file);
+  pushHistory();
+  load(text, { name: "pasted" });
+  toast("Read the text you pasted");
+});
+
 $("jl-sample-btn").addEventListener("click", () => {
   pushHistory();
   load(toJsonl(SAMPLE) + '{"id": 6, "name": "Broken line", }\n', { format: "jsonl", name: "solvents" });
@@ -983,14 +1249,14 @@ ui.flat.addEventListener("change", () => {
   state.flat = ui.flat.checked;
   render();
 });
-ui.prev.addEventListener("click", () => {
-  state.page = Math.max(0, state.page - 1);
+function turnPage(by) {
+  state.page = Math.max(0, state.page + by);
   render();
-});
-ui.next.addEventListener("click", () => {
-  state.page += 1;
-  render();
-});
+  $("jl-table-wrap").scrollTop = 0;
+  enter(state.view === "table" ? tableRows() : ui.cards.children, { x: by * 18, y: 0, stagger: 10, duration: 300 });
+}
+ui.prev.addEventListener("click", () => turnPage(-1));
+ui.next.addEventListener("click", () => turnPage(1));
 ui.perPage.addEventListener("change", () => {
   state.perPage = Number(ui.perPage.value) || 50;
   state.page = 0;
@@ -1015,8 +1281,8 @@ ui.text.addEventListener("keydown", (e) => {
   }
 });
 $("jl-apply").addEventListener("click", () => {
+  textDirty = false; // the step to undo to is the text as it was last read
   pushHistory();
-  textDirty = false;
   load(ui.text.value, { format: ui.textFormat.value, name: state.fileName, keepView: true });
   const bad = state.errors.filter((e) => !e.warning).length;
   toast(bad ? `Read ${plural(state.records.length, "record")}, ${plural(bad, "line")} still not valid` : `Read ${plural(state.records.length, "record")}`);
@@ -1038,6 +1304,7 @@ $("jl-format-lines").addEventListener("click", () => {
   renderGutter();
 });
 
+$("jl-fix-all").addEventListener("click", () => applyFixes(state.errors));
 $("jl-drop-bad").addEventListener("click", () => {
   const bad = new Set(state.errors.filter((e) => !e.warning).map((e) => e.line));
   if (!bad.size) return;

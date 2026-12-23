@@ -527,6 +527,20 @@
   flex: 1;
   min-width: 0;
 }
+.pg-gutter .bad {
+  color: var(--oxygen-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* Lights up the line an error leads to (Editor.goTo). */
+.pg-lit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--pg-lh);
+  pointer-events: none;
+}
 .pg-hl,
 .pg-ta {
   position: absolute;
@@ -727,8 +741,26 @@
 }
 .pg-line .where {
   flex: none;
-  color: var(--graphite);
-  font-size: 0.75rem;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 0.75rem/1.5 var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.pg-line .where:hover {
+  text-decoration-thickness: 2px;
+}
+@media (pointer: coarse) {
+  .pg-line .where {
+    min-height: 40px;
+  }
+}
+.pg-tab-n {
+  color: var(--oxygen-text);
 }
 .pg-line.l-warn {
   background: var(--surface-2);

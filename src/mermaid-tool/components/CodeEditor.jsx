@@ -57,7 +57,7 @@ function applySiteTheme(monaco, isDark) {
     monaco.editor.setTheme(name);
 }
 
-function CodeEditor({ code, onChange, theme }) {
+function CodeEditor({ code, onChange, theme, error = null }) {
     const editorRef = useRef(null);
     const monacoRef = useRef(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -116,6 +116,21 @@ function CodeEditor({ code, onChange, theme }) {
     useEffect(() => {
         if (monacoRef.current) applySiteTheme(monacoRef.current, theme === 'dark');
     }, [theme]);
+
+    // Underline the line Mermaid stopped at.
+    useEffect(() => {
+        const model = editorRef.current?.getModel();
+        if (!model || !monacoRef.current) return;
+        const line = error?.line ? Math.min(error.line, model.getLineCount()) : 0;
+        monacoRef.current.editor.setModelMarkers(model, 'mermaid', line ? [{
+            startLineNumber: line,
+            endLineNumber: line,
+            startColumn: model.getLineFirstNonWhitespaceColumn(line) || 1,
+            endColumn: model.getLineMaxColumn(line),
+            message: error.text,
+            severity: monacoRef.current.MarkerSeverity.Error,
+        }] : []);
+    }, [error, isLoading]);
 
     const editorOptions = {
         minimap: { enabled: false },

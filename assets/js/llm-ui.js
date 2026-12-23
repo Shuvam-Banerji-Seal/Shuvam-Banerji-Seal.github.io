@@ -22,7 +22,8 @@ import {
   download,
   store,
 } from "./llm-core.js";
-import { renderMarkdown, decorate, finalize, ensureMarked } from "./llm-markdown.js";
+import { renderMarkdown, finalize, liveMarkdown, ensureMarked } from "./llm-markdown.js";
+import { enter, flip } from "./motion-kit.js";
 
 const MAX_CONVS = 100;
 const MAX_ATTACH = 300 * 1024;
@@ -52,6 +53,8 @@ function fmtDay(ts) {
   if (d.toDateString() === y.toDateString()) return "Yesterday";
   return d.toLocaleDateString([], { day: "numeric", month: "short", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" });
 }
+// On a phone the return key has to add a line: there is no Shift+Enter.
+const touchOnly = matchMedia("(hover: none) and (pointer: coarse)");
 const secs = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`);
 
 export async function mountLLM(root, cfg) {
@@ -62,6 +65,7 @@ export async function mountLLM(root, cfg) {
     settings: `${prefix}-settings`,
     convs: `${prefix}-convs-v1`,
     active: `${prefix}-active`,
+    draft: `${prefix}-draft`,
     presets: `${prefix}-presets`,
     session: `${prefix}-session-keys`,
   };
@@ -235,13 +239,45 @@ export async function mountLLM(root, cfg) {
     convs.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
+  // The list is kept newest first, so the oldest go when there are too many.
   function persistConvs() {
-    if (convs.length > MAX_CONVS) convs.length = MAX_CONVS;
+    if (convs.length > MAX_CONVS) {
+      convs.length = MAX_CONVS;
+      if (!state.capWarned) toast(`Only the ${MAX_CONVS} most recent chats are kept, so the oldest was removed. Export chats you want to keep.`);
+      state.capWarned = true;
+    }
     if (!store.set(KEYS.convs, convs) && !state.storageWarned) {
       state.storageWarned = true;
       toast("Browser storage is full, so this chat is not being saved. Export the chats you want and delete old ones.");
     }
   }
+
+  /** A chat was used: it goes to the top of the list. */
+  function touch(conv) {
+    conv.updatedAt = Date.now();
+    const i = convs.indexOf(conv);
+    if (i > 0) convs.unshift(...convs.splice(i, 1));
+  }
+
+  // The same page in another tab writes the same list. Take its changes in, so
+  // that this tab does not write over them.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEYS.convs) return;
+    const mine = state.conv;
+    loadConvs();
+    if (mine) {
+      const i = convs.findIndex((c) => c.id === mine.id);
+      if (state.busy || (i >= 0 && convs[i].updatedAt <= mine.updatedAt)) {
+        // Ours is as new, or a reply is on its way into it.
+        if (i >= 0) convs[i] = mine;
+        else convs.unshift(mine);
+      } else {
+        state.conv = convs[i] || null;
+        renderThread();
+      }
+    }
+    renderConvList();
+  });
 
   function newConv() {
     return { id: uid(), title: "New chat", createdAt: Date.now(), updatedAt: Date.now(), system: "", messages: [] };
@@ -312,17 +348,16 @@ export async function mountLLM(root, cfg) {
     });
   }
 
-  function renderConvList() {
+  function renderConvList(typing = false) {
     const q = ui.convSearch.value.trim().toLowerCase();
     const list = convs.filter(
       (c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q)),
     );
-    ui.convList.replaceChildren(
-      ...list.map((c) => {
+    const items = list.map((c) => {
         const active = state.conv && state.conv.id === c.id;
         return el(
           "li",
-          { class: "conv" + (active ? " is-active" : "") },
+          { class: "conv" + (active ? " is-active" : ""), "data-conv": c.id },
           el(
             "button",
             { type: "button", class: "conv-open", "data-id": c.id, "aria-current": active ? "true" : null },
@@ -337,8 +372,12 @@ export async function mountLLM(root, cfg) {
             text: "Delete",
           }),
         );
-      }),
-    );
+      });
+    const focused = ui.convList.contains(document.activeElement) && document.activeElement.closest("[data-conv]")?.dataset.conv;
+    const update = () => ui.convList.replaceChildren(...items);
+    if (typing) update();
+    else flip(() => ui.convList.children, update, { key: (li) => li.dataset.conv });
+    if (focused) items.find((li) => li.dataset.conv === focused)?.querySelector(".conv-open").focus({ preventScroll: true });
     ui.convEmpty.hidden = list.length > 0;
     ui.convEmpty.textContent = convs.length ? "No chats match that search." : "Chats you start are saved here, in this browser only.";
     ui.title.value = state.conv ? state.conv.title : "";
@@ -402,14 +441,19 @@ export async function mountLLM(root, cfg) {
 
   function finishNote(meta) {
     if (!meta) return "";
+    if (meta.failed) return "The connection dropped before the reply finished.";
     if (meta.stopped) return "Stopped before the reply finished.";
     const f = String(meta.finish || "").toLowerCase();
-    if (f === "length" || f === "max_tokens" || f === "max_output_tokens") return "Cut off at the output token limit. Raise it in the settings and regenerate, or ask the model to continue.";
+    if (f === "length" || f === "max_tokens" || f === "max_output_tokens") return "Cut off at the output token limit. Raise it in the settings and regenerate, or press Continue.";
+    if (f === "incomplete") return "The connection closed before the provider said it was finished, so this reply may be cut short.";
     if (f === "refusal" || f.startsWith("blocked") || f === "safety" || f === "content_filter") return `The provider declined or filtered this reply (${meta.finish}).`;
     return "";
   }
 
-  function buildMsg(m, isLast) {
+  const cutShort = (meta) => !!meta && (meta.stopped || /^(length|max_tokens|max_output_tokens|incomplete)$/i.test(meta.finish || ""));
+
+  /** `md`: the element the reply was streamed into, kept so that nothing is drawn twice. */
+  function buildMsg(m, isLast, md) {
     const art = el("article", { class: `msg msg-${m.role}`, "data-id": m.id });
     const who = m.role === "user" ? "You" : (m.meta && m.meta.model) || "Assistant";
     art.append(el("header", { class: "msg-head" }, el("span", { class: "msg-role", text: who }), el("time", { text: fmtTime(m.ts) })));
@@ -419,9 +463,11 @@ export async function mountLLM(root, cfg) {
       body.textContent = m.content;
     } else {
       if (m.reasoning) body.append(reasoningBlock(m.reasoning));
-      const md = el("div", { class: "md" });
-      md.innerHTML = renderMarkdown(m.content);
-      finalize(md);
+      if (!md) {
+        md = el("div", { class: "md" });
+        md.innerHTML = renderMarkdown(m.content);
+        finalize(md);
+      }
       body.append(md);
     }
     art.append(body);
@@ -441,12 +487,45 @@ export async function mountLLM(root, cfg) {
     }
     const acts = el("div", { class: "msg-actions" });
     const btn = (act, label) => el("button", { type: "button", class: "msg-act", "data-act": act, text: label });
+    if (m.versions && m.versions.length > 1) {
+      const step = (by, label, sign) => {
+        const b = btn(by < 0 ? "older" : "newer", sign);
+        b.setAttribute("aria-label", label);
+        b.disabled = !m.versions[m.v + by];
+        return b;
+      };
+      acts.append(
+        el(
+          "span",
+          { class: "msg-versions" },
+          step(-1, "Show the reply before this one", "\u2190"),
+          el("span", { class: "msg-version", text: `Reply ${m.v + 1} of ${m.versions.length}` }),
+          step(1, "Show the reply after this one", "\u2192"),
+        ),
+      );
+    }
     acts.append(btn("copy", "Copy"));
-    if (m.role === "assistant" && isLast) acts.append(btn("regen", "Regenerate"));
+    if (m.role === "assistant" && isLast) {
+      if (cutShort(m.meta)) acts.append(btn("continue", "Continue"));
+      acts.append(btn("regen", "Regenerate"));
+    }
+    if (m.role === "user" && isLast) acts.append(btn("reply", "Get a reply"));
     if (m.role === "user") acts.append(btn("edit", "Edit and resend"));
     acts.append(btn("delete", "Delete"));
     art.append(acts);
     return art;
+  }
+
+  const artOf = (id) => [...ui.thread.querySelectorAll(".msg")].find((n) => n.dataset.id === id);
+
+  /** Add one message below the others, without drawing them again. */
+  function appendMsg(m) {
+    ui.thread.querySelector(".empty-chat")?.remove();
+    ui.thread.querySelectorAll("[data-act=regen], [data-act=continue], [data-act=reply]").forEach((b) => b.remove());
+    const art = buildMsg(m, false);
+    ui.thread.append(art);
+    scrollToEnd(true);
+    enter(art, { y: 18, duration: 320 });
   }
 
   function reasoningBlock(text) {
@@ -463,6 +542,7 @@ export async function mountLLM(root, cfg) {
     if (row.children.length) n.append(row);
     ui.thread.append(n);
     scrollToEnd(true);
+    enter(n, { y: 10, duration: 260 });
   }
   function removeNotices() {
     ui.thread.querySelectorAll(".llm-notice").forEach((n) => n.remove());
@@ -475,7 +555,7 @@ export async function mountLLM(root, cfg) {
   ui.thread.addEventListener("scroll", () => {
     const gap = ui.thread.scrollHeight - ui.thread.scrollTop - ui.thread.clientHeight;
     state.stick = gap < 80;
-    ui.jump.hidden = state.stick || !state.busy;
+    ui.jump.hidden = gap < (state.busy ? 80 : 600);
   });
   ui.jump.addEventListener("click", () => {
     state.stick = true;
@@ -492,32 +572,42 @@ export async function mountLLM(root, cfg) {
     wait.innerHTML = '<thinking-orb size="18" label="Waiting for the first words"></thinking-orb>';
     wait.append(el("span", { text: "Thinking" }));
     const md = el("div", { class: "md" });
+    // A slow model looks like a broken one, so say how long it has been.
+    const t0 = Date.now();
+    const clock = setInterval(() => {
+      if (!wait.isConnected || wait.hidden) return void (Date.now() - t0 > 2000 && clearInterval(clock));
+      const s = Math.round((Date.now() - t0) / 1000);
+      if (s >= 3) wait.lastChild.textContent = `${wait.dataset.word || "Thinking"}, ${s} s`;
+    }, 1000);
     const reasoning = el("details", { class: "reasoning", hidden: true }, el("summary", { text: "Reasoning" }), el("div", { class: "reasoning-body" }));
     body.append(wait, reasoning, md);
     art.append(body);
-    return { art, body, wait, md, reasoning };
+    return { art, body, wait, md, reasoning, update: liveMarkdown(md) };
   }
 
   async function streamInto(live, { providerId, model, apiKey, messages, signal, onProgress }) {
     let acc = "";
     let reason = "";
     let timer = 0;
+    let gap = 60;
     const flush = () => {
       timer = 0;
+      const t0 = performance.now();
       if (acc) {
         live.wait.hidden = true;
-        live.md.innerHTML = renderMarkdown(acc);
-        decorate(live.md);
+        enter(live.update(acc), { y: 6, duration: 260 });
       }
       if (reason) {
         live.reasoning.hidden = false;
         live.reasoning.querySelector(".reasoning-body").textContent = reason;
-        if (!acc) live.wait.querySelector("span").textContent = "Reasoning";
+        if (!acc && !live.wait.dataset.word) live.wait.lastChild.textContent = live.wait.dataset.word = "Reasoning";
       }
       onProgress && onProgress(acc);
+      // A very long reply takes longer to draw: draw it less often.
+      gap = Math.max(60, (performance.now() - t0) * 4);
     };
     const sched = () => {
-      if (!timer) timer = setTimeout(flush, 60);
+      if (!timer) timer = setTimeout(flush, gap);
     };
     try {
       const r = await runChat({
@@ -566,7 +656,11 @@ export async function mountLLM(root, cfg) {
     return m;
   }
 
-  async function generate() {
+  /**
+   * Ask for a reply to the conversation. `redo` is an assistant message to write
+   * again: it stays saved until the new reply exists, and is kept as a version.
+   */
+  async function generate(redo = null) {
     const conv = state.conv;
     if (!conv || state.busy || !conv.messages.length) return;
     const providerId = S.provider;
@@ -579,9 +673,16 @@ export async function mountLLM(root, cfg) {
     }
     removeNotices();
     conv.system = S.system;
-    const messages = conv.messages.map((m) => ({ role: m.role, content: messageWithAttachments(m) }));
+    // Clearing the chat gives it a new list, so a late reply cannot land in it.
+    const msgs = conv.messages;
+    const upTo = redo ? msgs.indexOf(redo) : msgs.length;
+    const messages = msgs.slice(0, upTo).map((m) => ({ role: m.role, content: messageWithAttachments(m) }));
     const live = liveMessage(model);
-    ui.thread.append(live.art);
+    const old = redo && artOf(redo.id);
+    if (old) old.replaceWith(live.art);
+    else ui.thread.append(live.art);
+    ui.thread.querySelectorAll("[data-act=reply]").forEach((b) => b.remove());
+    enter(live.art, { y: 10, duration: 260 });
     state.stick = true;
     scrollToEnd(true);
 
@@ -591,18 +692,36 @@ export async function mountLLM(root, cfg) {
     updateControls();
     setStatus(true, `Generating with ${model}`);
 
-    const visible = () => state.conv === conv && live.art.isConnected;
+    const visible = () => state.conv === conv && conv.messages === msgs && live.art.isConnected;
     const commit = (r, extra) => {
       const msg = buildAssistant(r, providerId, model, extra);
-      conv.messages.push(msg);
-      conv.updatedAt = Date.now();
+      if (redo) {
+        const part = ({ content, reasoning, meta, ts }) => ({ content, reasoning, meta, ts });
+        msg.versions = [...(redo.versions || [part(redo)]), part(msg)];
+        msg.v = msg.versions.length - 1;
+        msgs.splice(upTo, 1, msg);
+      } else msgs.push(msg);
+      touch(conv);
       persistConvs();
       if (visible()) {
-        live.art.replaceWith(buildMsg(msg, true));
         // the previous "Regenerate" belongs only to the newest assistant message
-        ui.thread.querySelectorAll(".msg-assistant:not(:last-of-type) [data-act=regen]").forEach((b) => b.remove());
+        ui.thread.querySelectorAll("[data-act=regen], [data-act=continue]").forEach((b) => b.remove());
+        live.update(msg.content, true);
+        const art = buildMsg(msg, true, live.md);
+        live.art.replaceWith(art);
+        enter(art.querySelectorAll(".msg-meta, .msg-note, .msg-actions"), { y: 6, stagger: 50, duration: 280 });
+        scrollToEnd(false);
       }
       renderConvList();
+    };
+    // Nothing was written: put back what was there before.
+    const giveUp = () => {
+      const here = visible();
+      if (here && redo) live.art.replaceWith(buildMsg(redo, true));
+      else live.art.remove();
+      const last = msgs[msgs.length - 1];
+      if (here && last.role === "user") artOf(last.id)?.replaceWith(buildMsg(last, true));
+      return here;
     };
 
     try {
@@ -615,34 +734,29 @@ export async function mountLLM(root, cfg) {
         onProgress: (acc) => {
           scrollToEnd(false);
           ui.jump.hidden = state.stick;
-          setStatus(true, `Generating with ${model}, about ${formatCount(estimateTokens(acc))} tokens so far`);
+          setStatus(true, `Generating with ${model}`, `about ${formatCount(estimateTokens(acc))} tokens so far`);
         },
       });
       if (!r.text.trim()) {
-        live.art.remove();
-        showNotice(
-          `${provider().name} returned an empty reply${r.finish ? ` (finish reason: ${r.finish})` : ""}. Some models spend the whole output limit on reasoning: try raising max output tokens.`,
-          { retry: true },
-        );
+        if (giveUp())
+          showNotice(
+            `${PROVIDERS[providerId].name} returned an empty reply${r.finish ? ` (finish reason: ${r.finish})` : ""}. Some models spend the whole output limit on reasoning: try raising max output tokens.`,
+            { retry: true },
+          );
       } else {
         commit(r);
         if (r.notes && r.notes.length) toast(r.notes.join(" "));
       }
     } catch (err) {
-      if (err && err.name === "AbortError") {
-        const p = err.partial;
-        if (p && p.text.trim()) commit(p, { stopped: true });
-        else live.art.remove();
-      } else {
-        const p = err && err.partial;
-        if (p && p.text.trim()) commit(p, { stopped: true, failed: true });
-        else live.art.remove();
-        if (visible() || state.conv === conv)
-          showNotice(err && err.message ? err.message : "Something went wrong.", {
-            retry: true,
-            settings: err && (err.kind === "auth" || err.kind === "notfound"),
-          });
-      }
+      const p = err && err.partial;
+      const stopped = err && err.name === "AbortError";
+      if (p && p.text.trim()) commit(p, stopped ? { stopped: true } : { stopped: true, failed: true });
+      else giveUp();
+      if (!stopped && state.conv === conv)
+        showNotice(err && err.message ? err.message : "Something went wrong.", {
+          retry: true,
+          settings: err && (err.kind === "auth" || err.kind === "notfound"),
+        });
     } finally {
       state.busy = false;
       state.abort = null;
@@ -653,16 +767,19 @@ export async function mountLLM(root, cfg) {
     }
   }
 
-  function setStatus(busy, text) {
+  function setStatus(busy, text, count = "") {
     ui.status.setAttribute("aria-live", busy ? "polite" : "off");
     if (!busy) {
-      ui.status.textContent = "Enter sends. Shift+Enter adds a line.";
+      ui.status.textContent = touchOnly.matches ? "Enter adds a line." : "Enter sends. Shift+Enter adds a line.";
       return;
     }
     if (!ui.status.querySelector("thinking-orb")) {
-      ui.status.innerHTML = '<thinking-orb size="16" label="Generating reply"></thinking-orb><span></span>';
+      // The running count is hidden from screen readers, which would read every change.
+      ui.status.innerHTML = '<thinking-orb size="16" label="Generating reply"></thinking-orb><span></span><span class="llm-count" aria-hidden="true"></span>';
     }
-    ui.status.querySelector("span").textContent = text;
+    const [say, live] = ui.status.querySelectorAll("span");
+    if (say.textContent !== text) say.textContent = text;
+    live.textContent = count;
   }
 
   function updateControls() {
@@ -694,17 +811,22 @@ export async function mountLLM(root, cfg) {
     if (state.attachments.length) msg.attachments = state.attachments.map((a) => ({ name: a.name, text: a.text }));
     conv.messages.push(msg);
     if (first && !conv.titled) conv.title = titleFrom(text || (msg.attachments && msg.attachments[0].name));
-    conv.updatedAt = Date.now();
+    touch(conv);
     persistConvs();
     store.set(KEYS.active, conv.id);
     ui.input.value = "";
+    keepDraft();
     autosize();
     state.attachments = [];
     renderChips();
-    renderThread();
+    removeNotices();
+    appendMsg(msg);
     renderConvList();
     await generate();
-    ui.input.focus();
+    // Ready for the next message, unless the reader has moved on. On a phone
+    // this would open the keyboard over the reply.
+    const at = document.activeElement;
+    if (!touchOnly.matches && (!at || at === document.body || composer.contains(at))) ui.input.focus({ preventScroll: true });
   }
 
   // ------------------------------------------------- message actions
@@ -729,12 +851,7 @@ export async function mountLLM(root, cfg) {
       // not send it back to the model as if it were a finished answer.
       const c = state.conv;
       const last = c && c.messages[c.messages.length - 1];
-      if (last && last.role === "assistant" && last.meta && last.meta.failed && !state.busy) {
-        c.messages.pop();
-        persistConvs();
-        renderThread();
-      }
-      return generate();
+      return generate(last && last.role === "assistant" ? last : null);
     }
     const act = t.dataset.act;
     if (!act) return;
@@ -747,10 +864,26 @@ export async function mountLLM(root, cfg) {
     if (act === "copy") return copyText(m.content, t);
     if (state.busy) return toast("Wait for the reply to finish, or press Stop.");
     if (act === "regen") {
-      conv.messages.splice(idx);
-      persistConvs();
-      renderThread();
+      generate(m);
+    } else if (act === "reply") {
       generate();
+    } else if (act === "continue") {
+      const ask = { id: uid(), role: "user", content: "Continue from exactly where you stopped.", ts: Date.now() };
+      conv.messages.push(ask);
+      touch(conv);
+      persistConvs();
+      appendMsg(ask);
+      generate();
+    } else if (act === "older" || act === "newer") {
+      const v = m.v + (act === "older" ? -1 : 1);
+      if (!m.versions[v]) return;
+      Object.assign(m, { reasoning: undefined, meta: undefined }, m.versions[v], { v });
+      persistConvs();
+      const now = buildMsg(m, idx === conv.messages.length - 1);
+      art.replaceWith(now);
+      enter(now.querySelector(".msg-body"), { x: act === "older" ? -18 : 18, y: 0, duration: 260 });
+      (now.querySelector(`[data-act=${act}]:not(:disabled)`) || now.querySelector("[data-act=older]:not(:disabled), [data-act=newer]:not(:disabled)")).focus({ preventScroll: true });
+      updateEstimate();
     } else if (act === "delete") {
       const removed = conv.messages.splice(idx, m.role === "user" && conv.messages[idx + 1] && conv.messages[idx + 1].role === "assistant" ? 2 : 1);
       conv.updatedAt = Date.now();
@@ -785,10 +918,22 @@ export async function mountLLM(root, cfg) {
         onclick: () => {
           const v = ta.value.trim();
           if (!v && !(m.attachments && m.attachments.length)) return;
-          conv.messages.splice(idx);
-          conv.messages.push({ ...m, content: v, ts: Date.now() });
+          const before = conv.messages;
+          conv.messages = [...before.slice(0, idx), { ...m, content: v, ts: Date.now() }];
+          touch(conv);
           persistConvs();
           renderThread();
+          renderConvList();
+          if (before.length > idx + 1)
+            toast("Message changed. The messages after it were removed.", {
+              label: "Undo",
+              fn: () => {
+                stopIfBusy();
+                conv.messages = before;
+                persistConvs();
+                if (state.conv === conv) renderThread();
+              },
+            });
           generate();
         },
       }),
@@ -841,12 +986,15 @@ export async function mountLLM(root, cfg) {
     ui.count.title = "Estimate at about four characters per token. The provider's own count is shown under each reply when it reports one.";
   }
 
+  /** What is typed but not sent yet survives a reload of this tab. */
+  const keepDraft = () => store.setSession(KEYS.draft, ui.input.value);
   ui.input.addEventListener("input", () => {
     autosize();
     updateEstimate();
+    keepDraft();
   });
   ui.input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && (!touchOnly.matches || e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       sendMessage();
     }
@@ -1237,7 +1385,7 @@ export async function mountLLM(root, cfg) {
 
   // ------------------------------------------- conversations: wiring
   $("#new-chat-btn").addEventListener("click", startNewChat);
-  ui.convSearch.addEventListener("input", renderConvList);
+  ui.convSearch.addEventListener("input", () => renderConvList(true));
   ui.convList.addEventListener("click", (e) => {
     const open = e.target.closest(".conv-open");
     if (open) return openConv(open.dataset.id);
@@ -1278,7 +1426,7 @@ export async function mountLLM(root, cfg) {
     stopIfBusy();
     const old = conv.messages;
     conv.messages = [];
-    conv.updatedAt = Date.now();
+    touch(conv);
     persistConvs();
     renderThread();
     toast("Chat cleared.", {
@@ -1493,8 +1641,10 @@ export async function mountLLM(root, cfg) {
 
     function finishPane(s, p, live, r, t, stopped) {
       live.wait.remove();
-      live.md.innerHTML = renderMarkdown(r.text);
-      finalize(live.md);
+      live.update(r.text, true);
+      const note = finishNote({ finish: r.finish, stopped });
+      if (!r.text.trim()) live.body.append(el("p", { class: "msg-note", text: "This model returned an empty reply. It may have spent the whole output limit on reasoning: try raising max output tokens." }));
+      else if (note) live.body.append(el("p", { class: "msg-note", text: note }));
       const out = r.usage ? r.usage.output : estimateTokens(r.text);
       const approx = r.usage ? "" : "about ";
       const bits = [];
@@ -1504,7 +1654,8 @@ export async function mountLLM(root, cfg) {
       if (r.totalMs > 0 && out) bits.push(`${approx}${Math.round(out / (r.totalMs / 1000))} tokens/s`);
       if (stopped) bits.push("stopped");
       p.stats.textContent = bits.join(" · ");
-      p.actions.hidden = false;
+      p.actions.hidden = !r.text.trim();
+      enter([p.stats, p.actions], { y: 6, duration: 280 });
       state.cmp.last[s] = buildAssistant(r, t.providerId, t.model, stopped ? { stopped: true } : {});
     }
 
@@ -1543,6 +1694,9 @@ export async function mountLLM(root, cfg) {
   updateControls();
   setStatus(false);
   setView("chat");
+  ui.input.value = store.getSession(KEYS.draft, "") || "";
+  autosize();
+  updateEstimate();
 
   // keep the old inline-handler names working
   window.sendMessage = sendMessage;

@@ -211,6 +211,31 @@
 }
 
 /* ---------- Sources, filters, tools ---------- */
+.pf-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin-bottom: 14px;
+  outline: none;
+}
+
+.pf-trail p {
+  margin: 0;
+  font: 600 1.0625rem/1.4 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.pf-trail a {
+  color: var(--nitrogen);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.pf-trail .pf-link {
+  text-align: left;
+}
+
 .pf-sources {
   display: flex;
   flex-wrap: wrap;
@@ -338,6 +363,8 @@
 /* ---------- Paper rows ---------- */
 .pf-list {
   min-height: 0;
+  /* arrive() keeps the paper being read in place itself. */
+  overflow-anchor: none;
 }
 
 .pf-paper {
@@ -473,6 +500,21 @@
   fill: currentColor;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .pf-save.is-new svg {
+    animation: pf-star 0.38s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+@keyframes pf-star {
+  from {
+    transform: scale(0.4) rotate(-72deg);
+  }
+  60% {
+    transform: scale(1.3) rotate(6deg);
+  }
+}
+
 /* ---------- Empty, error and loading states ---------- */
 .pf-empty {
   max-width: 64ch;
@@ -589,6 +631,10 @@
   .pf-tools,
   .pf-export {
     width: 100%;
+  }
+  /* The results are scrolled to after a search; keep them clear of the navbar. */
+  .pf-results {
+    scroll-margin-top: 72px;
   }
   .pf-export select {
     flex: 1 1 120px;

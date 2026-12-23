@@ -279,3 +279,71 @@ export function finalize(root) {
   decorate(root, { highlight: true });
   typesetMath(root);
 }
+
+/**
+ * Render a reply that is still being written. Returns update(text, done), which
+ * brings `root` up to date and returns the blocks (paragraphs, lists, code) that
+ * are new. Blocks that have not changed keep their nodes, so a selection inside
+ * them survives, and each block gets its colours and maths as soon as it is whole.
+ */
+export function liveMarkdown(root) {
+  let blocks = []; // [{ key, html, nodes, whole }]
+
+  const split = (text) => {
+    const bag = [];
+    const src = protectMath(String(text || ""), bag);
+    let tokens = null;
+    try {
+      tokens = window.marked ? window.marked.lexer(src, { gfm: true, breaks: false }) : null;
+    } catch {}
+    // Raw HTML can open in one block and close in another, so it cannot be split.
+    if (!tokens || tokens.some((t) => t.type === "html")) return [{ key: text, make: () => renderMarkdown(text) }];
+    return tokens
+      .filter((t) => t.type !== "space" && t.type !== "def")
+      .map((t) => ({
+        key: t.raw.replace(/@@MATH(\d+)@@/g, (m, n) => m + (bag[n]?.tex ?? "")),
+        make: () => restoreMath(sanitize(window.marked.parser([t], { gfm: true, breaks: false })), bag),
+      }));
+  };
+
+  return (text, done = false) => {
+    const next = split(text);
+    const prev = blocks;
+    const fresh = [];
+    blocks = next.map(({ key, make }, i) => {
+      const old = prev[i];
+      const whole = done || i < next.length - 1;
+      if (!done && old && old.key === key && old.whole === whole) return old;
+      const html = !done && old?.key === key ? old.html : make();
+      let nodes = old?.nodes;
+      if (!old || old.html !== html) {
+        const box = document.createElement("div");
+        box.innerHTML = html.trim();
+        decorate(box);
+        const [was, now] = [old?.nodes, [...box.childNodes]];
+        if (was?.length === 1 && now.length === 1 && was[0].tagName && was[0].tagName === now[0].tagName) {
+          // The same block, longer: fill the element that is there.
+          const code = [was[0], now[0]].map((n) => n.querySelector(":scope > pre > code"));
+          if (code[0] && code[1] && code[0].className.split(" ")[0] === code[1].className) {
+            code[0].textContent = code[1].textContent;
+            delete code[0].dataset.hl;
+            delete code[0].dataset.highlighted;
+          } else was[0].replaceChildren(...now[0].childNodes);
+        } else {
+          const at = was?.[0] || null;
+          for (const n of now) root.insertBefore(n, at);
+          was?.forEach((n) => n.remove());
+          nodes = now;
+          if (!old) fresh.push(...now.filter((n) => n.nodeType === 1));
+        }
+      }
+      return { key, html, nodes, whole };
+    });
+    for (const b of prev.slice(next.length)) for (const n of b.nodes) n.remove();
+    typesetMath(root);
+    if (blocks.some((b) => b.whole && b.nodes.some((n) => n.querySelector?.("pre code:not([data-hl])")))) {
+      for (const b of blocks) if (b.whole) for (const n of b.nodes) if (n.nodeType === 1) decorate(n, { highlight: true });
+    }
+    return fresh;
+  };
+}

@@ -3,15 +3,18 @@
 // client side: code lives in localStorage, share links carry the code in the
 // URL hash, and nothing is sent anywhere.
 //
-// Sections: storage · templates · highlighter · editor · console ·
+// Sections: storage · templates · highlighter · loop limit · editor · console ·
 // document builder + preview shim · run · share · dialog/notice/popover ·
 // snippets · import · layout (splitter, tabs, device, fullscreen) · boot.
+
+import { enter, flash, roll } from "./motion-kit.js";
 
 // ── storage ─────────────────────────────────────────────────────────────
 const LS_KEY = "pg-code-v1"; // {h, c, j, l}
 const LS_BACKUP = "pg-backup-v1"; // previous code, kept when something replaces it
 const LS_SNIPS = "pg-snippets-v1";
 const LS_PREFS = "pg-prefs-v1";
+const LS_RUNNING = "pg-running-v1"; // set while code starts; still there on load if it hung the page
 
 function lsGet(key, fallback = null) {
   try {
@@ -631,6 +634,70 @@ function hlHtmlText(out, s) {
   out.text(s.slice(last));
 }
 
+// ── loop limit ──────────────────────────────────────────────────────────
+// A loop that never ends (often one that is only half typed) would freeze the
+// page. In the preview each while and for condition first asks __pgLoop(line),
+// which throws when the loop has held the page for too long. Nothing is added
+// to downloaded, shared or opened-in-a-tab code. Every insertion stays on its
+// own line, so line numbers in errors are right; `cuts` corrects the columns.
+const LOOP_OFF = /\/[*/]\s*long loop\b/i;
+function limitLoops(src) {
+  const cuts = [];
+  if (LOOP_OFF.test(src) || !/\b(?:while|for)\b/.test(src)) return { code: src, cuts };
+  // Significant tokens only: strings, comments and regular expressions are skipped.
+  const re = new RegExp(JS_RE.source, "g");
+  const toks = [];
+  let last = "";
+  let m;
+  while ((m = re.exec(src))) {
+    if (m[1] !== undefined || /^\s$/.test(m[0])) continue;
+    if (m[5] !== undefined && (last === "val" || last === ")")) re.lastIndex = m.index + 1;
+    const text = m[5] !== undefined && re.lastIndex === m.index + 1 ? "/" : m[0];
+    const word = m[4] !== undefined;
+    toks.push({ text: word || m[6] !== undefined || text === "/" ? text : "", at: m.index });
+    if (word) last = JS_KEYWORDS.has(text) ? (JS_REGEX_AFTER.has(text) ? "op" : "kw") : "val";
+    else if (m[6] !== undefined || text === "/") last = text === ")" || text === "]" ? ")" : "op";
+    else last = "val";
+  }
+  const line = (at) => src.slice(0, at).split("\n").length;
+  const adds = [];
+  for (let i = 0; i < toks.length - 2; i++) {
+    const w = toks[i].text;
+    if ((w !== "while" && w !== "for") || toks[i - 1]?.text === "." || toks[i + 1].text !== "(") continue;
+    const call = `__pgLoop(${line(toks[i].at)})`;
+    if (w === "while") adds.push([toks[i + 1].at + 1, call + ","]);
+    else {
+      // for (start; test; step): the test is after the first ; of its own brackets.
+      let depth = 0;
+      for (let j = i + 1; j < toks.length; j++) {
+        const t = toks[j].text;
+        if ("([{".includes(t) && t) depth++;
+        else if (")]}".includes(t) && t && !--depth) break;
+        else if (t === ";" && depth === 1) {
+          adds.push([toks[j].at + 1, toks[j + 1]?.text === ";" ? call : call + ","]);
+          break;
+        }
+      }
+    }
+  }
+  if (!adds.length) return { code: src, cuts };
+  let code = "";
+  let from = 0;
+  for (const [at, text] of adds) {
+    code += src.slice(from, at) + text;
+    from = at;
+    cuts.push({ line: line(at), col: at - lineStart(src, at) + 1, len: text.length });
+  }
+  code += src.slice(from);
+  try {
+    // Parsed, never called: if the insertion broke the script, run it untouched.
+    new Function(code);
+  } catch (e) {
+    return { code: src, cuts: [] };
+  }
+  return { code, cuts };
+}
+
 const HIGHLIGHT = { html: hlHtml, css: hlCss, js: hlJs };
 const HIGHLIGHT_LIMIT = 60000; // characters; bigger files are shown unstyled
 const LONG_LINE = /[^\n]{3001}/; // a single line this long (minified code) is shown unstyled
@@ -677,10 +744,12 @@ class Editor {
     this.gutter = this.root.querySelector(".pg-gutter");
     this.pos = $("pos-" + lang);
     this.lines = 0;
+    this.marks = new Set(); // lines with an error in the last run
     this.tabFocus = false;
 
     const ta = this.ta;
     ta.addEventListener("input", () => {
+      this.mark(null);
       this.refresh();
       this.onChange(this.lang);
     });
@@ -715,13 +784,61 @@ class Editor {
     for (let i = v.indexOf("\n"); i >= 0; i = v.indexOf("\n", i + 1)) n++;
     if (n !== this.lines) {
       this.lines = n;
-      let nums = "1";
-      for (let i = 2; i <= n; i++) nums += "\n" + i;
-      this.gutter.textContent = nums;
-      this.gutter.style.setProperty("--digits", Math.max(2, String(n).length));
+      this.number();
     }
     this.syncScroll();
     this.updatePos();
+  }
+
+  number() {
+    const n = this.lines;
+    const parts = [];
+    let run = "";
+    for (let i = 1; i <= n; i++) {
+      const nl = i < n ? "\n" : "";
+      if (this.marks.has(i)) {
+        parts.push(run, mk("span", "bad", String(i)));
+        run = nl;
+      } else run += i + nl;
+    }
+    this.gutter.replaceChildren(...parts, run);
+    this.gutter.style.setProperty("--digits", Math.max(2, String(n).length));
+  }
+
+  /** Mark a line that failed; null clears the marks. */
+  mark(line) {
+    if (line === null ? !this.marks.size : this.marks.has(line)) return;
+    if (line === null) this.marks.clear();
+    else this.marks.add(line);
+    this.number();
+    this.syncScroll();
+  }
+
+  /** Put the caret at a line and column, in view. */
+  goTo(line, col) {
+    const ta = this.ta;
+    const v = ta.value;
+    let at = 0;
+    for (let i = 1; i < line; i++) {
+      const nl = v.indexOf("\n", at);
+      if (nl < 0) break;
+      at = nl + 1;
+    }
+    const pos = Math.min(at + Math.max(0, (col || 1) - 1), lineEnd(v, at));
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(pos, pos);
+    const lh = parseFloat(getComputedStyle(ta).lineHeight) || 22;
+    ta.scrollTop = Math.max(0, (line - 1) * lh - ta.clientHeight / 2 + lh);
+    ta.scrollLeft = 0;
+    this.syncScroll();
+    this.updatePos();
+    this.root.scrollIntoView({ block: "nearest" });
+    // The line itself is lit up for a moment, under the text.
+    const bar = mk("div", "pg-lit");
+    bar.style.top = `calc(var(--pg-pady) + ${(line - 1) * lh - ta.scrollTop}px)`;
+    this.pre.before(bar);
+    flash(bar, { duration: 1100 });
+    setTimeout(() => bar.remove(), 1100);
   }
 
   syncScroll() {
@@ -927,7 +1044,7 @@ class Editor {
 // Runs inside the sandboxed iframe (stringified into the document, so it must
 // not touch anything outside itself). It mirrors console output and errors to
 // the parent as plain serialisable data and evaluates expressions on request.
-function pgShim(RUN) {
+function pgShim(RUN, OPT) {
   const P = window.parent;
   const post = (m) => {
     m.__pg = true;
@@ -1141,8 +1258,50 @@ function pgShim(RUN) {
     post({ kind: "error", text: "Unhandled promise rejection: " + (r && r.stack ? r.stack : String(r)) });
   });
 
+  // The loop limit: the time since the page last had a chance to do something else.
+  const later = window.setTimeout.bind(window);
+  const clock = performance.now.bind(performance);
+  let looping = false;
+  let since = 0;
+  let turns = 0;
+  window.__pgLoop = (line) => {
+    if (!looping) {
+      looping = true;
+      since = clock();
+      turns = 0;
+      later(() => (looping = false), 0);
+      return true;
+    }
+    // Reading the clock is slow next to a tight loop, so read it less and less.
+    if (++turns > 2000 && turns % 256) return true;
+    if (clock() - since < OPT.limit * 1000) return true;
+    looping = false;
+    const err = new Error("Stopped a loop that ran for " + OPT.limit + " seconds without a pause, on JS line " + line + ". If it should take that long, put the comment /* long loop */ in the script to lift the limit.");
+    err.stack = "Error: " + err.message;
+    throw err;
+  };
+
+  // Keep the scroll position from one run to the next.
+  let told = false;
+  window.addEventListener("scroll", () => {
+    if (told) return;
+    told = true;
+    requestAnimationFrame(() => {
+      told = false;
+      post({ kind: "scroll", x: window.scrollX, y: window.scrollY });
+    });
+  });
+  window.addEventListener("load", () => {
+    if (OPT.x || OPT.y) window.scrollTo({ left: OPT.x, top: OPT.y, behavior: "instant" });
+  });
+
   window.addEventListener("message", (e) => {
     const d = e.data;
+    if (e.source === P && d && d.__pgCss) {
+      const style = document.querySelector("style[data-pg]");
+      if (style) style.textContent = d.css;
+      return;
+    }
     if (e.source !== P || !d || !d.__pgEval) return;
     const id = d.id;
     post({ kind: "evalack", id });
@@ -1170,7 +1329,7 @@ const safeStyle = (s) => s.replace(/<\/(style)/gi, "<\\/$1");
 
 // Returns the HTML and a map of which document lines belong to the user's
 // CSS, HTML and JS, so error line numbers can be reported in editor terms.
-function buildDocument({ preview = false, runId = 0 } = {}) {
+function buildDocument({ preview = false, runId = 0, limit = 5 } = {}) {
   const { h, c, j, l } = getCode();
   let out = "";
   let line = 1;
@@ -1183,14 +1342,14 @@ function buildDocument({ preview = false, runId = 0 } = {}) {
   push('<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Playground</title>\n');
   // A light canvas: pages written here expect one, whatever the site theme.
   push("<style>:root{color-scheme:light}html{background:Canvas;color:CanvasText}</style>\n");
-  if (preview) push(`<script>(${pgShim.toString()})(${runId});</script>\n`);
+  if (preview) push(`<script>(${pgShim.toString()})(${runId}, ${JSON.stringify({ limit, ...scroll })});</script>\n`);
   for (const id of l) {
     const lib = LIBS.find((x) => x.id === id);
     if (!lib) continue;
     if (lib.css) push(`<link rel="stylesheet" href="${lib.css}">\n`);
     else push(`<script ${lib.defer ? "defer " : ""}src="${lib.js}"><\/script>\n`);
   }
-  push("<style>");
+  push(preview ? "<style data-pg>" : "<style>");
   map.cssFrom = line;
   push(safeStyle(c));
   map.cssTo = line;
@@ -1200,7 +1359,9 @@ function buildDocument({ preview = false, runId = 0 } = {}) {
   map.htmlTo = line;
   push("\n<script>");
   map.jsFrom = line;
-  push(safeScript(j));
+  const js = preview ? limitLoops(j) : { code: j, cuts: [] };
+  map.cuts = js.cuts;
+  push(safeScript(js.code));
   map.jsTo = line;
   push("\n<\/script>\n</body>\n</html>\n");
   return { html: out, map };
@@ -1268,6 +1429,11 @@ function updateCount() {
   if (con.error) parts.push(`${con.error} error${con.error > 1 ? "s" : ""}`);
   if (con.warn) parts.push(`${con.warn} warning${con.warn > 1 ? "s" : ""}`);
   $("console-count").textContent = parts.join(", ");
+  // On a narrow screen the console is behind the Preview tab, so say it there too.
+  const n = $("tab-errors");
+  n.hidden = !con.error;
+  roll(n, con.error);
+  $("tab-preview").setAttribute("aria-label", con.error ? `Preview, ${parts[0]}` : "Preview");
 }
 function clearConsole() {
   els.con.replaceChildren();
@@ -1282,8 +1448,10 @@ function timeText(ts) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
 }
 
+let lastLine = 0;
 // level: log | info | debug | warn | error | in | res | sys | run
-function addLine({ level = "log", build, key = "", ts = Date.now(), g = 0, where = "" }) {
+// where: { lang, line, col, text } of the code that is to blame, if known
+function addLine({ level = "log", build, key = "", ts = Date.now(), g = 0, where = null }) {
   els.con.querySelector(".pg-empty")?.remove();
   const kind = level === "warn" || level === "error" ? level : level === "log" || level === "info" || level === "debug" ? "log" : "io";
   if (kind === "warn") con.warn++;
@@ -1296,7 +1464,10 @@ function addLine({ level = "log", build, key = "", ts = Date.now(), g = 0, where
       badge = mk("span", "rep");
       con.last.insertBefore(badge, con.last.querySelector(".msg"));
     }
-    badge.textContent = String(con.repeat);
+    // A loop can log thousands of times: turn the number only when it is slow enough to read.
+    if (performance.now() - lastLine > 120) roll(badge, con.repeat);
+    else badge.textContent = String(con.repeat);
+    lastLine = performance.now();
     return;
   }
   const stick = els.con.scrollHeight - els.con.scrollTop - els.con.clientHeight < 40;
@@ -1312,8 +1483,18 @@ function addLine({ level = "log", build, key = "", ts = Date.now(), g = 0, where
   const nodes = build();
   nodes.forEach((n) => msg.append(n));
   line.append(msg);
-  if (where) line.append(mk("span", "where", where));
+  if (where) {
+    const b = mk("button", "where", where.text);
+    b.type = "button";
+    b.title = "Go to this line";
+    b.addEventListener("click", () => goToCode(where));
+    line.append(b);
+    editors[where.lang].mark(where.line);
+  }
   els.con.append(line);
+  // Single lines slide in; a burst of them would only be a blur.
+  if (performance.now() - lastLine > 120 || kind === "error") enter(line, { x: -10, y: 0, duration: 240 });
+  lastLine = performance.now();
   con.last = key ? line : null;
   con.key = key;
   con.repeat = 1;
@@ -1325,16 +1506,26 @@ function addLine({ level = "log", build, key = "", ts = Date.now(), g = 0, where
 let curMap = null;
 function locate(line, col) {
   const m = curMap;
-  if (!m || !line) return "";
+  if (!m || !line) return null;
   if (line >= m.jsFrom && line <= m.jsTo) {
-    const c = col ? (line === m.jsFrom ? col - "<script>".length : col) : 0;
-    return `JS line ${line - m.jsFrom + 1}${c > 0 ? ":" + c : ""}`;
+    const n = line - m.jsFrom + 1;
+    let c = col ? (line === m.jsFrom ? col - "<script>".length : col) : 0;
+    // Take out what the loop limit added before this column.
+    let added = 0;
+    for (const cut of m.cuts) if (cut.line === n && c - added > cut.col) added += Math.min(cut.len, c - added - cut.col);
+    c -= added;
+    return { lang: "js", line: n, col: c, text: `JS line ${n}${c > 0 ? ":" + c : ""}` };
   }
-  if (line >= m.htmlFrom && line <= m.htmlTo) return `HTML line ${line - m.htmlFrom + 1}`;
-  if (line >= m.cssFrom && line <= m.cssTo) return `CSS line ${line - m.cssFrom + 1}`;
-  return "";
+  if (line >= m.htmlFrom && line <= m.htmlTo) return { lang: "html", line: line - m.htmlFrom + 1, col: 0, text: `HTML line ${line - m.htmlFrom + 1}` };
+  if (line >= m.cssFrom && line <= m.cssTo) return { lang: "css", line: line - m.cssFrom + 1, col: 0, text: `CSS line ${line - m.cssFrom + 1}` };
+  return null;
 }
-const mapStack = (s) => s.replace(/about:srcdoc:(\d+):(\d+)/g, (m, l, c) => locate(+l, +c) || m);
+const mapStack = (s) => s.replace(/about:srcdoc:(\d+):(\d+)/g, (m, l, c) => locate(+l, +c)?.text || m);
+let showPane = () => {}; // set by setupTabs: brings a panel forward on narrow screens
+function goToCode({ lang, line, col }) {
+  showPane(lang);
+  editors[lang].goTo(line, col);
+}
 
 const moreText = (s) => (s.more ? ` … (${s.more} more characters)` : "");
 function previewText(s, budget = 70) {
@@ -1486,9 +1677,15 @@ window.addEventListener("message", (e) => {
     case "clear":
       clearConsole();
       break;
+    case "scroll":
+      scroll = { x: d.x, y: d.y };
+      break;
     case "error": {
-      const where = locate(d.line, d.col);
-      addLine({ level: "error", key: "error|" + d.text + "|" + where, where, build: () => [mk("span", "", mapStack(d.text))] });
+      // The loop limit names its line in the message; an unhandled rejection has it in the stack.
+      const loop = /^(?:Uncaught Error: )?Stopped a loop .* on JS line (\d+)\./.exec(d.text);
+      const at = /about:srcdoc:(\d+):(\d+)/.exec(d.text);
+      const where = loop ? { lang: "js", line: +loop[1], col: 1, text: `JS line ${loop[1]}` } : locate(d.line, d.col) || (at && locate(+at[1], +at[2]));
+      addLine({ level: "error", key: "error|" + d.text + "|" + (where?.text || ""), where, build: () => [mk("span", "", mapStack(d.text))] });
       break;
     }
     case "evalack":
@@ -1519,6 +1716,8 @@ function evaluate(code) {
 }
 
 // ── run ─────────────────────────────────────────────────────────────────
+let scroll = { x: 0, y: 0 }; // where the preview was scrolled to
+let ran = null; // the code in the preview
 let autoTimer = 0;
 let saveTimer = 0;
 let t0 = 0;
@@ -1527,8 +1726,11 @@ const CHIPS = ["html", "css", "js"];
 function setChip(which, isDirty) {
   const chip = $("chip-" + which);
   if (!chip) return;
+  const was = chip.classList.contains("dirty");
   chip.textContent = isDirty ? "edited" : "synced";
   chip.classList.toggle("dirty", isDirty);
+  // The editors whose changes have just reached the preview.
+  if (was && !isDirty) flash(chip);
 }
 function persist() {
   clearTimeout(saveTimer);
@@ -1549,7 +1751,20 @@ function autoRun() {
     });
     return;
   }
-  run();
+  if (restyle()) return;
+  run({ limit: 2 });
+}
+
+/** Only the CSS changed: swap it in the running page, which keeps its state. */
+function restyle() {
+  const now = getCode();
+  if (!ran || ran.id !== runId || !ran.loaded || ran.c === now.c || !sameCode({ ...ran, c: "" }, { ...now, c: "" })) return false;
+  els.frame.contentWindow.postMessage({ __pgCss: true, css: now.c }, "*");
+  ran.c = now.c;
+  els.info.textContent = "Styles updated";
+  CHIPS.forEach((w) => setChip(w, false));
+  persist();
+  return true;
 }
 
 function onEdit(which) {
@@ -1560,11 +1775,13 @@ function onEdit(which) {
   if (prefs.auto) autoTimer = setTimeout(autoRun, 800);
 }
 
-function run() {
+function run({ limit = 5 } = {}) {
   clearTimeout(autoTimer);
   const id = ++runId;
-  const { html, map } = buildDocument({ preview: true, runId: id });
+  const { html, map } = buildDocument({ preview: true, runId: id, limit });
   curMap = map;
+  ran = { ...getCode(), id, loaded: false };
+  CHIPS.forEach((w) => editors[w].mark(null));
   if (!prefs.keepLogs) clearConsole();
   else if (els.con.querySelector(".pg-line")) {
     addLine({ level: "run", build: () => [mk("span", "", "Ran at " + timeText(Date.now()))] });
@@ -1573,11 +1790,19 @@ function run() {
   pending.clear();
   t0 = performance.now();
   els.info.textContent = "Running";
-  els.frame.srcdoc = html;
   CHIPS.forEach((w) => setChip(w, false));
   persist();
+  lsSet(LS_RUNNING, true);
+  els.frame.srcdoc = html;
 }
+const doneRunning = () => {
+  try {
+    localStorage.removeItem(LS_RUNNING);
+  } catch (e) {}
+};
 els.frame.addEventListener("load", () => {
+  doneRunning();
+  if (ran) ran.loaded = true;
   if (t0) els.info.textContent = `Ran in ${Math.max(1, Math.round(performance.now() - t0))} ms`;
 });
 
@@ -1837,6 +2062,7 @@ function closeMenu() {
 // ── replacing the code (templates, snippets, import, clear, share) ──────
 function applyCode(code) {
   const c = normalise(code);
+  scroll = { x: 0, y: 0 };
   editors.html.value = c.h;
   editors.css.value = c.c;
   editors.js.value = c.j;
@@ -2084,6 +2310,7 @@ function setupSplit() {
 function setupTabs() {
   const tabs = [...document.querySelectorAll(".pg-tab")];
   const mq = matchMedia("(max-width: 899px)");
+  showPane = (name) => mq.matches && select(name);
   const select = (name, focus) => {
     els.grid.dataset.tab = name;
     tabs.forEach((t) => {
@@ -2155,8 +2382,8 @@ function setFilter(f) {
 
 // ── boot ────────────────────────────────────────────────────────────────
 function wire() {
-  $("run-btn").addEventListener("click", run);
-  $("reload-btn").addEventListener("click", run);
+  $("run-btn").addEventListener("click", () => run());
+  $("reload-btn").addEventListener("click", () => run());
   $("clear-btn").addEventListener("click", () => setCode({ h: "", c: "", j: "", l: [] }, { message: "Cleared the editors." }));
   $("download-btn").addEventListener("click", downloadStandalone);
   $("copy-link-btn").addEventListener("click", copyShareLink);
@@ -2306,7 +2533,10 @@ function wire() {
     fsBtn.title = on ? "Exit full screen" : "Full screen preview";
   });
 
-  window.addEventListener("pagehide", persist);
+  window.addEventListener("pagehide", () => {
+    persist();
+    doneRunning();
+  });
   window.addEventListener("hashchange", loadSharedFromHash);
 }
 
@@ -2371,7 +2601,14 @@ async function boot() {
   renderSnips();
   showEmpty();
   $("year").textContent = new Date().getFullYear();
-  run();
+  const hung = lsGet(LS_RUNNING);
+  if (hung) {
+    // The last run froze or crashed the page. Running it again would lock the
+    // reader out of their own code.
+    doneRunning();
+    els.info.textContent = "Not run";
+    message ??= ["Your code did not finish starting last time, so it was opened without running. Check it for a loop that never ends, then press Run.", { warn: true, timeout: 0 }];
+  } else run({ limit: 2 });
   icons();
   if (message) notify(message[0], message[1] || {});
 }

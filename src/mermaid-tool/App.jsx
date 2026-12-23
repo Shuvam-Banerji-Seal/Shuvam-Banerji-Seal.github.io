@@ -453,7 +453,7 @@ function App() {
         });
 
     const handleExport = async (format) => {
-        const { code: current, diagramTheme: dt } = latest.current;
+        const { code: current, diagramTheme: dt, error: problem } = latest.current;
         const svgElement = document.querySelector('.mermaid-preview svg');
 
         if (format === 'code') {
@@ -463,6 +463,11 @@ function App() {
         }
         if (!svgElement) {
             showNotification('Wait for the diagram to render first', 'error');
+            return;
+        }
+        // The preview keeps the last good drawing; do not pass it off as the current one.
+        if (problem) {
+            showNotification(problem.line ? `Fix the error on line ${problem.line} first` : 'Fix the error in the diagram first', 'error');
             return;
         }
         try {
@@ -509,7 +514,7 @@ function App() {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
 
-    latest.current = { code, diagramTheme, handleExport };
+    latest.current = { code, diagramTheme, handleExport, error };
 
     const copyCode = async () => {
         try {
@@ -647,6 +652,7 @@ function App() {
                                         code={code}
                                         onChange={setCode}
                                         theme={theme}
+                                        error={error}
                                     />
                                 ) : (
                                     <VisualBuilder 

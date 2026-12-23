@@ -4,11 +4,15 @@
  * Eight public scholarly APIs are queried straight from the browser. Records
  * are normalised, merged when they describe the same work, ranked with
  * reciprocal rank fusion, filtered and sorted on the client, and can be saved
- * to a local reading list or exported as BibTeX, RIS, CSV and JSON.
+ * to a local reading list or exported as BibTeX, RIS, CSV and JSON. From any
+ * paper with a DOI or arXiv id, its citations and references can be followed
+ * ("cites:<id>" and "refs:<id>" in the search box do the same).
  *
  * Everything is built with DOM APIs and textContent, never innerHTML, so API
  * text cannot inject markup. Optional API keys live in localStorage only.
  */
+
+import { enter, flash, flip, roll, shake } from "./motion-kit.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -116,6 +120,13 @@ const titleKey = (t) =>
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[^a-z0-9]/g, "");
+// Records are compared by title on every render, so remember each one's key.
+const keyCache = new WeakMap();
+function keyOf(p) {
+  let k = keyCache.get(p);
+  if (!k || k.title !== p.title) keyCache.set(p, (k = { title: p.title, key: titleKey(p.title) }));
+  return k.key;
+}
 const encPath = (s) => s.split("/").map(encodeURIComponent).join("/");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 
@@ -133,9 +144,16 @@ function normType(t) {
   return "misc";
 }
 
-/** Detects a bare DOI or arXiv id typed into the search box. */
+const isGraph = (l) => !!l && (l.kind === "cites" || l.kind === "refs");
+
+/** Detects a bare DOI or arXiv id typed into the search box, or cites:<id> and refs:<id>. */
 function detectLookup(q) {
   const t = q.trim();
+  const walk = t.match(/^(cites|refs):\s*(\S+)$/i);
+  if (walk) {
+    const of = /^W\d+$/i.test(walk[2]) ? { kind: "openalex", value: walk[2].toUpperCase() } : detectLookup(walk[2]);
+    return of && !isGraph(of) ? { kind: walk[1].toLowerCase(), value: of.value, of: of.kind } : null;
+  }
   const doi = t.match(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+)$/i);
   if (doi && normDoi(doi[1])) return { kind: "doi", value: normDoi(doi[1]) };
   const ax = t.match(
@@ -156,7 +174,7 @@ function h(tag, props, ...kids) {
       else el.setAttribute(k, v);
     }
   }
-  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
+  for (const kid of kids.flat(2)) if (kid != null && kid !== false) el.append(kid);
   return el;
 }
 
@@ -231,8 +249,8 @@ function sameWork(a, b) {
   if (a.doi && b.doi && a.doi.toLowerCase() === b.doi.toLowerCase()) return true;
   if (a.arxivId && b.arxivId && a.arxivId === b.arxivId) return true;
   if (a.doi && b.doi && !isArxivDoi(a.doi) && !isArxivDoi(b.doi)) return false;
-  const ta = titleKey(a.title);
-  if (ta.length < 12 || ta !== titleKey(b.title)) return false;
+  const ta = keyOf(a);
+  if (ta.length < 12 || ta !== keyOf(b)) return false;
   return !(a.year && b.year && Math.abs(a.year - b.year) > 3);
 }
 
@@ -373,6 +391,19 @@ const s2Paper = (d, rank) =>
 
 async function searchSemantic(ctx) {
   const base = "https://api.semanticscholar.org/graph/v1/paper";
+  if (isGraph(ctx.lookup)) {
+    const { kind, value, of } = ctx.lookup;
+    if (of === "openalex") return { items: [], total: 0 };
+    const side = kind === "cites" ? ["citations", "citingPaper"] : ["references", "citedPaper"];
+    const p = new URLSearchParams({ fields: S2_FIELDS, offset: ctx.page * ctx.size, limit: ctx.size });
+    const d = await s2Fetch(`${base}/${of === "doi" ? "DOI" : "ARXIV"}:${encPath(value)}/${side[0]}?${p}`, ctx);
+    const inRange = (y) => (!ctx.from || y >= +ctx.from) && (!ctx.to || y <= +ctx.to);
+    const items = (d?.data || [])
+      .map((x) => x[side[1]])
+      .filter((x) => x?.title && inRange(x.year))
+      .map((x, i) => s2Paper(x, ctx.page * ctx.size + i));
+    return { items, total: d ? null : 0, more: d?.next != null };
+  }
   const p = new URLSearchParams({
     query: ctx.q,
     limit: ctx.size,
@@ -420,31 +451,67 @@ function openAlexPaper(w, rank, source) {
   });
 }
 
-async function searchOpenAlex(ctx, onlyArxiv = false) {
-  const source = onlyArxiv ? "arxiv" : "openalex";
-  const common = { select: OA_SELECT, mailto: OWNER_EMAIL };
+// The key goes in a header, not the address, so it stays out of logs and history.
+async function oaFetch(path, params, ctx) {
   const key = getKey("openalex");
-  if (key) common.api_key = key;
-  if (ctx.lookup) {
-    const doi = ctx.lookup.kind === "doi" ? ctx.lookup.value : `10.48550/arxiv.${ctx.lookup.value}`;
-    const p = new URLSearchParams(common);
-    const w = await fetchData(`https://api.openalex.org/works/doi:${encPath(doi)}?${p}`, {
+  try {
+    return await fetchData(`https://api.openalex.org/${path}?${new URLSearchParams({ ...params, mailto: OWNER_EMAIL })}`, {
       signal: ctx.signal,
+      headers: key ? { Authorization: `Bearer ${key}` } : undefined,
       allow404: true,
     });
+  } catch (e) {
+    if (e.status === 429)
+      throw new Error(
+        key
+          ? "OpenAlex says the limit for this key is used up for now (HTTP 429)"
+          : "the free allowance for this network is used up for now (HTTP 429). A free OpenAlex key, under Optional API keys, gives you your own",
+      );
+    if (key && (e.status === 401 || e.status === 403)) throw new Error("OpenAlex rejected the key under Optional API keys");
+    throw e;
+  }
+}
+
+const doiOf = (l) => (l.of || l.kind) === "doi" ? l.value : `10.48550/arxiv.${l.value}`;
+const oaIds = new Map(); // DOI -> { id, title }, so "load more" does not look it up again
+
+async function openAlexId(ctx) {
+  const l = ctx.lookup;
+  const at = l.of === "openalex" ? l.value : `doi:${encPath(doiOf(l))}`;
+  if (!oaIds.has(at)) {
+    const w = await oaFetch(`works/${at}`, { select: "id,display_name" }, ctx);
+    if (!w?.id) return null;
+    oaIds.set(at, { id: w.id.split("/").pop(), title: cleanTitle(w.display_name) });
+  }
+  return oaIds.get(at);
+}
+
+async function searchOpenAlex(ctx, onlyArxiv = false) {
+  const source = onlyArxiv ? "arxiv" : "openalex";
+  const common = { select: OA_SELECT };
+  if (ctx.lookup && !isGraph(ctx.lookup)) {
+    const w = await oaFetch(`works/doi:${encPath(doiOf(ctx.lookup))}`, common, ctx);
     return w && w.display_name ? { items: [openAlexPaper(w, 0, source)], total: 1 } : { items: [], total: 0 };
   }
   const filters = [];
   if (ctx.from) filters.push(`from_publication_date:${ctx.from}-01-01`);
   if (ctx.to) filters.push(`to_publication_date:${ctx.to}-12-31`);
   if (onlyArxiv) filters.push(`locations.source.id:${ARXIV_OPENALEX_SOURCE}`);
-  const p = new URLSearchParams({ ...common, search: ctx.q, per_page: ctx.size, page: ctx.page + 1 });
-  if (filters.length) p.set("filter", filters.join(","));
-  const d = await fetchData(`https://api.openalex.org/works?${p}`, { signal: ctx.signal });
-  const results = d.results || [];
+  const p = { ...common, per_page: ctx.size, page: ctx.page + 1 };
+  if (isGraph(ctx.lookup)) {
+    const seed = await openAlexId(ctx);
+    if (!seed) return { items: [], total: 0 };
+    ctx.seedTitle = seed.title;
+    // "cites" are later papers that cite the seed, "cited_by" is its own reference list.
+    filters.push(`${ctx.lookup.kind === "cites" ? "cites" : "cited_by"}:${seed.id}`);
+    p.sort = "cited_by_count:desc";
+  } else p.search = ctx.q;
+  if (filters.length) p.filter = filters.join(",");
+  const d = await oaFetch("works", p, ctx);
+  const results = d?.results || [];
   return {
     items: results.map((w, i) => openAlexPaper(w, ctx.page * ctx.size + i, source)),
-    total: d.meta?.count ?? null,
+    total: d?.meta?.count ?? null,
   };
 }
 
@@ -687,6 +754,8 @@ const RUNNERS = {
 const LOOKUP_SOURCES = {
   doi: ["crossref", "openalex", "datacite"],
   arxiv: ["arxiv", "datacite"],
+  cites: ["openalex", "semantic"],
+  refs: ["openalex", "semantic"],
 };
 
 /* ------------------------------------------------------------------ */
@@ -713,6 +782,9 @@ const S = {
   selected: new Set(),
   expanded: new Set(),
   lib: [],
+  libIds: 1, // saved papers count separately: the results restart at 1 on every search
+  back: [], // result lists to return to after following citations
+  seedTitle: "",
   exportScope: "shown",
   announceOnDone: false,
 };
@@ -722,23 +794,32 @@ let idx = { doi: new Map(), arxiv: new Map(), title: new Map() };
 function indexPaper(p) {
   if (p.doi) idx.doi.set(p.doi.toLowerCase(), p);
   if (p.arxivId) idx.arxiv.set(p.arxivId, p);
-  const tk = titleKey(p.title);
+  const tk = keyOf(p);
   if (tk.length >= 12) {
     if (!idx.title.has(tk)) idx.title.set(tk, []);
-    idx.title.get(tk).push(p);
+    if (!idx.title.get(tk).includes(p)) idx.title.get(tk).push(p);
   }
 }
 
 function addPaper(p) {
-  const tk = titleKey(p.title);
   const cands = [
     p.doi && idx.doi.get(p.doi.toLowerCase()),
     p.arxivId && idx.arxiv.get(p.arxivId),
-    ...(idx.title.get(tk) || []),
-  ].filter(Boolean);
-  const hit = cands.find((c) => sameWork(c, p));
+    ...(idx.title.get(keyOf(p)) || []),
+  ].filter((c) => c && !c.gone && sameWork(c, p));
+  const hit = cands[0];
   if (hit) {
     mergeInto(hit, p);
+    // The new record can tie two listed ones together (one had only the DOI,
+    // the other only the arXiv id). Fold them, whatever order they came in.
+    for (const c of new Set(cands)) {
+      if (c === hit || !sameWork(hit, c)) continue;
+      mergeInto(hit, c);
+      c.gone = true;
+      S.papers = S.papers.filter((q) => q !== c);
+      if (S.selected.delete(c.id)) S.selected.add(hit.id);
+      for (const m of [idx.doi, idx.arxiv]) for (const [k, v] of m) if (v === c) m.set(k, hit);
+    }
     indexPaper(hit);
     return;
   }
@@ -784,13 +865,17 @@ function startSearch(f) {
   const err = validate(f);
   showFormError(err);
   if (err) {
-    $(f.q ? "year-from" : "search-query").focus();
+    const el = $(f.q ? "year-from" : "search-query");
+    el.focus();
+    shake(el);
     return;
   }
   S.run.controller.abort();
   S.run = { controller: new AbortController(), inflight: 0, stopped: false };
   Object.assign(S, { q: f.q, src: f.src, from: f.from, to: f.to, searched: true });
   S.lookup = detectLookup(f.q);
+  if (!isGraph(S.lookup)) S.back = [];
+  S.seedTitle = f.title || "";
   S.sources = S.lookup ? LOOKUP_SOURCES[S.lookup.kind] : f.src === "all" ? ALL_SOURCES : [f.src];
   S.size = !S.lookup && f.src === "all" ? 10 : 25;
   S.per = {};
@@ -799,13 +884,64 @@ function startSearch(f) {
   S.idc = 1;
   idx = { doi: new Map(), arxiv: new Map(), title: new Map() };
   S.selected.clear();
+  S.expanded = new Set();
   S.filters.off.clear();
   S.announceOnDone = true;
   S.tab = "results";
   rememberSearch(f);
   writeUrl();
   for (const k of S.sources) runSource(k, 0);
+  rows.clear();
   render();
+  // On a phone the results start below the screen, so go to them.
+  const top = $("results-container").getBoundingClientRect().top;
+  if (f.user && top > innerHeight * 0.6) {
+    document.activeElement?.blur?.();
+    $("results-container").scrollIntoView({ block: "start" });
+  }
+}
+
+/* Follow a paper's citations, keeping the current results to come back to. */
+function followGraph(p, kind) {
+  const id = p.doi || (p.arxivId ? `arXiv:${p.arxivId}` : "");
+  if (!id) return;
+  const { q, src, from, to, size, lookup, sources, per, papers, idc, expanded, tab, seedTitle } = S;
+  for (const k of sources) if (per[k].status === "loading") per[k].status = "cancelled";
+  const back = [
+    ...S.back,
+    { q, src, from, to, size, lookup, sources, per, papers, idc, expanded, tab, seedTitle, searched: S.searched, idx, off: new Set(S.filters.off), at: p.id },
+  ];
+  const f = { q: `${kind}:${id}`, src: "all", from: "", to: "", title: p.title };
+  history.pushState({ depth: back.length }, "", location.href);
+  fillForm(f);
+  startSearch(f);
+  S.back = back;
+  render();
+  const bar = $("pf-trail");
+  bar.focus({ preventScroll: true });
+  if (bar.getBoundingClientRect().top < 72 || bar.getBoundingClientRect().top > innerHeight * 0.6)
+    $("results-container").scrollIntoView({ block: "start" });
+}
+
+function goBack() {
+  const { idx: i, off, at, ...was } = S.back.pop();
+  S.run.controller.abort();
+  S.run = { controller: new AbortController(), inflight: 0, stopped: false };
+  Object.assign(S, was);
+  idx = i;
+  S.filters.off = off;
+  S.selected.clear();
+  S.exportScope = S.tab === "saved" ? "saved" : "shown";
+  S.announceOnDone = false;
+  fillForm(S);
+  writeUrl();
+  rows.clear();
+  render();
+  enter($("results-list").children, { y: 0, x: -14, stagger: 14 });
+  const row = $("results-list").querySelector(`[data-id="${at}"]`);
+  row?.scrollIntoView({ block: "center" });
+  row?.querySelector("a, button")?.focus({ preventScroll: true });
+  announce(`Back to ${plural(baseList().length, "paper")}.`);
 }
 
 async function runSource(key, page) {
@@ -827,15 +963,19 @@ async function runSource(key, page) {
     viaProxy: false,
   };
   try {
-    const { items, total } = await RUNNERS[key](ctx);
+    const { items, total, more } = await RUNNERS[key](ctx);
     if (run !== S.run || run.stopped) return;
     items.forEach(addPaper);
     st.count += items.length;
     st.total = total;
     st.next = page + 1;
     st.viaProxy = st.viaProxy || ctx.viaProxy;
+    if (ctx.seedTitle && !S.seedTitle) S.seedTitle = ctx.seedTitle;
     st.hasMore =
-      !S.lookup && items.length >= S.size && (total == null || st.next * S.size < total) && st.next < MAX_PAGES;
+      (!S.lookup || isGraph(S.lookup)) &&
+      (more ?? items.length >= S.size) &&
+      (total == null || st.next * S.size < total) &&
+      st.next < MAX_PAGES;
     st.status = "ok";
   } catch (e) {
     if (run !== S.run || run.stopped) return;
@@ -893,7 +1033,7 @@ function writeUrl() {
     if (S.to) u.searchParams.set("to", S.to);
   }
   if (S.sort !== "relevance") u.searchParams.set("sort", S.sort);
-  history.replaceState(null, "", u);
+  history.replaceState(history.state, "", u);
 }
 
 /* ------------------------------------------------------------------ */
@@ -904,7 +1044,7 @@ function rememberSearch(f) {
   const list = (store(RECENT_KEY) || []).filter(
     (r) => !(r.q === f.q && r.src === f.src && r.from === f.from && r.to === f.to),
   );
-  list.unshift({ q: f.q, src: f.src, from: f.from, to: f.to });
+  list.unshift({ q: f.q, src: f.src, from: f.from, to: f.to, title: f.title || undefined });
   store(RECENT_KEY, list.slice(0, 8));
   renderRecent();
 }
@@ -922,7 +1062,7 @@ function renderRecent() {
           title: `${r.q}${r.src !== "all" ? ` (${LABELS[r.src] || r.src})` : ""}${r.from || r.to ? ` ${r.from || ""}-${r.to || ""}` : ""}`,
           dataset: { recent: JSON.stringify(r) },
         },
-        r.q,
+        r.title && isGraph(detectLookup(r.q)) ? `${/^cites/i.test(r.q) ? "Cites" : "References of"}: ${r.title}` : r.q,
       ),
     ),
   );
@@ -935,7 +1075,7 @@ function revive(r) {
   p.sources = Array.isArray(r.sources) ? r.sources.filter((s) => LABELS[s]) : [];
   p.savedAt = Number.isFinite(r.savedAt) ? r.savedAt : Date.now();
   p.type = r.type && (TYPE_LABELS[r.type] || r.type === "misc") ? r.type : "misc";
-  p.id = `lib${S.idc++}`;
+  p.id = `lib${S.libIds++}`;
   return p;
 }
 
@@ -956,6 +1096,8 @@ function toggleSave(p) {
   }
   persistLib();
 }
+
+const readLib = () => (store(LIB_KEY) || []).map(revive).filter(Boolean);
 
 /* ------------------------------------------------------------------ */
 /* Filtering, sorting                                                 */
@@ -1267,7 +1409,9 @@ function scheduleRender() {
   if (!raf)
     raf = requestAnimationFrame(() => {
       raf = 0;
-      render();
+      renderStatus();
+      renderBar();
+      arrive();
     });
 }
 
@@ -1276,6 +1420,69 @@ function render() {
   renderBar();
   renderList();
 }
+
+/** Re-sort or re-filter: the papers travel to their new places. */
+const travel = () => flip(() => $("results-list").children, render);
+
+/** Results came in: new papers arrive, merged ones are marked, and the paper being read stays put. */
+function arrive() {
+  const list = $("results-list");
+  const from = new Map([...rows].map(([id, r]) => [id, r.sources]));
+  const reading = list.getBoundingClientRect().top < 0 ? [...list.children].find((el) => el.getBoundingClientRect().bottom > 90) : null;
+  const was = reading?.getBoundingClientRect().top;
+  flip(
+    () => list.children,
+    () => {
+      renderList();
+      if (reading?.isConnected) scrollBy({ top: reading.getBoundingClientRect().top - was, behavior: "instant" });
+    },
+  );
+  flash([...rows].filter(([id, r]) => r.sources > (from.get(id) ?? Infinity)).map(([, r]) => r.node.querySelector(".pf-tags")));
+}
+
+/**
+ * Put `items` ({ key, sig, make }) into `parent`, keeping every node whose
+ * content has not changed, so focus, selection and scroll position survive.
+ */
+function reconcile(parent, items, cache) {
+  const keep = new Set();
+  const active = document.activeElement;
+  const inside = active && active !== document.body && parent.contains(active) ? active : null;
+  const spot = inside && [inside.closest("[data-key]")?.dataset.key, inside.dataset.act || inside.dataset.src || inside.getAttribute("href")];
+  let at = parent.firstChild;
+  for (const it of items) {
+    keep.add(it.key);
+    let c = cache.get(it.key);
+    if (!c || c.sig !== it.sig) {
+      const node = it.make();
+      node.dataset.key = it.key;
+      if (c?.node.parentNode === parent) {
+        if (at === c.node) at = node;
+        c.node.replaceWith(node);
+      }
+      cache.set(it.key, (c = { node, sig: it.sig }));
+    }
+    Object.assign(c, it.extra);
+    if (c.node === at) at = at.nextSibling;
+    else parent.insertBefore(c.node, at);
+  }
+  while (at) {
+    const next = at.nextSibling;
+    at.remove();
+    at = next;
+  }
+  for (const k of [...cache.keys()]) if (!keep.has(k)) cache.delete(k);
+  if (inside && document.activeElement !== inside) {
+    const row = inside.isConnected ? null : cache.get(spot[0])?.node;
+    const back = inside.isConnected
+      ? inside
+      : row && [...row.querySelectorAll("a, button, input")].find((e) => [e.dataset.act, e.dataset.src, e.getAttribute("href")].includes(spot[1]));
+    back?.focus({ preventScroll: true });
+  }
+}
+
+const rows = new Map(); // paper key -> { node, sig, sources }
+const chips = new Map(); // source key -> { node, sig }
 
 const STAR =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
@@ -1287,23 +1494,28 @@ function renderStatus() {
   if (!show) return;
   const kids = [];
   const fails = [];
+  const answered = [];
   for (const k of S.sources) {
     const st = S.per[k];
     const name = LABELS[k];
+    const add = (to, sig, make) => {
+      if (chips.has(k) && chips.get(k).sig !== sig && !sig.startsWith("wait")) answered.push(k);
+      to.push({ key: k, sig, make });
+    };
     if (st.status === "error" || st.status === "cancelled") {
-      fails.push(
+      add(fails, `fail|${st.status}|${st.error}`, () =>
         h(
           "p",
           { class: "pf-fail" },
           st.status === "cancelled" ? `${name}: stopped.` : `${name} failed: ${st.error.replace(/\.$/, "")}.`,
-          h("button", { type: "button", class: "pf-link", dataset: { retry: k } }, "Retry"),
+          h("button", { type: "button", class: "pf-link", dataset: { retry: k, act: "retry" }, "aria-label": `Retry ${name}` }, "Retry"),
         ),
       );
     } else if (st.status === "loading" || st.status === "idle") {
-      kids.push(h("span", { class: "pf-src is-wait" }, `${name}: searching`));
+      add(kids, "wait", () => h("span", { class: "pf-src is-wait" }, `${name}: searching`));
     } else {
       const n = st.total != null && st.total > st.count ? `${st.count} of ${st.total.toLocaleString()}` : String(st.count);
-      kids.push(
+      add(kids, `ok|${n}|${st.viaProxy}`, () =>
         h(
           "label",
           { class: "pf-src", title: k === "arxiv" ? "Results come from OpenAlex's copy of arXiv" : st.viaProxy ? "Retried through a public CORS proxy" : null },
@@ -1314,7 +1526,28 @@ function renderStatus() {
       );
     }
   }
-  box.replaceChildren(...kids, ...fails);
+  reconcile(box, [...kids, ...fails], chips);
+  for (const cb of box.querySelectorAll("[data-src]")) cb.checked = !S.filters.off.has(cb.dataset.src);
+  enter(answered.map((k) => chips.get(k).node), { y: 6, duration: 280 });
+}
+
+function renderTrail() {
+  const box = $("pf-trail");
+  const show = S.searched && S.tab === "results" && isGraph(S.lookup);
+  box.hidden = !show;
+  if (!show) return;
+  const { kind, value, of } = S.lookup;
+  const seed = S.seedTitle || (of === "arxiv" ? `arXiv ${value}` : value);
+  const link = of === "doi" ? `https://doi.org/${encPath(value)}` : of === "arxiv" ? `https://arxiv.org/abs/${value}` : `https://openalex.org/${value}`;
+  const last = S.back[S.back.length - 1];
+  const from = last && (last.tab === "saved" ? "your saved list" : isGraph(last.lookup) ? "the previous list" : last.q ? `results for ${last.q}` : "the previous list");
+  const sig = `${S.lookup.kind}|${value}|${seed}|${from || ""}`;
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.replaceChildren(
+    h("p", null, kind === "cites" ? "Papers that cite " : "References of ", h("a", { href: link, target: "_blank", rel: "noopener noreferrer" }, seed)),
+    from ? h("button", { type: "button", class: "pf-link", id: "pf-back" }, `Back to ${from}`) : "",
+  );
 }
 
 function renderBar() {
@@ -1324,8 +1557,9 @@ function renderBar() {
   $("tab-results").tabIndex = saved ? -1 : 0;
   $("tab-saved").tabIndex = saved ? 0 : -1;
   $("results-list").setAttribute("aria-labelledby", saved ? "tab-saved" : "tab-results");
-  $("count-results").textContent = String(S.papers.length);
-  $("count-saved").textContent = String(S.lib.length);
+  renderTrail();
+  roll($("count-results"), S.papers.length);
+  roll($("count-saved"), S.lib.length);
   $("sort-by").options[0].textContent = saved ? "Recently saved" : "Relevance";
   $("sort-by").closest(".pf-sort").hidden = !saved && !S.searched;
   if ($("sort-by").value !== S.sort) $("sort-by").value = S.sort;
@@ -1480,6 +1714,10 @@ function paperRow(p, re) {
         { class: "pf-actions" },
         save,
         p.pdfUrl && h("a", { class: "pf-link", href: p.pdfUrl, target: "_blank", rel: "noopener noreferrer" }, "Open PDF"),
+        (p.doi || p.arxivId) && [
+          h("button", { type: "button", class: "pf-link", title: "List the papers that cite this one", dataset: { act: "cites" } }, "Cited by"),
+          h("button", { type: "button", class: "pf-link", title: "List the papers this one cites", dataset: { act: "refs" } }, "References"),
+        ],
         h("button", { type: "button", class: "pf-link", dataset: { act: "bib" } }, "Copy BibTeX"),
         h("button", { type: "button", class: "pf-link", dataset: { act: "cite" } }, "Copy citation"),
       ),
@@ -1503,6 +1741,7 @@ function renderList() {
   const base = baseList();
   const shown = sortList(filterList(base));
   const re = termRegex();
+  if (!shown.length) rows.clear(); // a message takes the place of the rows
 
   if (saved && base.length === 0) {
     list.replaceChildren(
@@ -1544,13 +1783,26 @@ function renderList() {
     );
     return;
   }
-  list.replaceChildren(...shown.map((p) => paperRow(p, re)));
-  requestAnimationFrame(() => {
-    for (const a of list.querySelectorAll(".pf-abstract.is-clamped")) {
-      const btn = a.nextElementSibling;
-      if (btn && btn.classList.contains("pf-toggle")) btn.hidden = a.scrollHeight <= a.clientHeight + 1;
-    }
-  });
+  if (!rows.size) list.replaceChildren(); // a message was showing
+  reconcile(
+    list,
+    shown.map((p) => ({
+      key: String(p.id),
+      // Everything the row shows. A row is rebuilt only when one of these changes.
+      sig: JSON.stringify([p.title, p.authors.length, p.year, p.venue, p.citations, p.doi, p.arxivId, p.type, p.oa, p.pdfUrl, p.abstract.length, p.sources, !!findSaved(p), S.selected.has(p.id), String(re)]),
+      make: () => paperRow(p, re),
+      extra: { sources: p.sources.length },
+    })),
+    rows,
+  );
+  fitToggles();
+}
+
+/** Offer "Show full abstract" only where the abstract is cut. Done before the
+    next paint, or the rows would jump when the buttons appear. */
+function fitToggles() {
+  const cut = [...$("results-list").querySelectorAll(".pf-abstract.is-clamped")].map((a) => [a.nextElementSibling, a.scrollHeight <= a.clientHeight + 1]);
+  for (const [btn, fits] of cut) if (btn?.classList.contains("pf-toggle")) btn.hidden = fits;
 }
 
 function noResults() {
@@ -1562,6 +1814,11 @@ function noResults() {
       h("p", null, "None of the sources answered, so there is nothing to show. Check your connection, then retry."),
       h("button", { type: "button", class: "pf-link", dataset: { act: "retry-all" } }, "Retry all sources"),
     );
+  } else if (isGraph(S.lookup)) {
+    box.append(
+      h("p", null, S.lookup.kind === "cites" ? "No papers that cite this one were found." : "No reference list was found for this paper."),
+      h("p", null, "OpenAlex and Semantic Scholar hold these links. New papers, preprints and books are often missing from them."),
+    );
   } else if (S.lookup) {
     box.append(
       h("p", null, `No record found for the ${S.lookup.kind === "doi" ? "DOI" : "arXiv id"} ${S.lookup.value}.`),
@@ -1570,8 +1827,8 @@ function noResults() {
   } else {
     box.append(h("p", null, `No papers found for "${S.q}"${S.from || S.to ? " in that year range" : ""}.`));
     box.append(h("ul", null, h("li", null, "Try fewer or broader words."), h("li", null, "Widen or clear the year range."), h("li", null, "Switch the source to All sources.")));
-    if (failed.length) box.append(h("p", null, `${plural(failed.length, "source")} failed, so the list may be incomplete.`));
   }
+  if (failed.length && !allFailed) box.append(h("p", null, `${failed.map((k) => LABELS[k]).join(" and ")} did not answer, so papers may be missing. Retry ${failed.length === 1 ? "it" : "them"} above.`));
   return box;
 }
 
@@ -1589,15 +1846,18 @@ function setTab(tab) {
   S.selected.clear();
   S.exportScope = tab === "saved" ? "saved" : "shown";
   render();
+  enter($("results-list").children, { y: 0, x: tab === "saved" ? 14 : -14, stagger: 14, duration: 300 });
 }
 
-function applyFilterInputs() {
+function applyFilterInputs(e) {
   const f = S.filters;
   f.oa = $("f-oa").checked;
   f.abs = $("f-abs").checked;
   f.cit = Math.max(0, parseInt($("f-cit").value, 10) || 0);
   f.text = $("f-text").value;
-  render();
+  // Typing filters at once; a ticked box or a clear shows where the papers go.
+  if (e?.type === "input") render();
+  else travel();
 }
 
 function clearFilters() {
@@ -1624,7 +1884,7 @@ function importList(file) {
         }
       }
       persistLib();
-      render();
+      travel();
       toast(added ? `Imported ${plural(added, "paper")}` : "No new papers in that file");
     } catch {
       toast("That file is not a JSON list exported from this page.");
@@ -1696,6 +1956,26 @@ function wire() {
     S.selected.clear();
     render();
   });
+  $("pf-trail").addEventListener("click", (e) => e.target.id === "pf-back" && history.back());
+  addEventListener("popstate", (e) => {
+    const depth = e.state?.depth || 0;
+    if (S.back.length <= depth) return openFromUrl();
+    while (S.back.length > depth + 1) S.back.pop();
+    goBack();
+  });
+  // Saved papers may be added in another tab: take them in, so that neither tab
+  // writes over the other's list.
+  addEventListener("storage", (e) => {
+    if (e.key !== LIB_KEY && e.key !== null) return;
+    S.lib = readLib();
+    if (S.tab === "saved") S.selected.clear();
+    render();
+  });
+  let width = innerWidth;
+  addEventListener("resize", () => {
+    if (innerWidth !== width) fitToggles();
+    width = innerWidth;
+  });
   $("import-file").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (file) importList(file);
@@ -1734,8 +2014,7 @@ function wire() {
     if (!k) return;
     if (e.target.checked) S.filters.off.delete(k);
     else S.filters.off.add(k);
-    renderBar();
-    renderList();
+    travel();
   });
 
   const list = $("results-list");
@@ -1786,17 +2065,22 @@ function wire() {
       case "save": {
         toggleSave(p);
         if (S.tab === "saved") {
-          render();
+          travel();
           $("results-count").tabIndex = -1;
           $("results-count").focus();
         } else {
           const now = !!findSaved(p);
           btn.classList.toggle("is-saved", now);
+          btn.classList.toggle("is-new", now);
           btn.querySelector(".pf-save-label").textContent = now ? "Saved" : "Save";
           renderBar();
         }
         break;
       }
+      case "cites":
+      case "refs":
+        followGraph(p, btn.dataset.act);
+        break;
       case "bib":
         copyText(toBibtex([p]), "BibTeX copied");
         break;
@@ -1816,18 +2100,22 @@ function fillForm(f) {
 
 /* Globals kept from the earlier version of the page. */
 window.searchPapers = function searchPapers() {
-  startSearch(readForm());
+  startSearch({ ...readForm(), user: true });
 };
 window.sortResults = function sortResults() {
   S.sort = $("sort-by").value;
   writeUrl();
-  render();
+  travel();
 };
 
 function boot() {
-  S.lib = (store(LIB_KEY) || []).map(revive).filter(Boolean);
+  S.lib = readLib();
   wire();
   renderRecent();
+  openFromUrl();
+}
+
+function openFromUrl() {
   const params = new URLSearchParams(location.search);
   const sort = params.get("sort");
   if (["relevance", "year-desc", "year-asc", "citations", "title"].includes(sort)) {

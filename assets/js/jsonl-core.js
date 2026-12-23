@@ -51,6 +51,16 @@ export function parseJsonl(text) {
     if (!raw.trim()) continue;
     try {
       records.push({ value: JSON.parse(raw), line: i + 1 });
+      const big = unsafeIntegers(raw);
+      if (big.length)
+        errors.push({
+          line: i + 1,
+          column: raw.indexOf(big[0]) + 1,
+          message: `${big[0]} has more digits than a number can hold, so editing or converting this record would turn it into ${JSON.stringify(Number(big[0]))}`,
+          text: raw,
+          warning: true,
+          big,
+        });
     } catch (e) {
       const d = describeJsonError(e, raw);
       errors.push({ line: i + 1, column: d.column, message: d.message, text: raw });
@@ -61,6 +71,225 @@ export function parseJsonl(text) {
   return { records, errors, lineCount };
 }
 
+/** Integers in a JSON line that would lose digits when read as a number (long ids). */
+export function unsafeIntegers(raw) {
+  if (!/\d{16}/.test(raw)) return [];
+  const bare = raw.replace(/"(?:\\.|[^"\\])*"/g, (s) => " ".repeat(s.length));
+  return (bare.match(/-?\d[\d.eE+-]*/g) || []).filter((n) => /^-?\d+$/.test(n) && JSON.stringify(Number(n)) !== n);
+}
+
+/** Put quotes around the integers that would lose digits, so they are kept as text. */
+export function quoteIntegers(raw, list) {
+  const want = new Set(list);
+  return raw.replace(/"(?:\\.|[^"\\])*"|-?\d[\d.eE+-]*/g, (t) => (want.has(t) ? `"${t}"` : t));
+}
+
+/**
+ * Suggest a repair for a line that is not valid JSON: trailing commas, single
+ * quotes, unquoted names, Python's True/False/None, comments, missing commas
+ * and closing brackets, several values on one line.
+ *   -> { lines: [json text, ...], fixes: ["removed a trailing comma", ...] } or null
+ * Numbers and strings that were fine are copied as written.
+ */
+export function repairJson(src) {
+  const s = String(src ?? "");
+  const n = s.length;
+  const fixes = new Set();
+  let i = 0;
+  const CLOSE = { '"': '"', "'": "'", "\u201c": "\u201d", "\u201d": "\u201d", "\u2018": "\u2019", "\u2019": "\u2019" };
+  const isOpen = (c) => c === '"' || c in CLOSE;
+  const skip = () => {
+    for (;;) {
+      while (i < n && /\s/.test(s[i])) i++;
+      if (s.startsWith("//", i)) {
+        fixes.add("removed a comment");
+        i = n;
+      } else if (s.startsWith("/*", i)) {
+        fixes.add("removed a comment");
+        const e = s.indexOf("*/", i + 2);
+        i = e < 0 ? n : e + 2;
+      } else return;
+    }
+  };
+  const string = () => {
+    const q = s[i++];
+    const end = CLOSE[q];
+    if (q === "'") fixes.add("changed single quotes to double quotes");
+    else if (q !== '"') fixes.add("changed curly quotes to straight quotes");
+    let out = '"';
+    while (i < n && s[i] !== end) {
+      const c = s[i];
+      if (c === "\\") {
+        const e = s[i + 1];
+        if (e === "u" && /^[\da-fA-F]{4}$/.test(s.slice(i + 2, i + 6))) {
+          out += s.slice(i, i + 6);
+          i += 6;
+        } else if (e && '"\\/bfnrt'.includes(e)) {
+          out += c + e;
+          i += 2;
+        } else if (e === "'") {
+          out += "'";
+          i += 2;
+        } else {
+          fixes.add("escaped a backslash");
+          out += "\\\\";
+          i++;
+        }
+        continue;
+      }
+      if (c === '"') out += '\\"';
+      else if (c < " ") {
+        fixes.add("escaped a tab or line break inside text");
+        out += JSON.stringify(c).slice(1, -1);
+      } else out += c;
+      i++;
+    }
+    if (i >= n) fixes.add("closed a quote");
+    else i++;
+    return out + '"';
+  };
+  const word = () => {
+    const m = /^[^\s,:{}[\]"']+/.exec(s.slice(i));
+    if (!m) return null;
+    i += m[0].length;
+    return m[0];
+  };
+  const WORDS = { true: "true", false: "false", null: "null", True: "true", False: "false", None: "null", undefined: "null", NaN: "null", Infinity: "null", "-Infinity": "null", TRUE: "true", FALSE: "false", NULL: "null" };
+  const bare = (w) => {
+    if (Object.hasOwn(WORDS, w)) {
+      if (WORDS[w] !== w) fixes.add(`changed ${w} to ${WORDS[w]}`);
+      return WORDS[w];
+    }
+    if (/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(w)) return w;
+    if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(w) && !/^[+-]?0\d/.test(w) && Number.isFinite(Number(w))) {
+      const fixed = w.replace(/^\+/, "").replace(/^(-?)\./, "$10.").replace(/\.(?=$|[eE])/, "");
+      fixes.add(`wrote ${w} as ${fixed}`);
+      return fixed;
+    }
+    fixes.add(`put quotes around ${w.length > 24 ? w.slice(0, 24) + "…" : w}`);
+    return JSON.stringify(w);
+  };
+  // Items of an object or list, up to its closing bracket.
+  const group = (open, depth) => {
+    const close = open === "{" ? "}" : "]";
+    const items = [];
+    for (;;) {
+      skip();
+      let commas = 0;
+      while (s[i] === ",") {
+        commas++;
+        i++;
+        skip();
+      }
+      const over = i >= n || s[i] === close || s[i] === "}" || s[i] === "]";
+      if (commas > (over || !items.length ? 0 : 1)) fixes.add(over ? "removed a trailing comma" : "removed an extra comma");
+      if (over) {
+        if (s[i] === close) i++;
+        else fixes.add(`added a missing ${close}`);
+        return open + items.join(",") + close;
+      }
+      if (items.length && !commas) fixes.add("added a missing comma");
+      if (open === "[") {
+        const v = value(depth + 1);
+        if (v == null) return null;
+        items.push(v);
+        continue;
+      }
+      let key;
+      if (isOpen(s[i])) key = string();
+      else {
+        const w = word();
+        if (w == null) return null;
+        fixes.add("put quotes around a field name");
+        key = JSON.stringify(w);
+      }
+      skip();
+      if (s[i] === ":" || s[i] === "=") {
+        if (s[i] === "=") fixes.add("changed = to :");
+        i++;
+      } else return null;
+      skip();
+      const v = i >= n || s[i] === "," || s[i] === "}" ? (fixes.add("filled in null for a missing value"), "null") : value(depth + 1);
+      if (v == null) return null;
+      items.push(`${key}:${v}`);
+    }
+  };
+  const value = (depth) => {
+    if (depth > 200) return null;
+    skip();
+    const c = s[i];
+    if (c === "{" || c === "[") {
+      i++;
+      return group(c, depth);
+    }
+    if (isOpen(c)) return string();
+    const w = word();
+    return w == null ? null : bare(w);
+  };
+
+  const lines = [];
+  skip();
+  // "a": 1, ... } with the opening brace lost
+  if (/^\s*"(?:\\.|[^"\\])*"\s*:/.test(s.slice(i))) {
+    fixes.add("added a missing {");
+    const v = group("{", 0);
+    if (v == null) return null;
+    lines.push(v);
+  }
+  for (;;) {
+    skip();
+    if (i >= n) break;
+    if (lines.length && (s[i] === "}" || s[i] === "]")) {
+      fixes.add(`removed an extra ${s[i]}`);
+      i++;
+      continue;
+    }
+    if (s[i] === "," && lines.length) {
+      i++;
+      skip();
+      if (i >= n) fixes.add("removed a comma after the record");
+      continue;
+    }
+    // Only an object or a list can follow another value or stand for broken text.
+    if (s[i] !== "{" && s[i] !== "[") return null;
+    const v = value(0);
+    if (v == null) return null;
+    lines.push(v);
+  }
+  if (!lines.length || (!fixes.size && lines.length < 2)) return null;
+  if (lines.length > 1) fixes.add(`split ${lines.length} records onto their own lines`);
+  try {
+    lines.forEach((l) => JSON.parse(l));
+  } catch {
+    return null;
+  }
+  return { lines, fixes: [...fixes] };
+}
+
+/** Values written one after another, each over as many lines as it likes. Null if they are not all valid. */
+export function splitConcatenated(src) {
+  const out = [];
+  let depth = 0;
+  let start = -1;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '"') {
+      for (i++; i < src.length && src[i] !== '"'; i++) if (src[i] === "\\") i++;
+    } else if (c === "{" || c === "[") {
+      if (!depth++) start = i;
+    } else if (c === "}" || c === "]") {
+      if (--depth < 0) return null;
+      if (!depth) out.push(src.slice(start, i + 1));
+    } else if (!depth && !/[\s,]/.test(c)) return null;
+  }
+  if (depth || out.length < 2) return null;
+  try {
+    return out.map((t) => JSON.parse(t));
+  } catch {
+    return null;
+  }
+}
+
 /** Parse a JSON document: an array gives one record per element, anything else one record. */
 export function parseJsonDocument(text) {
   const src = String(text ?? "").replace(/^﻿/, "");
@@ -69,6 +298,8 @@ export function parseJsonDocument(text) {
     const arr = Array.isArray(v) ? v : [v];
     return { records: arr.map((value, i) => ({ value, line: null, index: i })), errors: [] };
   } catch (e) {
+    const many = splitConcatenated(src);
+    if (many) return { records: many.map((value, i) => ({ value, line: null, index: i })), errors: [] };
     const d = describeJsonError(e, src);
     let line = 1;
     let column = d.column;
@@ -385,12 +616,17 @@ export function getPath(obj, path) {
  * Does a record match the filter?
  *   query: text to find (case-insensitive) unless regex is true
  *   field: "" for any field, else a column / dotted path
- *   mode: "contains" | "equals" | "missing" | "present"
+ *   mode: "contains" | "equals" | "missing" | "present" | "type" (query is a type name)
  */
 export function recordMatches(value, { query = "", field = "", mode = "contains", regex = false } = {}) {
   if (mode === "missing") return field ? getPath(value, field) === undefined : false;
   if (mode === "present") return field ? getPath(value, field) !== undefined : true;
   if (!query) return true;
+  if (mode === "type") {
+    const is = (v) => typeName(v) === query.trim().toLowerCase();
+    if (field) return is(getPath(value, field));
+    return isPlainObject(value) ? Object.values(value).some(is) : is(value);
+  }
   const hay = field ? cellText(getPath(value, field)) : JSON.stringify(value);
   if (regex) {
     let re;
@@ -441,6 +677,31 @@ export function schemaOf(values) {
       const t = typeName(x);
       types.set(t, (types.get(t) || 0) + 1);
     }
-    return { key: c, count, types: [...types.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t) };
+    const seen = [...types.entries()].sort((a, b) => b[1] - a[1]);
+    return { key: c, count, types: seen.map(([t]) => t), typeCounts: seen };
   });
+}
+
+/** JSON text with sorted keys, so two objects that differ only in key order are equal. */
+function canonical(v) {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (!isPlainObject(v)) return JSON.stringify(v) ?? "null";
+  return `{${Object.keys(v)
+    .sort()
+    .map((k) => JSON.stringify(k) + ":" + canonical(v[k]))
+    .join(",")}}`;
+}
+
+/** Indices of records that repeat an earlier one: the whole record, or one field ("" = whole). */
+export function repeatsOf(values, field = "") {
+  const seen = new Set();
+  const out = [];
+  values.forEach((v, i) => {
+    const x = field ? getPath(v, field) : v;
+    if (x === undefined) return;
+    const k = canonical(x);
+    if (seen.has(k)) out.push(i);
+    else seen.add(k);
+  });
+  return out;
 }

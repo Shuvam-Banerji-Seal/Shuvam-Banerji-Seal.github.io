@@ -105,7 +105,7 @@ const MermaidEditor = ({ code, onChange, theme, mode }) => {
                         scrollBeyondLastLine: false,
                         automaticLayout: true,
                         padding: { top: 12, bottom: 12 },
-                        fontFamily: "'Source Code Pro', 'Courier New', monospace",
+                        fontFamily: "'Martian Mono', ui-monospace, monospace",
                         smoothScrolling: true,
                         cursorBlinking: 'smooth',
                         lineNumbers: 'on',
