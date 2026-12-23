@@ -8,6 +8,8 @@
  *   - an on-demand PDF preview (nothing third-party loads until asked)
  */
 
+import { flip } from "./motion-kit.js";
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -86,10 +88,12 @@ function initFilter() {
     toc && toc.refresh();
   }
 
+  const move = (q) => flip([...rows.map((r) => r.el), ...sections], () => apply(q), { duration: 380 });
+
   let timer = 0;
   input.addEventListener("input", () => {
     clearTimeout(timer);
-    timer = setTimeout(() => apply(input.value), 120);
+    timer = setTimeout(() => move(input.value), 120);
   });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && input.value) {

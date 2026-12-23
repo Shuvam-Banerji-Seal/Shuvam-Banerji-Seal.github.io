@@ -424,6 +424,47 @@
             </li>
           </ol>
 
+          <!-- BM25 on this site's own pages (assets/js/ranking-figure.js) -->
+          <figure class="rank" data-rank aria-labelledby="rank-h">
+            <figcaption>
+              <h3 id="rank-h">BM25, ranking this site</h3>
+              <p>
+                The scoring rule behind most of the work above, running on
+                these pages. Each bar is a page's score, split by the word that
+                earned it. Change the words or the two constants and watch
+                pages trade places.
+                <a href="/pages/blogs/bm25-explained.html">How the score is built</a>
+              </p>
+            </figcaption>
+            <form class="rank-ctl" role="search" aria-label="Rank this site with BM25">
+              <div class="rank-field">
+                <label for="rank-q">Query</label>
+                <input type="search" id="rank-q" data-rank-q value="molecular dynamics" autocomplete="off" spellcheck="false" />
+              </div>
+              <p class="rank-tries" role="group" aria-label="Example queries">
+                <button type="button" data-rank-try aria-pressed="true">molecular dynamics</button>
+                <button type="button" data-rank-try aria-pressed="false">search ranking</button>
+                <button type="button" data-rank-try aria-pressed="false">legal language models</button>
+                <button type="button" data-rank-try aria-pressed="false">chemistry tools</button>
+              </p>
+              <div class="rank-field">
+                <label for="rank-k1"><span>Repetition, k<sub>1</sub></span> <output for="rank-k1" data-rank-k1-out>1.2</output></label>
+                <input type="range" id="rank-k1" data-rank-k1 min="0" max="3" step="0.1" value="1.2" />
+              </div>
+              <div class="rank-field">
+                <label for="rank-b"><span>Length penalty, b</span> <output for="rank-b" data-rank-b-out>0.75</output></label>
+                <input type="range" id="rank-b" data-rank-b min="0" max="1" step="0.05" value="0.75" />
+              </div>
+              <p class="rank-note" data-rank-note></p>
+              <button type="button" class="link-btn" data-rank-reset hidden>Back to the usual constants</button>
+            </form>
+            <div class="rank-out">
+              <ul class="rank-legend" data-rank-legend aria-label="Query words"></ul>
+              <ol class="rank-list" data-rank-list></ol>
+              <p class="rank-status" data-rank-status role="status"></p>
+            </div>
+          </figure>
+
           <div class="h-two">
             <section aria-labelledby="thesis-h">
               <h3 id="thesis-h" class="h-sub-h">Master's thesis, in progress</h3>
@@ -796,6 +837,7 @@
     <script type="module" src="assets/js/hero-terminal.js"></script>
     <script type="module" src="assets/js/benzene-stage.js"></script>
     <script type="module" src="assets/js/molecule-figure.js"></script>
+    <script type="module" src="assets/js/ranking-figure.js"></script>
     <script type="module" src="assets/js/home.js"></script>
   </body>
 </html>

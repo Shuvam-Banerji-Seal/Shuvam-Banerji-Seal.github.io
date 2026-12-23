@@ -14,6 +14,8 @@
  * Search: "/" or Ctrl/Cmd+K opens the BM25 site search (site-search.js).
  */
 
+import { moving } from "./motion-kit.js";
+
 // ---------- Theme: a mode (light | dark) plus an optional named palette ----------
 // Keep in step with the inline head script on every page and with the
 // [data-palette] blocks in assets/css/theme.css. Swatches: paper, ink,
@@ -768,8 +770,30 @@ function initThemeToggle() {
 
   applyTheme(resolveTheme(), false);
 
+  // The new theme spreads out from the control that chose it.
+  function switchTheme(id, from) {
+    const root = document.documentElement;
+    const change = () => applyTheme(id, true);
+    if (!moving() || !document.startViewTransition || root.dataset.vt) return change();
+    const r = from?.getBoundingClientRect();
+    const x = r && r.width ? r.left + r.width / 2 : innerWidth / 2;
+    const y = r && r.width ? r.top + r.height / 2 : 0;
+    root.dataset.vt = "theme";
+    const vt = document.startViewTransition(change);
+    vt.ready
+      .then(() => {
+        const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+          { duration: 520, easing: "cubic-bezier(0.3, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+        );
+      })
+      .catch(() => {}); // skipped (hidden tab, another transition): the theme still changes
+    vt.finished.catch(() => {}).finally(() => delete root.dataset.vt);
+  }
+
   document.querySelectorAll("[data-set-theme]").forEach((b) =>
-    b.addEventListener("click", () => applyTheme(b.dataset.setTheme, true)),
+    b.addEventListener("click", () => switchTheme(b.dataset.setTheme, b)),
   );
 
   // Mobile sheet: a radio group, arrow keys move and select.
@@ -850,7 +874,7 @@ function initThemeToggle() {
     btn.replaceWith(fresh);
     fresh.addEventListener("click", () => {
       const now = document.documentElement.getAttribute("data-theme") || "light";
-      applyTheme(isDarkTheme(now) ? "light" : "dark", true);
+      switchTheme(isDarkTheme(now) ? "light" : "dark", fresh);
     });
   });
   paint();
@@ -859,7 +883,12 @@ function initThemeToggle() {
     if (choice() === "system") applyTheme("system", false);
   });
   // Used by the homepage terminal: setSiteTheme("cyanotype"), "system", ...
-  window.setSiteTheme = (id) => applyTheme(THEME_BY_ID[id] || id === "system" ? id : "dark", true);
+  // Give an element as well and the change spreads out from it.
+  window.setSiteTheme = (id, from) => {
+    const to = THEME_BY_ID[id] || id === "system" ? id : "dark";
+    if (from) switchTheme(to, from);
+    else applyTheme(to, true);
+  };
   return () => menuOpen;
 }
 
@@ -894,6 +923,39 @@ function mount() {
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
 else mount();
+
+// ---------- Between pages ----------
+// Leaving through a link in the page: that link's text becomes the next page's
+// heading (see "page-title" in element.css). Browsers without cross-page view
+// transitions never fire pageswap with one, and just navigate.
+let lastLink = null;
+document.addEventListener("click", (e) => (lastLink = e.target instanceof Element ? e.target.closest("a[href]") : null), true);
+addEventListener("pageswap", (e) => {
+  const vt = e.viewTransition;
+  const to = e.activation?.entry?.url;
+  if (!vt || !to) return;
+  try {
+    sessionStorage.setItem("sbs.arrive", "1"); // motion-fx.js: the title is already moving
+  } catch (_) {}
+  const path = new URL(to).pathname;
+  const link = lastLink;
+  if (!link || link.origin !== location.origin || link.pathname !== path || link.closest("#site-nav, #sn-sheet, dialog, footer")) return;
+  const r = link.getBoundingClientRect();
+  if (!r.width || r.bottom < 0 || r.top > innerHeight || r.height > 120) return;
+  const changed = [link];
+  document.querySelectorAll("h1").forEach((h) => getComputedStyle(h).viewTransitionName === "page-title" && changed.push(h));
+  changed.forEach((el, i) => (el.style.viewTransitionName = i ? "none" : "page-title"));
+  // The back/forward cache may bring this page back as it was.
+  vt.finished.catch(() => {}).finally(() => changed.forEach((el) => (el.style.viewTransitionName = "")));
+});
+
+// Fetch a page of this site when the pointer rests on its link.
+if (HTMLScriptElement.supports?.("speculationrules")) {
+  const s = document.createElement("script");
+  s.type = "speculationrules";
+  s.textContent = JSON.stringify({ prefetch: [{ where: { href_matches: ["/", "/pages/*"] }, eagerness: "moderate" }] });
+  document.head.append(s);
+}
 
 // Global notification system (used by several tools).
 window.showNotification = function (message, type = "error") {

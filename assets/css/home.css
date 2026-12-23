@@ -682,6 +682,211 @@ html.intro-running.intro-exit .h-hero .wrap {
   gap: 32px 56px;
   margin-top: 40px;
 }
+/* BM25 figure (assets/js/ranking-figure.js) */
+.rank {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  gap: 24px 48px;
+  margin: 56px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+.rank figcaption {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.rank h3 {
+  font: 600 22px/1.25 var(--font-display);
+}
+.rank figcaption p {
+  max-width: 64ch;
+  color: var(--graphite);
+}
+.rank-ctl {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.rank-field {
+  display: grid;
+  gap: 6px;
+}
+.rank-field label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35ch;
+  font: 600 15px/1.4 var(--font-body);
+}
+.rank-field output {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.rank-field input[type="search"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 17px;
+}
+.rank-field input[type="range"] {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--nitrogen);
+}
+.rank-tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rank-tries button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--ink);
+  font: 500 14px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.rank-tries button:hover,
+.rank-tries button[aria-pressed="true"] {
+  border-color: var(--nitrogen);
+}
+.rank-tries button[aria-pressed="true"] {
+  background: var(--nitrogen-wash);
+}
+.rank-note {
+  color: var(--graphite);
+  font-size: 15px;
+}
+.rank-note span {
+  display: block;
+}
+.rank .link-btn {
+  justify-self: start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nitrogen);
+  font: 600 15px/1.4 var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.rank-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  min-height: 24px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+.rank-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.rank-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.rank i[data-slot="1"] {
+  background: var(--nitrogen);
+}
+.rank i[data-slot="2"] {
+  background: var(--oxygen);
+}
+.rank i[data-slot="rest"] {
+  background: var(--graphite);
+}
+.rank-list {
+  min-height: 470px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rank-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 16px;
+  padding: 11px 0 12px;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+.rank-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.rank-title a {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-title a:hover {
+  color: var(--nitrogen);
+  text-decoration: underline;
+}
+.rank-kind {
+  flex: none;
+  color: var(--graphite);
+  font-size: 14px;
+}
+.rank-total {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rank-bar {
+  display: flex;
+  gap: 2px;
+  grid-column: 1 / -1;
+  height: 10px;
+}
+.rank-bar i {
+  flex: 0 1 0%;
+  min-width: 2px;
+}
+.rank-bar i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.rank-parts {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--graphite);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-status {
+  min-height: 1.6em;
+  margin-top: 6px;
+  color: var(--graphite);
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) :is(.rank-bar, .rank-bar i) {
+    transition:
+      width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
+      flex-grow 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+@media (max-width: 860px) {
+  .rank,
+  .rank figcaption {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .plain-list {
   list-style: none;
   padding: 0;

@@ -29,7 +29,9 @@ const palette = () => ({
 // ---------------------------------------------------------------------------
 // Reveal on scroll
 // ---------------------------------------------------------------------------
-const REVEAL = ".h-sec, .entry, li.tool, .proj, .hub-group, .tool-header, .panel, .post, [data-reveal]";
+const REVEAL =
+  ".h-sec-head, .pubs > li, .h-two > section, .proj-groups > section, .tool-groups > section, .posts > li, .post-list > li, .rank, .m3d-window, " +
+  ".entry, li.tool, .hub-group > .hub-group-title, .panel, .post, [data-reveal]";
 function reveal() {
   const els = [...document.querySelectorAll(REVEAL)].filter((el) => !el.closest("#site-nav, #sn-sheet, dialog"));
   if (!els.length || !("IntersectionObserver" in window)) return;
@@ -53,6 +55,8 @@ function reveal() {
     { rootMargin: "0px 0px -8% 0px", threshold: 0.06 },
   );
   for (const el of els) {
+    // Hidden now means a script will show it as a result: that must not wait for a scroll.
+    if (!el.getClientRects().length) continue;
     // Very tall blocks would sit invisible for too long; leave them alone.
     if (el.getBoundingClientRect().height > innerHeight * 1.6) continue;
     el.classList.add("fx-reveal");
@@ -100,6 +104,11 @@ function progress() {
 // ---------------------------------------------------------------------------
 const SYMBOLS = "HHeLiBeBCNOFNeNaMgAlSiPSClArKCaFeCuZnBrAgSnIAuHgPbU".match(/[A-Z][a-z]?/g);
 function decode() {
+  try {
+    const arrived = sessionStorage.getItem("sbs.arrive");
+    sessionStorage.removeItem("sbs.arrive");
+    if (arrived) return; // the heading has just moved here from the last page
+  } catch (_) {}
   const h1 = document.querySelector("main h1, h1");
   if (!h1 || h1.children.length || !h1.textContent.trim() || h1.textContent.length > 80) return;
   const final = h1.textContent;

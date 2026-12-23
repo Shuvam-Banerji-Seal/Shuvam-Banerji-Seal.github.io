@@ -22,6 +22,8 @@
  * separated list, or one exact value with `exact: true`) contains the value. Search words are AND-ed and compared
  * without case or accents against the row text plus data-extra.
  */
+import { flip } from "./motion-kit.js";
+
 const fold = (s) =>
   String(s || "")
     .normalize("NFD")
@@ -77,6 +79,13 @@ export function listFilter(opts) {
   }
 
   function apply(save = true) {
+    // Rows slide to where the filter or sort puts them; the first pass, which
+    // restores the state in the address, does not move anything.
+    if (save) flip(rows.map((r) => r.el), () => update(save), { duration: 380 });
+    else update(save);
+  }
+
+  function update(save) {
     const words = search ? fold(search.value).split(/\s+/).filter(Boolean) : [];
     if (sort) {
       // Unknown or default sort keeps the order the HTML came in.

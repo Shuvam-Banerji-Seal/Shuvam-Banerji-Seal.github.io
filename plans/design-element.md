@@ -169,6 +169,28 @@ Type v2:
 - Terminal and code only: **Martian Mono**. Never for labels or captions.
 - Sentence case everywhere. No all-caps tracking.
 
+## Rev 2026-12-23: motion that shows what changed (supersedes "Motion" above)
+
+Motion has one job: to connect what was on screen to what is there now. All of
+it goes through `assets/js/motion-kit.js` (`enter`, `roll`, `flip`, `swap`,
+`tween`, `draw`, `flash`, `shake`, `burst`) and the Motion block in
+`assets/css/element.css`. Both obey Vivid / Calm / Off and
+`prefers-reduced-motion`; do not write another check.
+
+- The page is in its final state from the first frame. Only the way there is
+  animated, so nothing waits, and text can be read, copied and tested at once.
+- A sorted or filtered list travels (`flip`), a value turns over (`roll`), a
+  curve is plotted (`draw`), a marker slides (`tween`), a new view cross-fades
+  (`swap`), a finished job or right answer may `burst` (Vivid only).
+- 150 to 500 ms for UI, up to 1 s for a plotted figure. No loops, except a
+  loading indicator, a terminal caret and figures that simulate something.
+- Between pages, the link you follow becomes the next page's heading
+  (`view-transition-name: page-title`). A page has one element with that name.
+- A new theme spreads from the control that chose it.
+- Charts drawn in theme colours use at most two hues (`--nitrogen`,
+  `--oxygen`), then `--graphite`, with the numbers written out: `--sulfur` is
+  under 3:1 on light paper, and too close to `--oxygen` in Cyanotype.
+
 ## Rev 2026-11-18: named palettes (supersedes "only two modes exist")
 
 Seven themes, picked from the navbar's theme menu (or the mobile sheet, or

@@ -209,7 +209,7 @@
             </li>
             <li class="tool" data-tool="reader" data-cat="docs" data-tags="documents,maths,local" data-keywords="markdown epub latex ebook book">
               <h3 class="tool-name"><a class="tool-link" href="reader.html" onclick="openTool('reader')">E-reader</a></h3>
-              <p class="tool-desc">Read e-books and Markdown notes with rendered maths.</p>
+              <p class="tool-desc">Read EPUB books and Markdown notes, with rendered maths. It remembers where you stopped.</p>
               <ul class="tool-tags" aria-label="Tags for E-reader"><li class="tag">documents</li><li class="tag">maths</li><li class="tag">on your device</li></ul>
               <button type="button" class="fav" aria-pressed="false" aria-label="Add E-reader to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
             </li>
@@ -538,7 +538,15 @@
           return total;
         }
 
+        // Rows travel to where a filter puts them; until the kit has loaded they jump.
+        var kit = null;
+        import("/assets/js/motion-kit.js").then(function (m) { kit = m; }).catch(function () {});
         function apply() {
+          if (kit) kit.flip(rows, applyNow, { duration: 380 });
+          else applyNow();
+        }
+
+        function applyNow() {
           var tokens = norm(state.q).split(/\s+/).filter(Boolean);
           var shown = 0;
           rows.forEach(function (r) {
@@ -691,7 +699,15 @@
           else fav.unshift(id);
           save(KEY_FAV, fav);
           var inPinned = keepFocusOn && keepFocusOn.closest("#hub-pinned");
-          renderPinned();
+          if (kit && at < 0) kit.burst(keepFocusOn, { count: 10 });
+          if (kit) {
+            // Pinned rows are rebuilt each time, so match them by tool and section.
+            kit.flip(
+              function () { return document.querySelectorAll("#hub-pinned .tool, #hub-pinned .hub-group-title, #hub-groups .hub-group"); },
+              renderPinned,
+              { key: function (el) { return el.dataset.tool ? el.closest("section").firstChild.textContent.replace(/\d+$/, "") + el.dataset.tool : el.dataset.group || el.firstChild.textContent; } }
+            );
+          } else renderPinned();
           if (state.favOnly) apply();
           if (inPinned || (keepFocusOn && !document.body.contains(keepFocusOn))) {
             var target = byId[id].querySelector(keepFocusOn && keepFocusOn.classList.contains("fav") ? ".fav" : ".tool-link");

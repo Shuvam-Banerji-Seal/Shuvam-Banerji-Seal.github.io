@@ -335,7 +335,7 @@ function init(root) {
         }
         const hit = key === "system" ? { id: "system", name: "match system" } : list.find((t) => t.id === key || t.name.toLowerCase().replace(/\s+/g, "") === key);
         if (!hit) return print([`<span class="t-err">no theme called “${esc(arg)}”. Try theme list</span>`]);
-        if (window.setSiteTheme) window.setSiteTheme(hit.id);
+        if (window.setSiteTheme) window.setSiteTheme(hit.id, form);
         return print([`theme set to ${esc(hit.name)}`]);
       }
       case "orbital":

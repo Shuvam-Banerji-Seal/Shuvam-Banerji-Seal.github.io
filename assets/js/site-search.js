@@ -11,8 +11,12 @@
  * prefix, so results appear while typing. Written up in
  * pages/blogs/bm25-explained.html.
  *
- * Exports: search(query, limit) → Promise<results>, openSearch(initial).
+ * Exports: search(query, limit) → Promise<results>, openSearch(initial), and
+ * rank(query, { k1, b, limit }) with each score split by query word, for the
+ * figure on the homepage (ranking-figure.js).
  */
+
+import { flip } from "./motion-kit.js";
 
 export const K1 = 1.2;
 export const B = 0.75;
@@ -29,15 +33,15 @@ export function stem(w) {
   return w;
 }
 
-export function tokenize(s) {
-  return String(s || "")
+const wordsOf = (s) =>
+  String(s || "")
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .split(/[^a-z0-9]+/)
-    .filter((w) => w && !STOP.has(w))
-    .map(stem);
-}
+    .filter((w) => w && !STOP.has(w));
+
+export const tokenize = (s) => wordsOf(s).map(stem);
 
 let indexPromise = null;
 let IDX = null;
@@ -73,20 +77,34 @@ export function loadIndex() {
   return indexPromise;
 }
 
-/** Rank documents for a query. Each result: { doc, score, terms }. */
+/** Rank documents for a query. Each result: { doc, score, terms, parts }. */
 export async function search(query, limit = 8) {
+  return (await rank(query, { limit })).results;
+}
+
+/**
+ * The same ranking with the constants open to change. Returns the query words
+ * as typed, and results whose `parts` add up to their score:
+ * [{ word, score }], with prefix matches counted under the last word.
+ */
+export async function rank(query, { k1 = K1, b = B, limit = 8 } = {}) {
   const idx = IDX || (await loadIndex());
   const raw = String(query || "");
-  const terms = tokenize(raw);
-  if (!terms.length) return [];
+  const typed = wordsOf(raw);
+  const terms = typed.map(stem);
+  if (!terms.length) return { words: [], results: [] };
   // Query terms with weights; the unfinished last word also matches as a prefix.
   const q = new Map(terms.map((t) => [t, 1]));
+  const word = new Map();
+  terms.forEach((t, i) => word.has(t) || word.set(t, typed[i]));
+  const lastWord = word.get(terms[terms.length - 1]);
   const last = raw.trim().split(/\s+/).pop().toLowerCase();
   if (last.length >= 2 && !/\s$/.test(raw)) {
     let n = 0;
     for (const w of idx.vocab) {
       if (w !== last && w.startsWith(last) && !q.has(w)) {
         q.set(w, 0.7);
+        word.set(w, lastWord);
         if (++n >= 12) break;
       }
     }
@@ -95,17 +113,20 @@ export async function search(query, limit = 8) {
   for (const d of idx.D) {
     let score = 0;
     const hit = [];
+    const by = new Map();
     for (const [t, wq] of q) {
       const tf = d.tf.get(t);
       if (!tf) continue;
-      const norm = K1 * (1 - B + (B * d.len) / idx.avgdl);
-      score += wq * idx.idf.get(t) * ((tf * (K1 + 1)) / (tf + norm));
+      const norm = k1 * (1 - b + (b * d.len) / idx.avgdl);
+      const s = wq * idx.idf.get(t) * ((tf * (k1 + 1)) / (tf + norm));
+      score += s;
+      by.set(word.get(t), (by.get(word.get(t)) || 0) + s);
       hit.push(t);
     }
-    if (score > 0) out.push({ doc: d.doc, score, terms: hit });
+    if (score > 0) out.push({ doc: d.doc, score, terms: hit, parts: Array.from(by, ([w, s]) => ({ word: w, score: s })) });
   }
-  out.sort((a, b) => b.score - a.score);
-  return out.slice(0, limit);
+  out.sort((x, y) => y.score - x.score);
+  return { words: [...new Set(word.values())], results: out.slice(0, limit) };
 }
 
 // ---------------------------------------------------------------- dialog UI
@@ -164,7 +185,7 @@ function ensureDialog() {
       setActive(-1);
       return;
     }
-    list.innerHTML = rows
+    const html = rows
       .map(
         (r, i) => `
       <li role="option" id="ss-opt-${i}" aria-selected="false">
@@ -177,6 +198,11 @@ function ensureDialog() {
       </li>`,
       )
       .join("");
+    // Typing one more letter re-ranks the list: results slide to their new rank.
+    flip(() => list.querySelectorAll("[role=option]"), () => (list.innerHTML = html), {
+      key: (li) => li.firstElementChild.getAttribute("href"),
+      duration: 220,
+    });
     list.querySelectorAll("[role=option]").forEach((li, i) => {
       li.addEventListener("mousemove", () => active !== i && setActive(i));
     });

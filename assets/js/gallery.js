@@ -10,6 +10,7 @@
  */
 import { initOrbital } from "./orbital.js";
 import { initMolecule } from "./molecule-figure.js";
+import { flip } from "./motion-kit.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -64,10 +65,12 @@ function applyFilter() {
   history.replaceState(null, "", url);
 }
 
+const moveFilter = () => flip(cards.map((c) => c.el), applyFilter);
+
 let timer = 0;
 search.addEventListener("input", () => {
   clearTimeout(timer);
-  timer = setTimeout(applyFilter, 100);
+  timer = setTimeout(moveFilter, 100);
 });
 search.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && search.value) {
@@ -78,7 +81,7 @@ search.addEventListener("keydown", (e) => {
 for (const b of chips)
   b.addEventListener("click", () => {
     kind = b.dataset.kind;
-    applyFilter();
+    moveFilter();
   });
 
 {
