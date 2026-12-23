@@ -141,14 +141,23 @@ test("dist/index.html has theme script", () => {
   );
 });
 
-// The Element redesign (plans/design-element.md) removed the full-screen
-// loader; the hero orbital figure renders immediately instead.
+// The hero figure is benzene with its six pi orbitals (assets/js/benzene-stage.js).
 test("dist/index.html has the hero orbital figure", () => {
   assert(
-    distIndex.includes("data-orbital-root") &&
-      distIndex.includes("data-orbital-canvas"),
+    distIndex.includes("data-stage-canvas") && distIndex.includes("data-mo="),
     "Missing hero orbital figure",
   );
+});
+
+// A stylesheet link inside <noscript> is ignored by every browser that runs
+// JavaScript, which once shipped the Tools hub with no styling at all.
+test("No built page hides its stylesheets in <noscript>", () => {
+  const bad = getAllFiles(DIST, ".html").filter((f) =>
+    (readFileSync(f, "utf8").match(/<noscript\b[\s\S]*?<\/noscript>/gi) || []).some((n) =>
+      /<link\b[^>]*rel="stylesheet"[^>]*href="\/assets\//i.test(n),
+    ),
+  );
+  assert(!bad.length, `Stylesheets inside <noscript>: ${bad.join(", ")}`);
 });
 
 test("dist/index.html has navbar container", () => {

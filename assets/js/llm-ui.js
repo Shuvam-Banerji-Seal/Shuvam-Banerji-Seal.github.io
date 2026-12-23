@@ -154,6 +154,8 @@ export async function mountLLM(root, cfg) {
     if (raw.maxTokens != null) s.maxTokens = Number(raw.maxTokens) || null;
     s.keys = { ...(s.keys || {}), ...(store.getSession(KEYS.session, {}) || {}) };
     if (!providerIds.includes(s.provider)) s.provider = d.provider;
+    // Do not keep an API key for a provider this site can no longer call.
+    s.keys = Object.fromEntries(Object.entries(s.keys).filter(([id]) => PROVIDERS[id]));
     return s;
   }
 
@@ -1013,7 +1015,7 @@ export async function mountLLM(root, cfg) {
     const ig = ignoresSampling(S.provider, currentModel());
     ui.temp.disabled = ig;
     ui.topP.disabled = ig;
-    ui.tempHint.textContent = ig ? "This model ignores temperature and top p, so they are not sent." : S.provider === "anthropic" ? "Anthropic accepts 0 to 1; higher values are capped at 1." : "Lower is more focused, higher is more varied.";
+    ui.tempHint.textContent = ig ? "This model ignores temperature and top p, so they are not sent." : "Lower is more focused, higher is more varied.";
   }
 
   function refreshSummary() {

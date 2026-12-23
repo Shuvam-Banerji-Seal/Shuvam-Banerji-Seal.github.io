@@ -157,6 +157,19 @@ for (const htmlFile of htmlFiles) {
   });
 }
 
+// The filter chips in pages/tools.html are written into the HTML so the list
+// does not jump when the script rebuilds them. Their counts must stay true.
+test("Tools hub: pre-rendered filter counts match the tool rows", () => {
+  const hub = readFileSync(join(ROOT, "pages/tools.html"), "utf8");
+  const rows = [...hub.matchAll(/<li class="tool"[^>]*data-cat="([^"]+)"/g)].map((m) => m[1]);
+  const chips = [...hub.matchAll(/<button[^>]*data-cat="([^"]*)"[^>]*>[^<]*<span class="n">(\d+)<\/span>/g)];
+  assert(rows.length > 0 && chips.length > 1, "No tool rows or category chips found");
+  for (const [, cat, n] of chips) {
+    const want = cat ? rows.filter((c) => c === cat).length : rows.length;
+    assert(Number(n) === want, `Chip "${cat || "all"}" says ${n}, the page lists ${want}`);
+  }
+});
+
 // ═══════════════════════════════════════════════════════════════
 // TEST 3: Theme System Consistency
 // ═══════════════════════════════════════════════════════════════

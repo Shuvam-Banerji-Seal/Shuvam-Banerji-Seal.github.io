@@ -4,7 +4,8 @@ import react from "@vitejs/plugin-react";
 import { readdirSync, statSync } from "fs";
 
 function htmlEntries() {
-  const entries = { main: resolve(__dirname, "index.html") };
+  // GitHub Pages serves /404.html for any address that does not exist.
+  const entries = { main: resolve(__dirname, "index.html"), 404: resolve(__dirname, "404.html") };
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       const p = resolve(dir, name);
@@ -30,13 +31,19 @@ function stylesheetsBeforeInlineStyle() {
     enforce: "post",
     transformIndexHtml(html) {
       const head = /<head[^>]*>([\s\S]*?)<\/head>/i.exec(html);
-      if (!head || head[1].search(/<style[\s>]/i) < 0) return html;
+      // A <style> inside <noscript> does not count: links placed there are
+      // ignored by every browser with JavaScript on, which leaves the page bare.
+      const firstStyle = (s) =>
+        s
+          .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, (m) => " ".repeat(m.length))
+          .search(/<style[\s>]/i);
+      if (!head || firstStyle(head[1]) < 0) return html;
       const links = [];
       const linkRe =
         /\s*<link\b[^>]*rel="stylesheet"[^>]*href="\/assets\/[^"]*"[^>]*>|\s*<link\b[^>]*href="\/assets\/[^"]*"[^>]*rel="stylesheet"[^>]*>/gi;
       let body = head[1].replace(linkRe, (m) => (links.push(m.trim()), ""));
       if (!links.length) return html;
-      const at = body.search(/<style[\s>]/i);
+      const at = firstStyle(body);
       body = body.slice(0, at) + links.join("\n    ") + "\n    " + body.slice(at);
       return html.replace(head[1], () => body);
     },

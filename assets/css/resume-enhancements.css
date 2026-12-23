@@ -26,11 +26,8 @@ html:root > body {
   line-height: 1.6;
 }
 
-.cv p,
-.cv ul,
-.cv h1,
-.cv h2,
-.cv h3 {
+/* :where() keeps this reset at one class, so the .cv-* rules below win. */
+.cv :where(p, ul, h1, h2, h3) {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -198,11 +195,11 @@ body:has(#site-nav.is-hidden) .cv-toc {
   background: var(--nitrogen-wash);
 }
 
-.cv .tag[role="button"] {
+.cv button.tag {
   cursor: pointer;
 }
 
-.cv .tag[role="button"]:hover,
+.cv button.tag:hover,
 .cv .tag[aria-pressed="true"] {
   color: var(--ink);
   border-color: var(--ink);
@@ -580,7 +577,11 @@ body:has(#site-nav.is-hidden) .cv-toc {
     color: var(--graphite);
   }
 
-  .cv-tags .tag + .tag::before {
+  .cv-tags li {
+    display: inline;
+  }
+
+  .cv-tags li + li::before {
     content: " \00b7  ";
   }
 

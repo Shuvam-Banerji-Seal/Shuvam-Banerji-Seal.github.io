@@ -108,15 +108,34 @@
             Favourites only
           </label>
         </div>
+        <!-- The script below rebuilds these chips; they are here so the list under them does not jump. -->
         <div class="hub-row">
           <span class="hub-label" id="lbl-cat">Category</span>
-          <div class="hub-opts" id="cat-filter" role="group" aria-labelledby="lbl-cat"></div>
+          <div class="hub-opts" id="cat-filter" role="group" aria-labelledby="lbl-cat">
+            <button type="button" class="hub-opt" aria-pressed="true" data-cat="">All <span class="n">23</span></button>
+            <button type="button" class="hub-opt" aria-pressed="false" data-cat="science">Chemistry and science <span class="n">7</span></button>
+            <button type="button" class="hub-opt" aria-pressed="false" data-cat="docs">Documents and research <span class="n">5</span></button>
+            <button type="button" class="hub-opt" aria-pressed="false" data-cat="media">Audio, image and video <span class="n">4</span></button>
+            <button type="button" class="hub-opt" aria-pressed="false" data-cat="code">Language models and code <span class="n">5</span></button>
+            <button type="button" class="hub-opt" aria-pressed="false" data-cat="util">Utilities <span class="n">2</span></button>
+          </div>
         </div>
         <div class="hub-row">
           <span class="hub-label" id="lbl-tag">Tags</span>
-          <div class="hub-opts" id="tag-filter" role="group" aria-labelledby="lbl-tag"></div>
+          <div class="hub-opts" id="tag-filter" role="group" aria-labelledby="lbl-tag">
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="local">on your device <span class="n">16</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="online">online service <span class="n">6</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="chemistry">chemistry <span class="n">7</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="code">code <span class="n">3</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="documents">documents <span class="n">3</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="maths">maths <span class="n">3</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="AI">AI <span class="n">2</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="audio">audio <span class="n">2</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="chat">chat <span class="n">2</span></button>
+            <button type="button" class="hub-opt hub-chip" aria-pressed="false" data-tag="video">video <span class="n">2</span></button>
+          </div>
         </div>
-        <p class="hub-status" id="hub-status" role="status" aria-live="polite"></p>
+        <p class="hub-status" id="hub-status" role="status" aria-live="polite">23 tools.</p>
         <p class="hub-keys">
           <kbd>F</kbd> filter, <kbd>&darr;</kbd> <kbd>&uarr;</kbd> move between tools, <kbd>Enter</kbd> open,
           <kbd>S</kbd> star. Stars and recent tools are saved in this browser only.
@@ -240,15 +259,15 @@
         <section class="hub-group" data-group="code" aria-labelledby="g-code">
           <h2 class="hub-group-title" id="g-code">Language models and code <span class="hub-group-count" aria-hidden="true">5</span></h2>
           <ul class="tool-list">
-            <li class="tool" data-tool="llm-studio" data-cat="code" data-tags="AI,chat,online" data-keywords="glm gpt claude gemini groq openrouter llm model">
+            <li class="tool" data-tool="llm-studio" data-cat="code" data-tags="AI,chat,online" data-keywords="glm gpt gemini groq openrouter llm model">
               <h3 class="tool-name"><a class="tool-link" href="tools/llm-studio.html" onclick="openTool('llm-studio')">LLM Studio</a></h3>
-              <p class="tool-desc">Chat with GLM-5 (set up already), GPT-4o, Claude, Gemini, Groq and OpenRouter models. Your messages go to the provider you pick.</p>
+              <p class="tool-desc">Chat with GLM-5 (set up already), GPT-4o, Gemini, Groq and OpenRouter models. Your messages go to the provider you pick.</p>
               <ul class="tool-tags" aria-label="Tags for LLM Studio"><li class="tag">AI</li><li class="tag">chat</li><li class="tag">online service</li></ul>
               <button type="button" class="fav" aria-pressed="false" aria-label="Add LLM Studio to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
             </li>
-            <li class="tool" data-tool="llm-chat" data-cat="code" data-tags="AI,chat,online" data-keywords="openai anthropic gemini groq api key llm">
+            <li class="tool" data-tool="llm-chat" data-cat="code" data-tags="AI,chat,online" data-keywords="openai gemini groq api key llm">
               <h3 class="tool-name"><a class="tool-link" href="tools/llm-chat.html" onclick="openTool('llm-chat')">LLM chat</a></h3>
-              <p class="tool-desc">Chat with OpenAI, Anthropic, Gemini and Groq models using your own API key, sent straight from your browser.</p>
+              <p class="tool-desc">Chat with OpenAI, Gemini and Groq models using your own API key, sent straight from your browser.</p>
               <ul class="tool-tags" aria-label="Tags for LLM chat"><li class="tag">AI</li><li class="tag">chat</li><li class="tag">online service</li></ul>
               <button type="button" class="fav" aria-pressed="false" aria-label="Add LLM chat to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg></button>
             </li>

@@ -1,22 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hexa Isle · Shuvam Banerji Seal’s CV as a 3D world</title>
 <meta name="description" content="Explore the CV of Shuvam Banerji Seal as a walkable 3D island: every section of the CV has a place, and the whole CV can also be read as a plain list.">
-<meta name="claude:search" content="A 3D creature-battling adventure that presents a CV. Pick a partner creature, explore a bright low-poly island with a third-person camera, battle trainers outside each building to read education, research, publications, projects and leadership, study wild project creatures in tall grass with turn-based battles whose moves are real skills, and win a four-round cup to earn award badges. Works with keyboard and touch.">
+<meta name="author" content="Shuvam Banerji Seal">
+<link rel="canonical" href="https://shuvam-banerji-seal.github.io/world/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#8fd3ff">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shuvam Banerji Seal">
+<meta property="og:title" content="Hexa Isle: a CV you can walk around">
+<meta property="og:description" content="Explore the CV of Shuvam Banerji Seal as a walkable 3D island: every section of the CV has a place, and the whole CV can also be read as a plain list.">
+<meta property="og:url" content="https://shuvam-banerji-seal.github.io/world/">
+<meta property="og:image" content="https://shuvam-banerji-seal.github.io/assets/img/og/world.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A low-poly island with an academy, a research lab, a library and an arena">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--ink:#13233a;--teal:#0f4c5c;--sea:#1aa39a;--coral:#ff6b4a;--sun:#ffd23f;--soft:#eef7f6;--muted:#3d5a66}
+:root{color-scheme:light;--ink:#13233a;--teal:#0f4c5c;--sea:#1aa39a;--coral:#ff6b4a;--coral-ink:#c23a1c;--sun:#ffd23f;--soft:#eef7f6;--muted:#3d5a66}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:#8fd3ff;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #pad{position:fixed;inset:0;z-index:2;touch-action:none}
-button{font:600 16px/1 Fredoka,Nunito,sans-serif;cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 18px;background:var(--teal);color:#fff;box-shadow:0 4px 0 #06303b}
+button{touch-action:manipulation;font:600 16px/1 Fredoka,Nunito,sans-serif;cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 18px;background:var(--teal);color:#fff;box-shadow:0 4px 0 #06303b}
 button:active{transform:translateY(2px);box-shadow:0 2px 0 #06303b}
 button:disabled{opacity:.45;cursor:default}
 button.ghost{background:#fff;color:var(--teal);box-shadow:0 4px 0 #b8d3d6;border:3px solid var(--teal)}
@@ -27,7 +42,7 @@ a{color:var(--teal);font-weight:800}
 .hud>*{pointer-events:auto}
 #stats{display:flex;gap:6px;flex-wrap:wrap}
 .pill{background:rgba(255,255,255,.94);border:3px solid var(--teal);border-radius:999px;padding:3px 11px;font:600 14px/1.4 Fredoka,sans-serif;color:var(--teal);white-space:nowrap}
-.pill b{color:var(--coral)}
+.pill b{color:var(--coral-ink)}
 .pill.lead{border-color:var(--coral)}
 #area{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--teal);color:#fff;font:600 18px Fredoka,sans-serif;padding:6px 20px;border-radius:12px;border:3px solid #fff;z-index:4;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
 #area.on{opacity:1}
@@ -58,7 +73,7 @@ a{color:var(--teal);font-weight:800}
 .tcard{width:min(640px,100%);background:#fff;border:4px solid var(--teal);border-radius:24px;padding:22px 22px 18px;box-shadow:0 8px 0 rgba(15,76,92,.35)}
 .tcard h1{font:700 clamp(40px,9vw,56px)/1.05 Fredoka,sans-serif;color:var(--teal);margin:0 0 6px}
 .tcard h1 span{display:inline-block;width:.8em;height:.8em;margin-right:.18em;vertical-align:-.05em}
-.tcard .lead{margin:0 0 4px;font:600 17px Fredoka,sans-serif;color:var(--coral)}
+.tcard .lead{margin:0 0 4px;font:600 17px Fredoka,sans-serif;color:var(--coral-ink)}
 .tcard p{margin:0 0 12px}
 .tbtns{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
 .keys{font-size:14px;color:var(--muted);margin:0!important}
@@ -87,7 +102,7 @@ a{color:var(--teal);font-weight:800}
 .meta{font-size:14px;color:var(--muted);font-weight:800}
 .lock{color:var(--muted);font-style:italic}
 .jsec{margin:0 0 18px}
-.jsec>h3{font:700 21px Fredoka,sans-serif;color:var(--coral);margin:8px 0 4px}
+.jsec>h3{font:700 21px Fredoka,sans-serif;color:var(--coral-ink);margin:8px 0 4px}
 .jsec .row h4{margin:0;font:600 16px/1.3 Fredoka,sans-serif;color:var(--teal)}
 .note{font-size:14px;color:var(--muted);margin:0 0 10px}
 .tm{display:flex;gap:12px;align-items:flex-start;border:3px solid var(--soft);border-radius:16px;padding:10px;margin-bottom:10px}
@@ -131,14 +146,14 @@ a{color:var(--teal);font-weight:800}
 #bme{left:12px}
 .bname{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:600 17px/1.2 Fredoka,sans-serif;color:var(--teal);white-space:nowrap}
 .bname span{overflow:hidden;text-overflow:ellipsis}
-.bname em{font-style:normal;color:var(--coral);flex:none}
+.bname em{font-style:normal;color:var(--coral-ink);flex:none}
 .bsub{display:flex;justify-content:space-between;font:600 13px/1.3 Fredoka,sans-serif;color:var(--muted)}
 .hp{height:13px;border-radius:99px;background:#dbe5e7;overflow:hidden;border:2px solid var(--teal);margin:4px 0 2px}
 .hp i{display:block;height:100%;width:100%;background:#36c56b;transition:width .6s ease-out,background .3s}
 #bpanel{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(900px,calc(100% - 16px));background:#fff;border:4px solid var(--teal);border-radius:20px;padding:12px 14px;display:flex;gap:12px;align-items:center;min-height:100px;box-shadow:0 6px 0 rgba(15,76,92,.35)}
 #bmsg{flex:1;font:700 18px/1.4 Nunito,sans-serif;cursor:pointer;min-height:2.8em}
 #bmsg small{display:block;font-size:15px;font-weight:700;color:var(--muted);margin-top:4px}
-#bmsg .more{display:inline-block;margin-left:6px;color:var(--coral);animation:bob .8s infinite alternate}
+#bmsg .more{display:inline-block;margin-left:6px;color:var(--coral-ink);animation:bob .8s infinite alternate}
 @keyframes bob{to{transform:translateY(3px)}}
 #bcmd{display:none;grid-template-columns:repeat(2,minmax(130px,1fr));gap:8px;flex:none}
 #bcmd.on{display:grid}
@@ -162,7 +177,8 @@ a{color:var(--teal);font-weight:800}
 <body>
 <div id="err" role="alert"><b>The island hit a problem while drawing.</b> Try reloading the page. The menu’s “Read as a list” tab still shows the whole CV.<small id="errmsg"></small><div class="eb"><button type="button" onclick="location.reload()">Reload</button><button type="button" onclick="this.closest('#err').classList.remove('on')">Close</button></div></div>
 <script>(function(){var shown=false;window.__hexaErr=function(e){try{if(window.console)console.error(e);if(shown)return;shown=true;var m=document.getElementById('errmsg');if(m)m.textContent='Details: '+(e&&e.message?e.message:String(e));document.getElementById('err').classList.add('on')}catch(_){}};window.addEventListener('error',function(ev){if(ev&&ev.error)window.__hexaErr(ev.error)});window.addEventListener('unhandledrejection',function(ev){window.__hexaErr(ev.reason)})})();</script>
-<canvas id="c" aria-label="3D island world"></canvas>
+<main>
+<canvas id="c" role="img" aria-label="3D island world"></canvas>
 <div id="pad"></div>
 <div id="joy"><div id="knob"></div></div>
 
@@ -236,9 +252,10 @@ a{color:var(--teal);font-weight:800}
 </div>
 <div id="wipe"></div>
 <div class="flash" id="flash"></div>
+</main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script type="module">
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -450,7 +467,7 @@ let mode='title';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const okMon=m=>m&&SPEC[m.sp]&&isFinite(m.lv)&&m.lv>=1&&m.lv<=60;
 function cleanMon(m){const n={sp:m.sp,lv:Math.round(m.lv),xp:Math.max(0,+m.xp||0)};n.mv=movesFor(n.sp,n.lv);n.hp=Math.max(0,Math.min(maxHP(n),Math.round(+m.hp)));if(!isFinite(n.hp))n.hp=maxHP(n);return n}
-function loadSaved(d){let o=null;try{o=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}const src=(d&&Array.isArray(d.team))?d:o;if(!src)return;
+function loadSaved(){let src=null;try{src=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}if(!src)return;
  for(const k of ['seen','caught','sigils','badges','beaten','visited'])if(src[k]&&typeof src[k]==='object')S[k]=Object.assign({},src[k]);
  if(Array.isArray(src.team))S.team=src.team.filter(okMon).slice(0,6).map(cleanMon);
  if(Array.isArray(src.box))S.box=src.box.filter(okMon).map(cleanMon);
@@ -539,7 +556,7 @@ function renderCodex(){
  $('#tabs').innerHTML=TABS.map(([k,n])=>`<button type="button" role="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
  const b=$('#cbody');b.scrollTop=0;
  if(tab==='team'){
-  b.innerHTML=`<p class="note">Your team: ${S.team.length} of 6. The first one leads in battle. Chai in the Bag: ${S.chai}.</p>`+(S.team.length?S.team.map((m,i)=>monCard(m,i,'team')).join(''):'<p class="lock">No partner yet. Talk to the Guide in the plaza.</p>')+(S.box.length?`<h3 style="font:600 19px Fredoka,sans-serif;color:var(--coral);margin:16px 0 8px">Storage</h3>`+S.box.map((m,i)=>monCard(m,i,'box')).join(''):'');
+  b.innerHTML=`<p class="note">Your team: ${S.team.length} of 6. The first one leads in battle. Chai in the Bag: ${S.chai}.</p>`+(S.team.length?S.team.map((m,i)=>monCard(m,i,'team')).join(''):'<p class="lock">No partner yet. Talk to the Guide in the plaza.</p>')+(S.box.length?`<h3 style="font:600 19px Fredoka,sans-serif;color:var(--coral-ink);margin:16px 0 8px">Storage</h3>`+S.box.map((m,i)=>monCard(m,i,'box')).join(''):'');
  }else if(tab==='notes'){
   const m=selMon&&(S.caught[selMon]||S.seen[selMon])?MONS.find(x=>x.id===selMon):null;
   b.innerHTML=`<p class="note">Projects studied: ${cnt(S.caught)} of ${MONS.length}. Weaken a wild creature in battle, then use the Field Notebook from the Bag.</p>`+
@@ -1547,9 +1564,8 @@ if(window.__hexaTest)window.__hexaTest({battle,S:()=>S,player,interact,INTER,WIL
 }
 
 /* ---------------- start ---------------- */
-function start(d){loadSaved(d);hud();stateDone()}
-try{window.claude?.hot?.snapshot?.(()=>S)}catch(e){}
-if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+function start(){loadSaved();hud();stateDone()}
+start();
 }
 </script>
 </body>

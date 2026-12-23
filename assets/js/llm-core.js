@@ -33,17 +33,6 @@ export const PROVIDERS = {
     keyUrl: "https://platform.openai.com/api-keys",
     usageInStream: true,
   },
-  anthropic: {
-    id: "anthropic",
-    name: "Anthropic",
-    kind: "anthropic",
-    url: "https://api.anthropic.com/v1/messages",
-    modelsUrl: "https://api.anthropic.com/v1/models?limit=1000",
-    models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-4-8", "claude-sonnet-4-6", "claude-haiku-4-5"],
-    keyPrefix: "sk-ant-",
-    keyUrl: "https://console.anthropic.com/settings/keys",
-    maxTokens: 16000, // required by the API; thinking models spend part of it on reasoning
-  },
   gemini: {
     id: "gemini",
     name: "Google Gemini",
@@ -80,7 +69,6 @@ export const PROVIDERS = {
     url: "https://openrouter.ai/api/v1/chat/completions",
     modelsUrl: "https://openrouter.ai/api/v1/models",
     models: [
-      "anthropic/claude-sonnet-4.5",
       "openai/gpt-5",
       "google/gemini-2.5-pro",
       "meta-llama/llama-3.3-70b-instruct",
@@ -154,8 +142,6 @@ export function formatCount(n) {
 export function ignoresSampling(providerId, model) {
   const m = String(model || "").toLowerCase();
   if (providerId === "openai") return /^(o\d|gpt-5)/.test(m);
-  if (providerId === "anthropic")
-    return /claude-(fable|mythos|opus-5|opus-4-[78]|sonnet-5|haiku-5)/.test(m);
   if (providerId === "openrouter") return /\/(o\d|gpt-5)/.test(m);
   return false;
 }
@@ -291,34 +277,6 @@ function buildRequest(p, model, apiKey, system, messages, params, stream, skip) 
   const { temperature, topP, maxTokens, stop } = params;
   const sampling = !skip.sampling && !ignoresSampling(p.id, model);
   const stops = (stop || []).filter(Boolean).slice(0, 4);
-
-  if (p.kind === "anthropic") {
-    const body = {
-      model,
-      max_tokens: maxTokens || p.maxTokens,
-      messages: messages.map((m) => ({ role: m.role, content: m.content })),
-      stream,
-    };
-    if (system) body.system = system;
-    if (sampling) {
-      if (temperature != null && !skip.temperature) body.temperature = clamp(temperature, 0, 1);
-      if (topP != null && topP < 1 && !skip.topP) body.top_p = topP;
-    }
-    if (stops.length) body.stop_sequences = stops;
-    return {
-      url: p.url,
-      init: {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true",
-        },
-        body: JSON.stringify(body),
-      },
-    };
-  }
 
   if (p.kind === "gemini") {
     const gen = {};
@@ -473,20 +431,7 @@ async function readStream(p, res, opts, t0) {
       } catch {
         continue;
       }
-      if (p.kind === "anthropic") {
-        if (ev.event === "error" || j.type === "error")
-          throw new LLMError(`${p.name} stopped the reply: ${j.error?.message || "unknown error"}`, { kind: "server" });
-        if (j.type === "message_start") {
-          const u = j.message?.usage;
-          if (u) usage = { input: u.input_tokens || 0, output: u.output_tokens || 0 };
-        } else if (j.type === "content_block_delta") {
-          if (j.delta?.type === "text_delta") push(j.delta.text);
-          else if (j.delta?.type === "thinking_delta") pushReason(j.delta.thinking);
-        } else if (j.type === "message_delta") {
-          if (j.delta?.stop_reason) finish = j.delta.stop_reason;
-          if (j.usage) usage = { input: j.usage.input_tokens ?? usage?.input ?? 0, output: j.usage.output_tokens ?? 0 };
-        }
-      } else if (p.kind === "gemini") {
+      if (p.kind === "gemini") {
         if (j.error) throw new LLMError(`${p.name} stopped the reply: ${j.error.message}`, { kind: "server" });
         const c = j.candidates?.[0];
         for (const part of c?.content?.parts || []) {
@@ -537,14 +482,7 @@ async function readJson(p, res, opts, t0) {
   let reasoning = "";
   let usage = null;
   let finish = "";
-  if (p.kind === "anthropic") {
-    for (const b of j.content || []) {
-      if (b.type === "text") text += b.text;
-      else if (b.type === "thinking") reasoning += b.thinking || "";
-    }
-    finish = j.stop_reason || "";
-    if (j.usage) usage = { input: j.usage.input_tokens || 0, output: j.usage.output_tokens || 0 };
-  } else if (p.kind === "gemini") {
+  if (p.kind === "gemini") {
     const c = j.candidates?.[0];
     for (const part of c?.content?.parts || []) {
       if (part.thought) reasoning += part.text || "";
@@ -572,11 +510,7 @@ export async function listModels(providerId, apiKey, signal) {
   if (!p || !p.modelsUrl) throw new LLMError("This provider has no model list.");
   if (!apiKey) throw new LLMError("Add an API key first, then load the model list.", { kind: "auth" });
   const headers =
-    p.kind === "anthropic"
-      ? { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }
-      : p.kind === "gemini"
-        ? { "x-goog-api-key": apiKey }
-        : { Authorization: `Bearer ${apiKey}` };
+    p.kind === "gemini" ? { "x-goog-api-key": apiKey } : { Authorization: `Bearer ${apiKey}` };
   let res;
   try {
     res = await fetch(p.modelsUrl, { headers, signal });

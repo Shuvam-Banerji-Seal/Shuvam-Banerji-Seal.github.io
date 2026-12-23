@@ -50,7 +50,9 @@ function kindOf(rel) {
 }
 
 const docs = [];
-const files = [join(ROOT, "index.html"), ...walk(join(ROOT, "pages"))];
+// /world/ is served straight from public/, so it is listed by hand.
+const WORLD = "public/world/index.html";
+const files = [join(ROOT, "index.html"), join(ROOT, WORLD), ...walk(join(ROOT, "pages"))];
 for (const file of files) {
   const html = readFileSync(file, "utf8");
   if (/http-equiv=["']refresh["']/i.test(html)) continue; // redirect stubs
@@ -68,7 +70,7 @@ for (const file of files) {
     .filter(Boolean);
   const uniq = [...new Set(heads)].slice(0, 40);
   docs.push({
-    u: rel === "index.html" ? "/" : "/" + rel,
+    u: rel === "index.html" ? "/" : rel === WORLD ? "/world/" : "/" + rel,
     t: rel === "index.html" ? "Shuvam Banerji Seal, home" : title || uniq[0] || rel,
     d: desc,
     h: uniq.join(" · "),

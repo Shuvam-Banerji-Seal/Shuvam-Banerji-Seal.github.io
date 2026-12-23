@@ -641,6 +641,7 @@ writeFileSync(
 - [Research](${SITE}/pages/research.html): publications, thesis, datasets, talks and service
 - [Projects](${SITE}/pages/projects.html): selected software, research code and teaching material
 - [CV](${SITE}/pages/resume.html): full curriculum vitae
+- [3D CV world](${SITE}/world/): the same CV as a walkable 3D island, also readable as a plain list
 - [GitHub repositories](${SITE}/pages/github-projects.html): every public repository
 - [Tools](${SITE}/pages/tools.html): chemistry, document, media and language-model tools that run in the browser
 

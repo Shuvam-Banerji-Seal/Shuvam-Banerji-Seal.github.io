@@ -54,6 +54,13 @@ jobs:
         env:
           NODE_ENV: production
 
+      - name: Check the source and the built site
+        # Before the copy below: the size and minification checks are about
+        # the bundle Vite wrote, not the raw sources added next to it.
+        run: |
+          node tests/comprehensive-tests.js
+          node tests/build-verification.js
+
       - name: Copy Assets to Dist
         run: |
           echo "📦 Copying static assets to dist..."

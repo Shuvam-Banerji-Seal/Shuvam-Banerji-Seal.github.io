@@ -37,6 +37,7 @@ function lastmod(file) {
 
 function rank(rel) {
   if (rel === "index.html") return ["1.0", "weekly"];
+  if (rel === "public/world/index.html") return ["0.8", "monthly"];
   if (/^pages\/(research|projects|resume)\.html$/.test(rel)) return ["0.9", "monthly"];
   if (/^pages\/(blog|tools|github-projects)\.html$/.test(rel)) return ["0.8", "weekly"];
   if (rel.startsWith("pages/blogs/")) return ["0.7", "monthly"];
@@ -46,18 +47,21 @@ function rank(rel) {
 }
 
 const urls = [];
-for (const file of [join(ROOT, "index.html"), ...walk(join(ROOT, "pages"))]) {
+// /world/ is served straight from public/, so it is listed by hand.
+const WORLD = "public/world/index.html";
+for (const file of [join(ROOT, "index.html"), join(ROOT, WORLD), ...walk(join(ROOT, "pages"))]) {
   const html = readFileSync(file, "utf8");
   if (/http-equiv=["']refresh["']/i.test(html)) continue;
   if (/<meta\s+name=["']robots["']\s+content=["'][^"']*noindex/i.test(html)) continue;
   const rel = relative(ROOT, file).replace(/\\/g, "/");
   const [priority, freq] = rank(rel);
-  const loc = rel === "index.html" ? `${SITE}/` : `${SITE}/${rel}`;
+  const loc = rel === "index.html" ? `${SITE}/` : rel === WORLD ? `${SITE}/world/` : `${SITE}/${rel}`;
   // Image sitemap entries: each article's preview card, and the site card on the homepage.
   const slug = rel.startsWith("pages/blogs/") ? rel.slice(12, -5) : null;
   const img = slug && existsSync(join(ROOT, `assets/img/og/${slug}.png`))
     ? `${SITE}/assets/img/og/${slug}.png`
-    : rel === "index.html" ? `${SITE}/assets/img/og-image.png` : null;
+    : rel === "index.html" ? `${SITE}/assets/img/og-image.png`
+    : rel === WORLD ? `${SITE}/assets/img/og/world.jpg` : null;
   const image = img ? `<image:image><image:loc>${img}</image:loc></image:image>` : "";
   urls.push(`  <url><loc>${loc}</loc><lastmod>${lastmod(file)}</lastmod><changefreq>${freq}</changefreq><priority>${priority}</priority>${image}</url>`);
 }

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      (function () {
+        // Theme: saved choice wins, else follow the system. data-theme is the
+        // mode (light | dark); data-palette names a palette (assets/js/navbar.js).
+        var d = document.documentElement;
+        var s = null;
+        try {
+          s = localStorage.getItem("theme");
+        } catch (e) {}
+        var light = { light: 1, cpk: 1, pencil: 1 };
+        var dark = { dark: 1, cyanotype: 1, sodium: 1, contrast: 1 };
+        var p = light[s] || dark[s] ? s : s ? "dark" : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        var m = light[p] ? "light" : "dark";
+        d.setAttribute("data-theme", m);
+        if (p !== m) d.setAttribute("data-palette", p);
+        d.style.colorScheme = m;
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Page not found | Shuvam Banerji Seal</title>
+    <meta name="description" content="This address does not match a page on Shuvam Banerji Seal's site. Search for it here, or start from research, projects, tools or the CV." />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://shuvam-banerji-seal.github.io/" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:title" content="Page not found | Shuvam Banerji Seal" />
+    <meta property="og:description" content="Search the site, or start from research, projects, tools or the CV." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..800&family=Newsreader:opsz,wght@6..72,300..800&family=Martian+Mono:wdth,wght@75..112,100..800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/assets/css/site.css" />
+    <style>
+      .nf-path { font-family: var(--font-mono); font-size: 0.85em; overflow-wrap: anywhere; }
+      .nf-form { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 0; max-width: 560px; }
+      .nf-form label { flex-basis: 100%; font: 600 14px/1.3 var(--font-body); }
+      .nf-form input { flex: 1 1 14rem; min-width: 0; min-height: 44px; padding: 0 12px; font: 400 16px/1.2 var(--font-body); }
+      .nf-hits { min-height: 6rem; }
+      .nf-hits p { margin: 0; color: var(--graphite); }
+      .nf-hits a { font-weight: 600; }
+    </style>
+  </head>
+  <body class="site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="navbar-container"></div>
+    <script type="module" src="/assets/js/navbar.js"></script>
+    <main id="main-content" class="wrap page-main">
+      <header class="page-head">
+        <h1>Page not found</h1>
+        <p>Nothing on this site lives at <span class="nf-path" id="nf-path">this address</span>. It may have moved, or the link may have a typo.</p>
+      </header>
+
+      <form class="nf-form" id="nf-form" role="search">
+        <label for="nf-q">Search the site</label>
+        <input type="search" id="nf-q" autocomplete="off" spellcheck="false" />
+        <button type="submit" class="btn btn-primary">Search</button>
+      </form>
+
+      <section aria-labelledby="nf-h">
+        <h2 class="sec-h" id="nf-h">Start here instead</h2>
+        <ul class="rows nf-hits" id="nf-hits" aria-live="polite">
+          <li><a href="/">Home</a><p>Overview, research, projects, tools and contact.</p></li>
+          <li><a href="/pages/research.html">Research</a><p>Publications, thesis, datasets and talks.</p></li>
+          <li><a href="/pages/projects.html">Projects</a><p>Selected software, research code and teaching material.</p></li>
+          <li><a href="/pages/tools.html">Tools</a><p>Chemistry, document, media and language-model tools.</p></li>
+          <li><a href="/pages/resume.html">CV</a><p>Full curriculum vitae.</p></li>
+        </ul>
+      </section>
+    </main>
+    <footer class="site-foot">
+      <div class="wrap">
+        <p>&copy; <span data-year>2026</span> Shuvam Banerji Seal. Source on <a href="https://github.com/Shuvam-Banerji-Seal/Shuvam-Banerji-Seal.github.io">GitHub</a>.</p>
+        <nav class="foot-nav" aria-label="Footer">
+          <a href="/">Home</a><a href="/pages/research.html">Research</a><a href="/pages/projects.html">Projects</a><a href="/pages/tools.html">Tools</a><a href="/pages/blog.html">Blog</a><a href="/feed.xml">RSS</a>
+        </nav>
+      </div>
+    </footer>
+    <script>document.querySelectorAll("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); });</script>
+    <script type="module">
+      import { search } from "/assets/js/site-search.js";
+
+      const $ = (id) => document.getElementById(id);
+      const list = $("nf-hits");
+      const start = [...list.children];
+      $("nf-path").textContent = location.pathname;
+
+      async function show(query) {
+        const hits = query.trim() ? await search(query, 6) : [];
+        $("nf-h").textContent = hits.length ? "Closest matches" : "Start here instead";
+        list.replaceChildren(
+          ...(hits.length
+            ? hits.map(({ doc }) => {
+                const li = document.createElement("li");
+                const a = document.createElement("a");
+                a.href = doc.u;
+                a.textContent = doc.t;
+                const d = document.createElement("p");
+                d.textContent = doc.d;
+                li.append(a, d);
+                return li;
+              })
+            : start),
+        );
+      }
+
+      $("nf-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        show($("nf-q").value);
+      });
+
+      // Guess from the words in the address, e.g. /tools/ph_calculator.
+      let words = "";
+      try {
+        words = decodeURIComponent(location.pathname)
+          .replace(/\.\w+$/, "")
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter((w) => w.length > 1 && !/^(pages?|index|html?|tools?|blogs?)$/i.test(w))
+          .join(" ");
+      } catch {}
+      if (words) {
+        $("nf-q").value = words;
+        show(words);
+      }
+    </script>
+  </body>
+</html>

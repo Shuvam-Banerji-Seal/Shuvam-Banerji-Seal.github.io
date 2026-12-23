@@ -39,10 +39,14 @@ function initFilter() {
   const total = rows.length;
 
   // Tags become buttons that filter on their own text.
-  $$(".cv-tags .tag").forEach((tag) => {
-    tag.setAttribute("role", "button");
-    tag.tabIndex = 0;
-    tag.title = `Show entries tagged ${tag.textContent.trim()}`;
+  $$(".cv-tags li.tag").forEach((li) => {
+    const tag = document.createElement("button");
+    tag.type = "button";
+    tag.className = "tag";
+    tag.textContent = li.textContent.trim();
+    tag.title = `Show entries tagged ${tag.textContent}`;
+    li.className = "";
+    li.replaceChildren(tag);
   });
 
   function apply(query, { updateUrl = true } = {}) {
@@ -103,12 +107,6 @@ function initFilter() {
   document.addEventListener("click", (e) => {
     const tag = e.target.closest(".cv-tags .tag");
     if (tag) pickTag(tag);
-  });
-  document.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches(".cv-tags .tag")) {
-      e.preventDefault();
-      pickTag(e.target);
-    }
   });
 
   const q = new URL(location.href).searchParams.get("q");

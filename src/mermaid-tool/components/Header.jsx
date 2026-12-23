@@ -113,7 +113,7 @@ function Header({
                     className="theme-selector-btn share-btn"
                     onClick={onShare}
                     title="Copy a link that opens this diagram"
-                    aria-label="Copy a link that opens this diagram"
+                    aria-label="Share link: copy a link that opens this diagram"
                 >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
@@ -128,7 +128,7 @@ function Header({
                         className="theme-selector-btn"
                         onClick={() => setThemeMenuOpen(!themeMenuOpen)}
                         title="Diagram theme"
-                        aria-label="Diagram theme"
+                        aria-label={`${DIAGRAM_THEMES.find(t => t.id === diagramTheme)?.name || 'Theme'}: diagram theme`}
                         aria-haspopup="true"
                         aria-expanded={themeMenuOpen}
                     >

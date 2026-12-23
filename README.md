@@ -11,10 +11,12 @@ BS-MS student at IISER Kolkata (Chemistry Major, Computer Science Minor). Resear
 ## 🚀 Features
 
 - **Terminal-themed homepage** — Interactive shell with whoami, cat, ls commands
-- **7 Dark Themes** — Random theme assignment on visit (Dark Coffee, Amber Night, Tokyo Night, Absolute Dark, Forest Night, Dracula, Molecular Terminal)
+- **Seven themes** — Light, dark, CPK, pencil, cyanotype, sodium lamp and high contrast; follows the system setting until you pick one
+- **3D CV world** — The CV as a walkable island at `/world/`, also readable as a plain list
+- **Site search** — BM25 over every page, tool, paper and repository (press `/`)
 - **Music Player** — Spotify-style player with 450+ tracks
-- **Tools Suite** — 13+ browser-based tools:
-  - LLM Chat & Studio (OpenAI, Anthropic, Google Gemini, Groq)
+- **Tools Suite** — 23 browser-based tools, including:
+  - LLM Chat & Studio (OpenAI, Google Gemini, Groq)
   - PDF Studio (compress, merge, split, rotate, crop, watermark, sign or stamp, pages per sheet, extract text, OCR, passwords)
   - Image Studio (batch compress, resize, exact sizes, looks and adjustments, text watermark, colour palette, AVIF, save as one PDF)
   - Audio Studio (multi-track DAW with real-time waveform recording)
@@ -44,17 +46,21 @@ BS-MS student at IISER Kolkata (Chemistry Major, Computer Science Minor). Resear
 # Basic file integrity tests
 node tests/basic-tests.js
 
-# Comprehensive HTML/CSS/JS tests (469 tests)
+# Comprehensive HTML/CSS/JS tests
 node tests/comprehensive-tests.js
 
-# Build output verification (100 tests)
+# Build output verification (run right after `npx vite build`)
 node tests/build-verification.js
+
+# Design rules (plans/design-element.md)
+node scripts/lint-design.js
 ```
 
 ## 📁 Structure
 
 ```
-├── index.html              # Homepage with terminal + 3D viewer
+├── index.html              # Homepage with terminal + benzene orbitals
+├── 404.html                # Not-found page with site search
 ├── pages/
 │   ├── blog.html           # Blog listing
 │   ├── blogs/              # Blog posts
@@ -67,6 +73,7 @@ node tests/build-verification.js
 │   ├── css/                # 12 CSS files
 │   ├── js/                 # JavaScript modules
 │   └── img/                # Images and assets
+├── public/world/           # 3D CV world
 └── tests/                  # Test suites
 ```
 

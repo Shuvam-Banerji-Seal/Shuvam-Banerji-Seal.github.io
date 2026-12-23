@@ -117,7 +117,7 @@ const TOOL_GROUPS = [
   {
     group: "Language models and code",
     items: [
-      ["LLM Studio", "/pages/tools/llm-studio.html", "GLM, GPT, Claude, Gemini, Groq"],
+      ["LLM Studio", "/pages/tools/llm-studio.html", "GLM, GPT, Gemini, Groq"],
       ["LLM chat", "/pages/tools/llm-chat.html", "Bring your own key"],
       ["HTML playground", "/pages/tools/playground.html", "Edit and preview"],
       ["JSONL Studio", "/pages/tools/jsonl-studio.html", "View, edit, convert to CSV"],
@@ -137,6 +137,7 @@ const NAV = [
       ["Selected projects", "/pages/projects.html", "Software, research code and teaching"],
       ["Molecule3D", "https://shuvam-banerji-seal.github.io/lammps-web-gui/", "LAMMPS workbench in the browser"],
       ["GitHub repositories", "/pages/github-projects.html", "Every public repository, searchable"],
+      ["3D CV world", "/world/", "Walk around an island built from my CV"],
       ["Gallery", "/pages/gallery.html", "Figures and photographs"],
     ],
   },
