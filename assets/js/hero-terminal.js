@@ -203,7 +203,7 @@ function init(root) {
   // ------------------------------------------------------------ commands
   const PAPERS = [
     ["2026", "ECIR", "AgriIR: domain-specific knowledge retrieval", "https://doi.org/10.1007/978-3-032-21324-2_37"],
-    ["2026", "CIKM*", "SycoLex: sycophancy in legal case reasoning", "https://huggingface.co/datasets/ShuvBan/SycoLex"],
+    ["2026", "Data", "SycoLex: sycophancy in legal case reasoning", "https://huggingface.co/datasets/ShuvBan/SycoLex"],
     ["2025", "FIRE", "Hierarchical opinion classification with LLMs", "https://ceur-ws.org/Vol-4173/T10-3.pdf"],
     ["2024", "TREC", "Tip-of-tongue retrieval: reformulation + layered BM25", "https://trec.nist.gov/pubs/trec33/papers/IISER-K.tot.pdf"],
   ];
@@ -244,7 +244,7 @@ function init(root) {
     ],
     papers: () => [
       ...PAPERS.map(([y, v, t, u]) => `<span class="t-dim">${y}</span>  ${pad(v, 6)} ${link(u, t)}`),
-      '<span class="t-dim">* under review.  all:</span> ' + link("/pages/research.html", "/pages/research.html"),
+      '<span class="t-dim">all:</span> ' + link("/pages/research.html", "/pages/research.html"),
     ],
     projects: () => [
       ...PROJECTS.map(([n, d, u]) => `${link(u, pad(n, 14))} ${esc(d)}`),

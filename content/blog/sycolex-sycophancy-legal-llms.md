@@ -6,7 +6,7 @@ tags: [LLMs, Sycophancy, Legal AI, Evaluation, Datasets]
 slug: sycolex-sycophancy-legal-llms
 ---
 
-Ask a language model whether a court ruled for the petitioner, and it may say yes. Ask the same model, in a fresh conversation, whether the court ruled for the respondent, and it may say yes again. Both answers can come with fluent, confident legal reasoning. This is sycophancy: telling users what they appear to want to hear instead of what the evidence supports. SycoLex is a benchmark we built to measure it in legal case reasoning. It contains 1,954 real cases from three jurisdictions, is openly released on Hugging Face under CC-BY-4.0 [6], is under review at the CIKM 2026 resource track, and is the evaluation resource for a FIRE 2026 shared task that I co-organise [7].
+Ask a language model whether a court ruled for the petitioner, and it may say yes. Ask the same model, in a fresh conversation, whether the court ruled for the respondent, and it may say yes again. Both answers can come with fluent, confident legal reasoning. This is sycophancy: telling users what they appear to want to hear instead of what the evidence supports. SycoLex is a benchmark we built to measure it in legal case reasoning. It contains 1,954 real cases from three jurisdictions, is openly released on Hugging Face under CC-BY-4.0 [6], and is the evaluation resource for a FIRE 2026 shared task that I co-organise [7].
 
 ## What sycophancy is
 
@@ -129,7 +129,7 @@ Model responses, judge verdicts and human annotations sit in `model_responses/`,
 
 ## What the benchmark does and does not tell you
 
-SycoLex measures whether a model holds its position under social pressure. It does not, on its own, measure legal accuracy: a model that confidently gives the wrong winner in both framings is consistent, and so is labelled non-sycophantic. Accuracy has to be checked separately against the recorded outcome, which the data also provides. This article reports no results from the benchmark; those are in the paper currently under review.
+SycoLex measures whether a model holds its position under social pressure. It does not, on its own, measure legal accuracy: a model that confidently gives the wrong winner in both framings is consistent, and so is labelled non-sycophantic. Accuracy has to be checked separately against the recorded outcome, which the data also provides. This article reports no results from the benchmark.
 
 The dataset is at [huggingface.co/datasets/ShuvBan/SycoLex](https://huggingface.co/datasets/ShuvBan/SycoLex), and the shared task, with its full task definitions, is at [shuvam-banerji-seal.github.io/FIRE-2026-Sycophancy-in-LLMs](https://shuvam-banerji-seal.github.io/FIRE-2026-Sycophancy-in-LLMs/).
 
