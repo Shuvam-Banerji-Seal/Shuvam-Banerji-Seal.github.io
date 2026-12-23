@@ -185,6 +185,11 @@
         border-color: var(--nitrogen);
         background: var(--nitrogen-wash);
       }
+      .mv-chip[aria-pressed="true"] {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: var(--paper);
+      }
       .mv-chip-clear {
         border-style: dashed;
         color: var(--graphite);
@@ -203,6 +208,7 @@
         min-width: 0;
       }
       .mv-view {
+        scroll-margin-top: 76px; /* clear of the fixed site header */
         padding-inline: 0; /* the mobile stylesheet pads every <section> */
         position: relative;
         display: flex;
@@ -221,6 +227,15 @@
         width: 100%;
         height: 100%;
         outline-offset: -3px;
+      }
+      /* The previous picture, fading out over the new one. */
+      .mv-ghost {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
       }
       .mv-viewer-msg {
         position: absolute;
@@ -259,6 +274,35 @@
       }
       .mv-view.is-drop .mv-drop-msg {
         display: flex;
+      }
+      .mv-key {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1rem;
+        margin: 0;
+        padding: 0.6rem 1rem;
+        border-top: 1px solid var(--rule);
+        list-style: none;
+        font-size: 0.875rem;
+        color: var(--graphite);
+      }
+      .mv-key li {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .mv-key i {
+        flex: none;
+        width: 13px;
+        height: 13px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 50%;
+      }
+      .mv-key .ramp {
+        width: 9rem;
+        height: 10px;
+        border-radius: 2px;
       }
       .mv-statusbar {
         display: grid;
@@ -472,6 +516,10 @@
       .mv-list-empty {
         color: var(--graphite);
       }
+      .mv-near-title {
+        margin: 0 0 0.25rem;
+        font: 600 0.875rem/1.4 var(--font-body);
+      }
 
       /* ---------- About ---------- */
       .mv-about {
@@ -626,6 +674,7 @@
                 </div>
                 <div class="mv-drop-msg" aria-hidden="true">Drop a structure file to open it</div>
               </div>
+              <ul class="mv-key" id="mv-key" aria-label="Colour key" hidden></ul>
               <div class="mv-statusbar">
                 <p class="mv-status" id="mv-status" role="status" aria-live="polite" aria-atomic="true">
                   <thinking-orb id="mv-orb" size="18" label="Loading" hidden></thinking-orb>
@@ -741,6 +790,19 @@
               </div>
             </details>
 
+            <details class="mv-sec" id="mv-parts" data-open="wide" hidden>
+              <summary>Chains and ligands</summary>
+              <div class="mv-sec-body">
+                <p class="mv-note" id="part-note"></p>
+                <div class="mv-chips" id="part-list" role="group" aria-label="Zoom to a chain or ligand"></div>
+                <div id="part-near-box" hidden>
+                  <h3 class="mv-near-title" id="part-near-title"></h3>
+                  <ul class="mv-list" id="part-near"></ul>
+                </div>
+                <button type="button" class="btn" id="part-all" hidden>Show the whole structure</button>
+              </div>
+            </details>
+
             <details class="mv-sec" data-open="wide">
               <summary>Show and label</summary>
               <div class="mv-sec-body">
@@ -842,7 +904,8 @@
               3D shapes are computed conformers, not measured structures, and some compounds only
               have a flat 2D record, which the viewer says so when it happens. Entries fetched by
               PDB ID come from the RCSB Protein Data Bank and are experimental models (X-ray, NMR
-              or cryo-EM) with the resolution shown when RCSB reports it.
+              or cryo-EM) with the resolution shown when RCSB reports it. Distances from a ligand
+              to its neighbours are between the closest pair of atoms that are not hydrogen.
             </p>
             <p>
               <strong>What stays on your device.</strong> Files you open are read in the browser and
@@ -864,7 +927,9 @@
 
     <p class="mv-toast" id="mv-toast" role="status" aria-live="polite" aria-atomic="true"></p>
 
-    <script>
+    <script type="module">
+      import { enter, moving, shake, tween } from "../../assets/js/motion-kit.js";
+
       (function () {
         "use strict";
 
@@ -1378,7 +1443,16 @@
             // Until the user moves the view, keep the molecule fitted to the new frame size.
             if (model && !touched) fit();
           };
-          ["pointerdown", "wheel", "touchstart"].forEach((ev) => container.addEventListener(ev, () => (touched = true), { passive: true }));
+          ["pointerdown", "wheel", "touchstart"].forEach((ev) =>
+            container.addEventListener(
+              ev,
+              () => {
+                touched = true;
+                stopGlide(); // the user's hand wins
+              },
+              { passive: true, capture: true }
+            )
+          );
           if ("ResizeObserver" in window) {
             let raf = 0;
             new ResizeObserver(() => {
@@ -1404,21 +1478,79 @@
           container.addEventListener("keydown", onViewerKey);
         }
 
-        // Fit the structure to the frame. 3Dmol sizes to the frame height, so a
-        // portrait frame needs an extra step back to keep the sides in view.
-        function fit() {
+        // Fit the structure, or one part of it, to the frame. 3Dmol sizes to the
+        // frame height, so a portrait frame needs an extra step back to keep the
+        // sides in view.
+        function fit(sel) {
           if (!viewer || !model) return;
-          viewer.zoomTo({}, 0);
+          stopGlide();
+          viewer.zoomTo(sel || {}, 0);
           const a = viewer.getWidth() / Math.max(1, viewer.getHeight());
           if (a < 1) viewer.zoom(Math.max(0.35, a * 0.95), 0);
           viewer.render();
+        }
+
+        // ---------------------------------------------------------------
+        // Motion: the camera travels, the old picture fades, atoms grow
+        // ---------------------------------------------------------------
+        let stopGlide = () => {};
+        /** Travel between two camera positions: [x, y, z, distance, quaternion]. */
+        function glide(from, to, duration) {
+          stopGlide();
+          // q and -q are the same turn: take the shorter way round.
+          const flip = from[4] * to[4] + from[5] * to[5] + from[6] * to[6] + from[7] * to[7] < 0 ? -1 : 1;
+          stopGlide = tween(
+            0,
+            1,
+            (k) => {
+              const v = to.map((x, i) => (i < 4 ? from[i] : from[i] * flip) * (1 - k) + x * k);
+              const n = Math.hypot(v[4], v[5], v[6], v[7]) || 1;
+              viewer.setView(k === 1 ? to : v.map((x, i) => (i < 4 ? x : x / n)));
+            },
+            { duration }
+          );
+        }
+        /** Run a camera change and travel to it from the present view. */
+        function travel(change, duration) {
+          const from = viewer.getView();
+          change();
+          glide(from, viewer.getView(), duration || 550);
+        }
+        /** A new structure turns into place. */
+        function arrive() {
+          if (!moving()) return;
+          const to = viewer.getView();
+          viewer.rotate(-50, "y");
+          viewer.zoom(0.72);
+          glide(viewer.getView(), to, 800);
+        }
+        /** Keep the present picture on top and fade it out. Call before a change. */
+        function ghost() {
+          if (!moving() || !viewer || !model) return;
+          const src = viewer.getCanvas();
+          const c = document.createElement("canvas");
+          c.className = "mv-ghost";
+          c.setAttribute("aria-hidden", "true");
+          c.width = src.width;
+          c.height = src.height;
+          viewer.render();
+          c.getContext("2d").drawImage(src, 0, 0);
+          document.querySelectorAll(".mv-ghost").forEach((g) => g.remove());
+          $("viewer-3d").after(c);
+          c.animate({ opacity: [1, 0] }, { duration: 380, easing: "ease-out" }).finished.then(
+            () => c.remove(),
+            () => c.remove()
+          );
         }
 
         function onViewerKey(e) {
           if (!viewer || e.altKey || e.ctrlKey || e.metaKey) return;
           const k = e.key;
           const step = e.shiftKey ? 25 : 10;
-          if (/^(Arrow|\+|=|-|_)/.test(k)) touched = true;
+          if (/^(Arrow|\+|=|-|_)/.test(k)) {
+            touched = true;
+            stopGlide();
+          }
           if (k === "ArrowLeft") viewer.rotate(-step, "y");
           else if (k === "ArrowRight") viewer.rotate(step, "y");
           else if (k === "ArrowUp") viewer.rotate(-step, "x");
@@ -1545,12 +1677,19 @@
           });
         }
 
+        let drawn = null; // what is on screen: { st, color, sphere, stick }
+        let stopMorph = () => {};
+        const MORPH_ATOMS = 400;
+
         function applyStyle() {
           if (!viewer || !model) return;
+          stopMorph();
           const st = resolvedStyle();
-          const col = colorSpec(resolvedColor(st));
+          const color = resolvedColor(st);
+          const col = colorSpec(color);
           const bond = prefs.bond;
           const size = prefs.sizes[st] != null ? prefs.sizes[st] : 0.3;
+          drawn = { st, color, sphere: st === "ballstick" || st === "sphere" ? size : 0, stick: st === "ballstick" || st === "stick" ? bond : 0 };
           viewer.setStyle({}, {});
           switch (st) {
             case "ballstick":
@@ -1567,38 +1706,155 @@
               break;
             case "cartoon":
               viewer.setStyle({}, { cartoon: Object.assign({}, col) });
+              // Zoomed to a part: the ribbon in the way of it is drawn thin.
+              if (part) viewer.setStyle(part.kind === "chain" ? { not: { chain: part.chain } } : {}, { cartoon: Object.assign({ opacity: 0.22 }, col) });
               // Ligands and ions are not part of the ribbon: draw them as sticks and small spheres.
               viewer.addStyle({ hetflag: true }, { stick: { radius: bond, colorscheme: "Jmol" } });
               viewer.addStyle({ hetflag: true, bonds: 0 }, { sphere: { scale: 0.25, colorscheme: "Jmol" } });
+              // The residues around the chosen ligand.
+              if (part && part.near) {
+                viewer.addStyle({ index: part.near.flatMap((r) => r.index) }, { stick: { radius: bond * 0.6, colorscheme: "Jmol" } });
+                viewer.addStyle({ index: part.group.atoms.map((a) => a.index) }, { stick: { radius: bond * 1.6, colorscheme: "Jmol" }, sphere: { scale: 0.25, colorscheme: "Jmol" } });
+              }
               break;
             default:
               viewer.setStyle({}, { stick: Object.assign({ radius: bond }, col) });
           }
+          hideAtoms();
+          applySurface(col, color);
+          renderKey();
+          viewer.render();
+        }
+        function hideAtoms() {
           if (!prefs.h) viewer.setStyle({ elem: ["H", "D"] }, {});
           if (!prefs.water) viewer.setStyle({ resn: WATER }, {});
+        }
 
-          // Surface
-          viewer.removeAllSurfaces();
-          if (prefs.surface) {
-            if (meta.atomCount > MAX_SURFACE_ATOMS) {
-              showNotification("Surfaces are limited to " + fmt(MAX_SURFACE_ATOMS) + " atoms.");
-            } else {
-              const stype = $3Dmol.SurfaceType[prefs.surfaceType] != null ? $3Dmol.SurfaceType[prefs.surfaceType] : $3Dmol.SurfaceType.MS;
-              const sel = visibleSel();
-              const seq = loadSeq;
-              const surfCol = Object.assign({ opacity: prefs.opacity }, col);
-              try {
-                const p = viewer.addSurface(stype, surfCol, sel, sel);
-                if (p && p.then)
-                  p.then(() => {
-                    if (seq === loadSeq && viewer) viewer.render();
-                  }).catch(() => {});
-              } catch (e) {
-                showNotification("This surface could not be built.");
-              }
+        // A surface is slow to build, so it is kept until something it depends on
+        // changes. Its opacity can be changed in place.
+        let surface = null; // { key, id, opacity }
+        function applySurface(col, color) {
+          const wanted = prefs.surface && meta.atomCount <= MAX_SURFACE_ATOMS;
+          if (prefs.surface && !wanted) showNotification("Surfaces are limited to " + fmt(MAX_SURFACE_ATOMS) + " atoms.");
+          const key = wanted ? [loadSeq, prefs.surfaceType, color, prefs.h, prefs.water, color === "single" ? col.color : ""].join() : "";
+          if (surface && surface.key === key) {
+            if (surface.opacity !== prefs.opacity && surface.id != null) {
+              viewer.setSurfaceMaterialStyle(surface.id, Object.assign({ opacity: prefs.opacity }, col));
+              surface.opacity = prefs.opacity;
             }
+            return;
           }
-          viewer.render();
+          viewer.removeAllSurfaces();
+          surface = null;
+          if (!wanted) return;
+          const stype = $3Dmol.SurfaceType[prefs.surfaceType] != null ? $3Dmol.SurfaceType[prefs.surfaceType] : $3Dmol.SurfaceType.MS;
+          const sel = visibleSel();
+          const mine = (surface = { key, id: null, opacity: prefs.opacity });
+          try {
+            const p = viewer.addSurface(stype, Object.assign({ opacity: prefs.opacity }, col), sel, sel);
+            if (p && p.then)
+              p.then((id) => {
+                if (surface !== mine || !viewer) return;
+                mine.id = id;
+                if (mine.opacity !== prefs.opacity) applyStyle();
+                viewer.render();
+              }).catch(() => {});
+          } catch (e) {
+            surface = null;
+            showNotification("This surface could not be built.");
+          }
+        }
+
+        /** Small molecules: atoms and bonds grow or shrink from one style to the next. */
+        function morph(from, to) {
+          const col = colorSpec(to.color);
+          stopMorph = tween(
+            0,
+            1,
+            (k) => {
+              if (k === 1) return applyStyle();
+              const mix = (key) => Math.max(0.001, from[key] + (to[key] - from[key]) * k);
+              viewer.setStyle({}, { stick: Object.assign({ radius: mix("stick") }, col), sphere: Object.assign({ scale: mix("sphere") }, col) });
+              hideAtoms();
+              viewer.render();
+            },
+            { duration: 420 }
+          );
+        }
+
+        // ---------------------------------------------------------------
+        // Colour key: every swatch is asked of the library, so it cannot drift
+        // from what is drawn.
+        // ---------------------------------------------------------------
+        const hex = (n) => "#" + (Number(n) & 0xffffff).toString(16).padStart(6, "0");
+        const swatch = (atom, spec) => hex($3Dmol.getColorFromStyle(atom, spec).getHex());
+        const title3 = (r) => (r.length === 3 ? r.charAt(0) + r.slice(1).toLowerCase() : r);
+        function keyItems() {
+          const mode = drawn.color;
+          const spec = colorSpec(mode);
+          const list = visibleAtoms();
+          if (mode === "single") return [];
+          if (mode === "spectrum" || mode === "bfactor") {
+            const p = spec.colorscheme;
+            const [lo, hi] = [Math.min(p.min, p.max), Math.max(p.min, p.max)];
+            const stops = Array.from({ length: 13 }, (_, i) => swatch({ [p.prop]: lo + ((hi - lo) * i) / 12, properties: {} }, spec));
+            const label = mode === "bfactor" ? ["B-factor " + lo.toFixed(0) + " Å², ordered", hi.toFixed(0) + " Å², mobile"] : meta.polymer ? ["Residue " + lo, "residue " + hi] : ["First atom", "last atom"];
+            return [{ ramp: stops, label }];
+          }
+          const name = {
+            element: (a) => ELEMENT_NAMES[normEl(a.elem)] || normEl(a.elem),
+            chain: (a) => (a.hetflag ? null : "chain " + String(a.chain || "").trim()),
+            residue: (a) => (a.hetflag ? null : title3(a.resn || "")),
+            ss: (a) => (a.hetflag ? null : { h: "helix", s: "strand" }[a.ss] || "loop"),
+          }[mode];
+          const byColour = new Map();
+          const seen = new Map();
+          for (const a of list) {
+            const n = name(a);
+            if (!n) continue;
+            if (seen.has(n)) {
+              seen.get(n).count++;
+              continue;
+            }
+            const c = swatch(a, spec);
+            const item = { colour: c, names: [n], count: 1 };
+            seen.set(n, item);
+            if (mode === "residue" && byColour.has(c)) byColour.get(c).names.push(n);
+            else byColour.set(mode === "residue" ? c : n, item);
+          }
+          const items = [...byColour.values()];
+          if (mode === "element") items.sort((a, b) => b.count - a.count);
+          return items.map((it) => ({ colour: it.colour, label: it.names.sort().join(", ") }));
+        }
+        function renderKey() {
+          const ul = $("mv-key");
+          let items = [];
+          try {
+            items = keyItems();
+          } catch (e) {
+            items = [];
+          }
+          ul.textContent = "";
+          ul.hidden = !items.length;
+          const LIMIT = 16;
+          for (const it of items.slice(0, LIMIT)) {
+            const li = document.createElement("li");
+            const i = document.createElement("i");
+            if (it.ramp) {
+              i.className = "ramp";
+              i.style.background = "linear-gradient(90deg, " + it.ramp.join(", ") + ")"; /* data */
+              li.append(it.label[0], i, it.label[1]);
+            } else {
+              i.style.background = it.colour;
+              li.append(i, it.label);
+            }
+            ul.append(li);
+          }
+          if (items.length > LIMIT) {
+            const li = document.createElement("li");
+            li.textContent = "and " + (items.length - LIMIT) + " more";
+            ul.append(li);
+          }
         }
 
         function syncControls() {
@@ -1673,8 +1929,155 @@
           readControls();
           syncControls();
           if (!viewer || !model) return;
+          const from = drawn;
+          const st = resolvedStyle();
+          const color = resolvedColor(st);
+          const grows = from && from.st !== st && [from.st, st].every((x) => /^(ballstick|stick|sphere)$/.test(x)) && atoms.length <= MORPH_ATOMS;
+          if (from && !grows && (from.st !== st || from.color !== color)) ghost();
           applyStyle();
           renderOverlays();
+          if (grows && moving()) morph(from, drawn);
+        }
+        function updateLabels() {
+          readControls();
+          syncControls();
+          renderOverlays();
+        }
+
+        // ---------------------------------------------------------------
+        // Chains and ligands: zoom to one, and see what surrounds a ligand
+        // ---------------------------------------------------------------
+        const CONTACT = 5; // Å
+        const MAX_PARTS = 60;
+        let parts = [];
+        let part = null;
+
+        // PDB files name their ligands in HETNAM records, split over lines.
+        function ligandNames(data, format) {
+          const out = {};
+          if (format !== "pdb") return out;
+          for (const m of data.matchAll(/^HETNAM {2}(?: \d|\d\d| {2}) (.{3}) (.*)$/gm)) {
+            const id = m[1].trim();
+            out[id] = (out[id] || "") + m[2].trimEnd().replace(/^ +/, " ");
+          }
+          for (const id of Object.keys(out)) {
+            out[id] = out[id]
+              .trim()
+              .split(/(\s+|-)/)
+              .map((w) => (/^(I{1,3}|IV|VI{0,3}|IX|X|DNA|RNA|[ND]|DI)$/.test(w) && w !== "DI" ? w : ELEMENT_NAMES[normEl(w)] && w.length === 2 ? normEl(w) : w.toLowerCase()))
+              .join("");
+          }
+          return out;
+        }
+
+        function findParts(data, format) {
+          const chains = new Map();
+          const groups = new Map();
+          for (const a of atoms) {
+            if (!a.resn || WATER.indexOf(a.resn) >= 0) continue;
+            const chain = String(a.chain || "").trim();
+            const id = [chain, a.resi, a.icode || "", a.resn].join("/");
+            if (!groups.has(id)) groups.set(id, { chain, resn: a.resn, resi: a.resi, het: !!a.hetflag, atoms: [], names: new Set() });
+            const g = groups.get(id);
+            g.atoms.push(a);
+            g.names.add(a.atom);
+          }
+          const residues = [...groups.values()];
+          const names = ligandNames(data, format);
+          const ligands = [];
+          for (const g of residues) {
+            // A modified residue (selenomethionine, say) is stored like a ligand but
+            // has the backbone of its chain.
+            g.ligand = g.het && !(g.names.has("N") && g.names.has("CA") && g.names.has("C"));
+            if (g.ligand) ligands.push(g);
+            else if (!chains.has(g.chain)) chains.set(g.chain, 1);
+            else chains.set(g.chain, chains.get(g.chain) + 1);
+          }
+          const list = [];
+          if (chains.size > 1 || ligands.length)
+            chains.forEach((n, chain) => list.push({ kind: "chain", chain, label: chain ? "Chain " + chain : "Main chain", info: fmt(n) + " residue" + (n === 1 ? "" : "s") }));
+          const single = chains.size < 2;
+          for (const g of ligands) {
+            const where = single || !g.chain ? " " + g.resi : " " + g.resi + ", chain " + g.chain;
+            list.push({ kind: "ligand", label: g.resn + where, info: names[g.resn] || "", group: g });
+          }
+          return { list, residues };
+        }
+
+        let residuesOnScreen = [];
+        function renderParts(data, format) {
+          const found = meta.polymer ? findParts(data, format) : { list: [], residues: [] };
+          parts = found.list;
+          residuesOnScreen = found.residues;
+          part = null;
+          $("mv-parts").hidden = !parts.length;
+          const box = $("part-list");
+          box.textContent = "";
+          parts.slice(0, MAX_PARTS).forEach((p, i) => {
+            const b = chip(p.label, "");
+            b.dataset.part = i;
+            b.setAttribute("aria-pressed", "false");
+            if (p.info) b.title = p.info;
+            box.append(b);
+          });
+          syncPart();
+        }
+        /** Residues of the polymer within reach of a ligand, nearest first. */
+        function neighbours(group) {
+          const out = [];
+          const heavy = (a) => a.elem !== "H" && a.elem !== "D";
+          const mine = group.atoms.filter(heavy);
+          for (const r of residuesOnScreen) {
+            if (r === group || r.ligand) continue;
+            let best = Infinity;
+            let at = null;
+            for (const a of r.atoms) {
+              if (!heavy(a)) continue;
+              for (const b of mine) {
+                const d = (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2;
+                if (d < best) [best, at] = [d, a];
+              }
+            }
+            if (best <= CONTACT * CONTACT) out.push({ name: title3(r.resn) + " " + r.resi, chain: r.chain, d: Math.sqrt(best), at, index: r.atoms.map((a) => a.index) });
+          }
+          return out.sort((a, b) => a.d - b.d);
+        }
+        function syncPart() {
+          $("part-list").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(!!part && parts[b.dataset.part] === part)));
+          $("part-all").hidden = !part;
+          $("part-note").textContent = part
+            ? part.label + (part.info ? ": " + part.info : "") + "."
+            : "Choose one to zoom in. For a ligand you also get the residues within " + CONTACT + " Å of it." + (parts.length > MAX_PARTS ? " The first " + MAX_PARTS + " of " + parts.length + " are listed." : "");
+          const near = part && part.near;
+          $("part-near-box").hidden = !near;
+          const ul = $("part-near");
+          ul.textContent = "";
+          if (!near) return;
+          $("part-near-title").textContent = near.length ? fmt(near.length) + " residue" + (near.length === 1 ? "" : "s") + " within " + CONTACT + " Å, nearest first" : "No residues within " + CONTACT + " Å";
+          for (const r of near.slice(0, 10)) {
+            const li = document.createElement("li");
+            const d = document.createElement("span");
+            d.className = "num";
+            d.textContent = r.d.toFixed(2) + " Å";
+            li.append(r.name + (r.chain ? ", chain " + r.chain : "") + ": ", d);
+            ul.append(li);
+          }
+          enter(ul.children, { y: 6, stagger: 24, duration: 260 });
+        }
+        function showPart(p) {
+          if (!viewer || !model) return;
+          const same = part === p;
+          ghost();
+          part = same ? null : p;
+          if (part && part.kind === "ligand" && !part.near) part.near = neighbours(part.group);
+          applyStyle();
+          renderOverlays();
+          syncPart();
+          touched = !!part;
+          travel(() => fit(part && (part.kind === "chain" ? { chain: part.chain } : { index: part.group.atoms.map((a) => a.index).concat((part.near || []).slice(0, 6).flatMap((r) => r.index)) })));
+          setStatus("ok", part ? "Zoomed to " + part.label + "." : "Showing the whole structure.");
+          // On a phone the list sits below the picture: bring the picture back.
+          if ($("viewer-3d").getBoundingClientRect().bottom < 160) $("viewer-wrap").scrollIntoView({ block: "start" });
         }
 
         // ---------------------------------------------------------------
@@ -1709,6 +2112,7 @@
           clearOverlays();
           drawCell();
           drawAtomLabels();
+          drawNearLabels();
           drawPicks();
           viewer.render();
         }
@@ -1717,6 +2121,13 @@
           try {
             if ($("show-cell").checked && meta && meta.cell) viewer.addUnitCell(model);
           } catch (e) {}
+        }
+        /** Name the residues closest to the ligand in view. */
+        function drawNearLabels() {
+          if (!part || !part.near || prefs.labels !== "none") return;
+          for (const r of part.near.slice(0, 6)) {
+            viewer.addLabel(r.name, labelStyle({ position: { x: r.at.x, y: r.at.y, z: r.at.z }, fontSize: 12, borderThickness: 0 }));
+          }
         }
         function drawAtomLabels() {
           const mode = prefs.labels;
@@ -1829,12 +2240,14 @@
             });
           }
           const ml = $("measure-list");
+          const before = new Set([...ml.children].map((li) => li.textContent));
           ml.innerHTML = "";
           for (const m of measurements()) {
             const li = document.createElement("li");
             li.textContent = m.text;
             ml.appendChild(li);
           }
+          enter([...ml.children].filter((li) => !before.has(li.textContent)), { x: -10, y: 0, duration: 260 });
         }
         function togglePick(a) {
           const i = picks.findIndex((p) => p.index === a.index);
@@ -1878,8 +2291,13 @@
         // ---------------------------------------------------------------
         function mount(data, format) {
           stopFrames();
+          stopMorph();
+          stopGlide();
           model = null;
           atoms = [];
+          surface = null;
+          drawn = null;
+          part = null;
           viewer.removeAllModels();
           viewer.removeAllSurfaces();
           viewer.removeAllLabels();
@@ -2018,6 +2436,7 @@
           }
           const prev = state;
           let mt;
+          ghost();
           try {
             mt = mount(res.data, res.format);
           } catch (e) {
@@ -2026,6 +2445,7 @@
                 meta = null;
                 mount(prev.data, prev.format);
                 meta = prev.meta;
+                renderParts(prev.data, prev.format);
                 applyStyle();
                 renderOverlays();
                 wireInteraction();
@@ -2038,13 +2458,16 @@
           hideViewerMessage();
           syncControls();
           wireInteraction();
+          renderParts(res.data, res.format);
           applyStyle();
           renderOverlays();
           touched = false;
           fit();
+          arrive();
           updatePickUI();
           updateFrameUI();
           updateInfo(res, mt);
+          enter(document.querySelectorAll("#info-name, .info-grid > div, #info-source"), { y: 8, stagger: 30, duration: 300 });
           setReadout("");
         }
 
@@ -2143,6 +2566,7 @@
           const q = $("molecule-input").value.trim();
           if (!q) {
             setStatus("error", "Type a name, CID, SMILES or PDB ID first.");
+            shake($("molecule-input"));
             $("molecule-input").focus();
             return Promise.resolve();
           }
@@ -2184,9 +2608,16 @@
         function resetView() {
           if (!viewer) return;
           touched = false;
+          if (part) {
+            part = null;
+            applyStyle();
+            syncPart();
+          }
           // Identity rotation, then fit the molecule to the frame.
-          viewer.setView([0, 0, 0, 0, 0, 0, 0, 1]);
-          fit();
+          travel(() => {
+            viewer.setView([0, 0, 0, 0, 0, 0, 0, 1]);
+            fit();
+          });
         }
         function spinSpeedValue() {
           return Number($("spin-speed").value) * 0.4;
@@ -2353,11 +2784,17 @@
           });
           $("mv-retry").addEventListener("click", () => lastQuery && loadMolecule(lastQuery));
 
-          ["style-select", "color-select", "show-h", "show-water", "surface-toggle", "surface-type", "label-mode"].forEach((id) => $(id).addEventListener("change", updateStyle));
+          ["style-select", "color-select", "show-h", "show-water", "surface-toggle", "surface-type"].forEach((id) => $(id).addEventListener("change", updateStyle));
+          $("label-mode").addEventListener("change", updateLabels);
+          $("part-list").addEventListener("click", (e) => {
+            const b = e.target.closest("button");
+            if (b) showPart(parts[b.dataset.part]);
+          });
+          $("part-all").addEventListener("click", () => part && showPart(part));
           $("show-cell").addEventListener("change", (e) => {
             updateStyle();
             // The cell is larger than the atoms, so step back a little to keep it in view.
-            if (viewer && e.target.checked) viewer.zoom(0.75);
+            if (viewer && e.target.checked) travel(() => viewer.zoom(0.75));
           });
           $("atom-size").addEventListener("input", (e) => {
             const st = resolvedStyle();
@@ -2495,8 +2932,9 @@
           showNotification,
         });
 
-        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-        else init();
+        // A module runs before DOMContentLoaded, which itself waits for the deferred 3D library.
+        if (document.readyState === "complete") init();
+        else document.addEventListener("DOMContentLoaded", init);
       })();
     </script>
     <footer>

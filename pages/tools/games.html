@@ -216,6 +216,11 @@
         padding: 0;
         overflow: hidden;
       }
+      /* Clear of the fixed site header. */
+      .game-container,
+      #results-container {
+        scroll-margin-top: 80px;
+      }
       .game-container[hidden],
       #results-container[hidden],
       #games-home[hidden] {
@@ -337,8 +342,12 @@
         color: var(--ink);
         transition: border-color 0.15s ease, background-color 0.15s ease;
       }
-      .option-btn:hover:not(:disabled) {
-        border-color: var(--nitrogen);
+      /* A phone keeps :hover on the last place tapped, which made one option of
+         the next question look chosen. */
+      @media (hover: hover) {
+        .option-btn:hover:not(:disabled) {
+          border-color: var(--nitrogen);
+        }
       }
       .option-btn .key {
         flex: none;
@@ -393,12 +402,62 @@
       .game-feedback .verdict.bad {
         color: var(--oxygen-text);
       }
+      .tally {
+        margin: 0.75rem auto 1rem;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+      }
+      .tally th,
+      .tally td {
+        padding: 0.25rem 1rem;
+        border-bottom: 1px solid var(--rule);
+        font-weight: 500;
+      }
+      .tally thead th {
+        font-size: 0.875rem;
+        color: var(--graphite);
+      }
+      .tally .off th,
+      .tally .off td {
+        color: var(--oxygen-text);
+        font-weight: 700;
+      }
+      .locator {
+        max-width: 21rem;
+        margin: 0.75rem auto 1rem;
+      }
+      .locator svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .locator .cell {
+        fill: var(--surface-2);
+        stroke: var(--rule);
+      }
+      .locator .cell-picked {
+        fill: var(--surface);
+        stroke: var(--oxygen);
+        stroke-width: 1.5;
+      }
+      .locator .cell-right {
+        fill: var(--nitrogen);
+      }
+      .locator text {
+        fill: var(--oxygen-text);
+        font: 650 8.5px var(--font-body);
+        text-anchor: middle;
+      }
+      .locator .on text {
+        fill: var(--on-nitrogen);
+      }
       .game-next {
         display: flex;
         justify-content: center;
         min-height: 3.5rem;
         padding: 0 1.5rem 1.5rem;
       }
+      .results-actions [hidden],
       .game-next[hidden] {
         display: none;
       }
@@ -708,6 +767,7 @@
                 <span id="score">0</span> &middot; Question
                 <span id="question-num">1</span> of
                 <span id="total-q">10</span>
+                <span id="streak-wrap" hidden>&middot; Streak <span id="streak">0</span></span>
               </p>
             </div>
             <div class="game-controls">
@@ -772,6 +832,7 @@
             </div>
             <div class="results-actions">
               <button class="btn btn-primary" id="again-btn" type="button">Play again</button>
+              <button class="btn" id="practice-btn" type="button" hidden>Practise the ones you missed</button>
               <button class="btn" id="more-btn" type="button">All games</button>
             </div>
           </div>
@@ -791,8 +852,10 @@
         <h3>Answering</h3>
         <p>
           Click an answer or press its number key (1 to 4). A correct answer
-          moves on by itself. After a wrong answer you see the right one with
-          a short explanation, then press Enter or Next question.
+          moves on by itself. After a wrong answer you see the right one, what
+          your pick really was, and a short explanation. Then press Enter or
+          Next question. After a round you can practise the ones you missed.
+          Practice has no timer and does not change your scores.
         </p>
         <h3>Scoring and saving</h3>
         <p>

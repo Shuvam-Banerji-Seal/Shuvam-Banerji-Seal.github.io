@@ -188,10 +188,19 @@
         display: flex;
         gap: 0.5rem;
       }
-      .uc-out input {
+      .uc-out output {
         flex: 1;
         min-width: 0;
+        min-height: 44px;
+        padding: 0.5rem 0.75rem;
+        overflow-x: auto;
+        border: 1px solid var(--rule-strong);
+        border-radius: var(--r-m);
         background: var(--surface-2);
+        color: var(--ink);
+        line-height: 1.6;
+        white-space: nowrap;
+        user-select: all;
       }
       .uc-ico {
         flex: none;
@@ -317,7 +326,82 @@
         display: none;
       }
       .uc-eq-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
         margin-top: 0.75rem;
+      }
+      .uc-how {
+        margin: 0.375rem 0 0;
+        font-size: 0.9375rem;
+        color: var(--graphite);
+        overflow-wrap: anywhere;
+      }
+      .uc-how:empty {
+        display: none;
+      }
+      .uc-mm-note {
+        max-width: 26rem;
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--graphite);
+      }
+      .uc-mm-note:empty {
+        display: none;
+      }
+
+      /* Where a value falls on a logarithmic scale of familiar things. */
+      .uc-scale {
+        margin-top: 1rem;
+      }
+      .uc-scale-line {
+        position: relative;
+        height: 22px;
+        margin: 0 8px;
+      }
+      .uc-scale-line::before {
+        content: "";
+        position: absolute;
+        inset: 10px -8px auto;
+        height: 2px;
+        background: var(--rule-strong);
+      }
+      .uc-scale-tick {
+        position: absolute;
+        top: 6px;
+        width: 2px;
+        height: 10px;
+        margin-left: -1px;
+        background: var(--graphite);
+      }
+      .uc-scale-light {
+        position: absolute;
+        top: 6px;
+        height: 10px;
+        /* the visible spectrum, red to violet, along rising energy */
+        background: linear-gradient(90deg, #c4251c, #e8862a, #e9cf3a, #3d9b4a, #2c6fc7, #6a3fb0); /* data */
+      }
+      .uc-scale-mark {
+        position: absolute;
+        top: 3px;
+        width: 16px;
+        height: 16px;
+        margin-left: -8px;
+        border: 3px solid var(--surface-2);
+        border-radius: 50%;
+        background: var(--nitrogen);
+      }
+      .uc-scale-ends {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        margin: 0;
+        font-size: 0.8125rem;
+        color: var(--graphite);
+      }
+      .uc-scale-text {
+        margin: 0.375rem 0 0;
+        font-size: 0.9375rem;
       }
       .uc-btn {
         display: inline-flex;
@@ -564,8 +648,18 @@
         .uc-catlabel {
           display: block;
         }
+        .uc-catselect {
+          margin-bottom: 1rem;
+        }
         .uc-panel {
           padding: 1rem;
+        }
+        .uc-chip {
+          min-height: 40px;
+        }
+        .uc-list .uc-ico {
+          width: 40px;
+          height: 40px;
         }
         .uc-row {
           grid-template-columns: minmax(0, 1fr);
@@ -599,12 +693,31 @@
         .uc-table td {
           padding: 0.5rem 0.25rem;
         }
+        /* Numbers keep their digits on one line, so the unit names wrap instead. */
+        .uc-table {
+          table-layout: fixed;
+        }
+        .uc-table th:first-child {
+          width: 36%;
+        }
+        .uc-table th:last-child,
+        .uc-table td.act {
+          width: 48px;
+        }
         .uc-table td.num {
           min-width: 0;
+          font-size: 0.75rem;
+          overflow-wrap: normal;
+          white-space: nowrap;
         }
-        .uc-table .uc-ico {
-          width: 36px;
-          height: 36px;
+        .uc-unit-name {
+          hyphens: auto;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .uc-table tr {
+          transition: background-color 0.25s ease;
         }
       }
     </style>
@@ -631,7 +744,7 @@
             id="smart-input"
             autocomplete="off"
             spellcheck="false"
-            placeholder="5 km to mi, 25 °C in K, 1 eV to kJ/mol"
+            placeholder="5 km to mi, 1 eV to nm, 150 mM NaCl to g/L"
             aria-describedby="smart-hint"
           />
           <p class="uc-hint" id="smart-hint" role="status">
@@ -677,7 +790,7 @@
                 <div class="uc-side">
                   <label for="to-value">Result</label>
                   <div class="uc-out">
-                    <input type="text" id="to-value" class="uc-num" readonly placeholder="Result" />
+                    <output id="to-value" class="uc-num" for="from-value from-unit to-unit" aria-live="off" tabindex="0"></output>
                     <button type="button" class="uc-ico" id="copy-btn" title="Copy the result" aria-label="Copy the result">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
                     </button>
@@ -715,17 +828,24 @@
                   Temperature difference, not a reading
                 </label>
                 <div class="uc-opt mm" id="mm-wrap" hidden>
-                  <label for="molar-mass">Molar mass (g/mol)</label>
+                  <label for="molar-mass">Molar mass (g/mol) or formula</label>
                   <div class="uc-mm-row">
-                    <input type="text" id="molar-mass" class="uc-num" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="e.g. 58.44" />
+                    <input type="text" id="molar-mass" class="uc-num" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="58.44 or NaCl" aria-describedby="mm-note" />
                     <select id="mm-preset" aria-label="Fill the molar mass from a common solute"></select>
                   </div>
+                  <p class="uc-mm-note" id="mm-note"></p>
                 </div>
               </div>
 
               <div class="uc-result">
                 <p class="uc-eq" id="formula-display" role="status" aria-live="polite"></p>
+                <p class="uc-how" id="uc-how"></p>
                 <p class="uc-warn" id="uc-warn" role="alert"></p>
+                <div class="uc-scale" id="uc-scale" hidden>
+                  <div class="uc-scale-line" id="uc-scale-line" aria-hidden="true"></div>
+                  <p class="uc-scale-ends" aria-hidden="true"><span id="uc-scale-lo"></span><span id="uc-scale-hi"></span></p>
+                  <p class="uc-scale-text" id="uc-scale-text"></p>
+                </div>
                 <div class="uc-eq-actions">
                   <button type="button" class="uc-btn" id="copy-eq-btn">Copy equation</button>
                   <button type="button" class="uc-btn" id="reset-btn">Clear value</button>
@@ -783,7 +903,8 @@
                 controls rounding, it does not say how precise your input is.
               </p>
               <p>
-                For a molar mass from a formula, use the <a href="/pages/tools/mol-weight.html">molecular weight
+                A formula typed as the molar mass is added up from IUPAC abridged standard atomic weights. For the
+                mass percent of each element, use the <a href="/pages/tools/mol-weight.html">molecular weight
                 calculator</a>.
               </p>
             </details>
@@ -794,7 +915,10 @@
 
     <div class="uc-toast" id="uc-toast" role="status" aria-live="polite"></div>
 
-    <script>
+    <script type="module">
+      import { EASE, enter, moving, roll, shake, tween } from "../../assets/js/motion-kit.js";
+      import { molarMass, parseFormula, suggestCase, toUnicode } from "../../assets/js/chem/formula.js";
+
       (() => {
         "use strict";
 
@@ -1206,20 +1330,66 @@
           return { v: r };
         }
 
-        function parseValue(raw) {
-          let s = String(raw).trim().replace(/−/g, "-").replace(/[\s_  ]/g, "");
-          if (!s) return NaN;
-          s = s.replace(/,(?=\d{3}(?!\d))/g, "");
-          if ((s.match(/,/g) || []).length === 1) s = s.replace(",", ".");
-          s = s.replace(/[×x*]10\^?([-+]?\d+)/i, "e$1");
-          const frac = s.match(/^([-+]?[\d.]+(?:e[-+]?\d+)?)\/([-+]?[\d.]+(?:e[-+]?\d+)?)$/i);
-          if (frac) {
-            const a = Number(frac[1]);
-            const b = Number(frac[2]);
-            return b === 0 ? NaN : a / b;
+        const SUPERS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+        const VULGAR = { "½": "1/2", "⅓": "1/3", "⅔": "2/3", "¼": "1/4", "¾": "3/4", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8", "⅞": "7/8" };
+        // Typed symbols to plain ones: a real minus sign, 10⁴ to 10^4, 1½ to 1 1/2.
+        // Superscripts that belong to a unit (cm⁻¹, m³) are left alone.
+        function plainNumber(raw) {
+          return String(raw)
+            .trim()
+            .replace(/[−–]/g, "-")
+            .replace(/10([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, r) => "10^" + [...r].map((c) => (c === "⁻" ? "-" : c === "⁺" ? "" : SUPERS.indexOf(c))).join(""))
+            .replace(/[½⅓⅔¼¾⅛⅜⅝⅞]/g, (c) => " " + VULGAR[c])
+            .trim();
+        }
+
+        // One number, no fraction: 1,234.5  12,34,567  0,125  2.5×10^4  10^-3
+        function parseNumber(t) {
+          let s = t;
+          if (s.includes(",")) {
+            const thousands = /^[-+]?\d{1,3}(?:,\d{3})+(?!\d)/.test(s) || /^[-+]?\d{1,2}(?:,\d{2})*,\d{3}(?!\d)/.test(s);
+            // Nobody groups thousands after a zero, so 0,125 is a decimal comma.
+            if (thousands && !/^[-+]?0/.test(s)) s = s.replace(/,/g, "");
+            else if ((s.match(/,/g) || []).length === 1 && !s.includes(".")) s = s.replace(",", ".");
+            else return NaN;
           }
-          if (!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(s)) return NaN;
-          return Number(s);
+          s = s.replace(/[×x*·]10\^?([-+]?\d+)$/i, "e$1").replace(/^([-+]?)10\^([-+]?\d+)$/, "$11e$2");
+          return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(s) ? Number(s) : NaN;
+        }
+
+        function parseValue(raw) {
+          const s = plainNumber(raw);
+          if (!s) return NaN;
+          // A mixed number, 1 1/2. Without this the space would vanish and leave 11/2.
+          const mixed = s.match(/^([-+]?)(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+          if (mixed && +mixed[3] > 0 && +mixed[3] < +mixed[4]) {
+            return (mixed[1] === "-" ? -1 : 1) * (+mixed[2] + mixed[3] / mixed[4]);
+          }
+          const parts = s.replace(/[\s_]/g, "").split("/");
+          if (parts.length > 2) return NaN;
+          const a = parseNumber(parts[0]);
+          if (parts.length === 1) return a;
+          const b = parseNumber(parts[1]);
+          return b === 0 ? NaN : a / b;
+        }
+
+        // A molar mass typed as a number, a common name (glucose) or a formula (CuSO4·5H2O).
+        // Returns { mm, note } or { mm: 0, error }.
+        function readMolarMass(raw) {
+          const t = String(raw).trim();
+          if (!t) return { mm: 0, note: "" };
+          const n = parseValue(t);
+          if (!isNaN(n)) return n > 0 ? { mm: n, note: "" } : { mm: 0, error: "A molar mass must be greater than zero." };
+          const known = SOLUTES.find(([label]) => label.replace(/,.*/, "").toLowerCase() === t.toLowerCase());
+          if (known && known[1]) return { mm: Number(known[1]), note: `${known[0].replace(/,.*/, "")} is ${known[1]} g/mol.` };
+          try {
+            const f = parseFormula(t);
+            const mm = Number(molarMass(f.atoms).toFixed(3));
+            return { mm, note: `${toUnicode(f)} is ${mm} g/mol.`, name: toUnicode(f) };
+          } catch (e) {
+            const better = suggestCase(t).filter((x) => x !== t).slice(0, 3);
+            return { mm: 0, error: `Could not read "${t.slice(0, 30)}" as a molar mass or formula.${better.length ? ` Did you mean ${better.join(" or ")}?` : ""}` };
+          }
         }
 
         function expForm(x, sig, eng) {
@@ -1284,9 +1454,21 @@
           return r || [];
         }
 
+        // "mM NaCl" is the unit mM and the solute NaCl. The longest unit wins, so "% w/v NaCl" works.
+        function withSolute(text) {
+          const words = text.trim().split(/\s+/);
+          for (let i = words.length - 1; i > 0; i--) {
+            const unit = words.slice(0, i).join(" ");
+            const units = lookup(unit).filter((x) => x.cat.id === "concentration");
+            const solute = words.slice(i).join(" ").replace(/^of\s+/i, "");
+            if (units.length && solute) return { units, unit, solute };
+          }
+          return null;
+        }
+
         // "5 km to mi", "25 °C in K", "1 eV = kJ/mol", "to psi"
         function parseSmart(text) {
-          let s = text.trim().replace(/−/g, "-");
+          const s = plainNumber(text);
           if (!s) return { empty: true };
           let left = s;
           let right = null;
@@ -1297,28 +1479,162 @@
             left = s.slice(0, pick.index);
             right = s.slice(pick.index + pick[0].length);
           }
-          const m = left.match(/^\s*([-+]?(?:\d[\d,]*\.?\d*|\.\d+)(?:\s*(?:e|E|[×x]\s*10\^?)\s*[-+]?\d+|\s*\/\s*[-+]?(?:\d+\.?\d*|\.\d+))?)?\s*(.*?)\s*$/);
+          const m = left.match(
+            /^\s*([-+]?(?:10\s*\^\s*[-+]?\d+|\d+\s+\d+\s*\/\s*\d+|(?:\d[\d,]*\.?\d*|\.\d+)(?:\s*(?:e|E|[×x*·]\s*10\s*\^?)\s*[-+]?\d+|\s*\/\s*[-+]?(?:\d+\.?\d*|\.\d+))?))?\s*(.*?)\s*$/,
+          );
           const numText = m && m[1] ? m[1] : "";
-          const fromText = m ? m[2] : left;
+          let fromText = m ? m[2] : left;
           const value = numText ? parseValue(numText) : null;
           if (numText && isNaN(value)) return { error: `Could not read "${numText.trim()}" as a number.` };
           if (!fromText && right === null) return numText ? { error: "Add a unit, for example 5 km." } : { empty: true };
-          const fe = fromText ? lookup(fromText) : [];
-          const te = right ? lookup(right) : [];
+          let fe = fromText ? lookup(fromText) : [];
+          let te = right ? lookup(right) : [];
+          // "150 mM NaCl to g/L" or "5 g/L to mM glucose": a substance after the unit.
+          let solute = "";
+          if (fromText && !fe.length) {
+            const w = withSolute(fromText);
+            if (w) [fe, fromText, solute] = [w.units, w.unit, w.solute];
+          }
+          if (right && !te.length) {
+            const w = withSolute(right);
+            if (w) [te, right, solute] = [w.units, w.unit, w.solute];
+          }
+          if (solute) {
+            fe = fe.filter((x) => x.cat.id === "concentration");
+            const mm = readMolarMass(solute);
+            if (mm.error) return { error: mm.error };
+          }
           if (fromText && !fe.length) return { error: `Unknown unit "${fromText}". Try a symbol like km, atm, kJ/mol or eV.` };
           if (right && !te.length) return { error: `Unknown unit "${right.trim()}". Try a symbol like mi, Pa, kcal/mol or nm.` };
           const prefer = (a, b) => (a.cat === state.cat ? -1 : 0) - (b.cat === state.cat ? -1 : 0);
           if (fromText && right) {
             for (const f of [...fe].sort(prefer)) {
               const t = te.find((x) => x.cat === f.cat);
-              if (t) return { value, f, t };
+              if (t) return { value, f, t, solute };
             }
             return { error: `${fromText} and ${right.trim()} measure different things.` };
           }
-          if (fromText) return { value, f: [...fe].sort(prefer)[0] };
+          if (fromText) return { value, f: [...fe].sort(prefer)[0], solute };
           // only a target ("to psi")
           const t = [...te].sort(prefer)[0];
           return { value, t };
+        }
+
+        /* ---------- How a result was worked out, in one line ---------- */
+        const TEMP_RULES = {
+          "°C>K": "K = °C + 273.15",
+          "K>°C": "°C = K − 273.15",
+          "°C>°F": "°F = °C × 9/5 + 32",
+          "°F>°C": "°C = (°F − 32) × 5/9",
+          "°F>K": "K = (°F − 32) × 5/9 + 273.15",
+          "K>°F": "°F = (K − 273.15) × 9/5 + 32",
+          "°C>°R": "°R = (°C + 273.15) × 9/5",
+          "°R>°C": "°C = °R × 5/9 − 273.15",
+          "°F>°R": "°R = °F + 459.67",
+          "°R>°F": "°F = °R − 459.67",
+          "K>°R": "°R = K × 9/5",
+          "°R>K": "K = °R × 5/9",
+        };
+        function howText(c, fu, tu, o) {
+          if (fu === tu) return "";
+          if (c.id === "temperature" && !o.delta) return TEMP_RULES[`${fu.s}>${tu.s}`] || "";
+          const one = convert(c, 1, fu, tu, o);
+          if (one.err || !(one.v > 0)) return "";
+          const k = one.v;
+          // Wavelength and energy are inversely proportional.
+          if (fu.positive || tu.positive) return `${tu.s} = ${fmt(k, 8, "auto")} ÷ ${fu.s}, because E = hc/λ.`;
+          const inverse = Number((1 / k).toPrecision(12));
+          const rule =
+            Math.abs(k - 1) < 1e-12
+              ? `${fu.s} and ${tu.s} are the same size.`
+              : k < 1 && Number.isInteger(inverse)
+                ? `From ${fu.s} to ${tu.s}, divide by ${fmt(inverse, 10, "auto")}.`
+                : `From ${fu.s} to ${tu.s}, multiply by ${fmt(k, 10, "auto")}.`;
+          return fu.kind !== tu.kind ? `${rule} The molar mass, ${fmt(o.mm, 8, "auto")} g/mol, is already in that number.` : rule;
+        }
+
+        /* ---------- Scale of familiar things ----------
+           A slipped power of ten is easy to miss in a number and obvious on a
+           line. Positions are the base-10 logarithm of the base unit. */
+        const HC = H_PLANCK * C_LIGHT;
+        const SCALES = {
+          length: {
+            lo: -16, hi: 17, ends: ["proton", "light-year"],
+            marks: [
+              [1.7e-15, "a proton (1.7 fm)"],
+              [1.06e-10, "a hydrogen atom (0.106 nm)"],
+              [2e-9, "the width of a DNA helix (2 nm)"],
+              [8e-6, "a red blood cell (8 μm)"],
+              [8e-5, "the width of a hair (80 μm)"],
+              [1.7, "a person (1.7 m)"],
+              [8849, "the height of Everest (8.8 km)"],
+              [1.2742e7, "the diameter of the Earth (12 742 km)"],
+              [1.495978707e11, "the distance to the Sun (1 au)"],
+              [9.4607e15, "a light-year"],
+            ],
+          },
+          time: {
+            lo: -16, hi: 19, ends: ["bond vibration", "age of the universe"],
+            marks: [
+              [1.11e-14, "one C-H bond vibration (11 fs)"],
+              [5e-9, "a fluorescence lifetime (about 5 ns)"],
+              [2.27e-3, "one cycle of concert A (2.3 ms)"],
+              [0.2, "a blink (about 0.2 s)"],
+              [86400, "one day"],
+              [31557600, "one year"],
+              [2.5e9, "a long human life (80 years)"],
+              [4.35e17, "the age of the universe (13.8 billion years)"],
+            ],
+          },
+          pressure: {
+            lo: -9, hi: 13, ends: ["vacuum", "centre of the Earth"],
+            marks: [
+              [1e-7, "ultra-high vacuum (10⁻⁹ mbar)"],
+              [1, "a rotary vacuum pump (about 1 Pa)"],
+              [33700, "the air on top of Everest (0.33 atm)"],
+              [101325, "air at sea level (1 atm)"],
+              [2e7, "a full gas cylinder (200 bar)"],
+              [1.09e8, "the deepest ocean floor (1090 bar)"],
+              [3.6e11, "the centre of the Earth (360 GPa)"],
+            ],
+          },
+          temperature: {
+            lo: 0, hi: 4, ends: ["1 K", "10 000 K"],
+            marks: [
+              [4.22, "liquid helium boiling (4.2 K)"],
+              [77.36, "liquid nitrogen boiling (77 K)"],
+              [194.7, "dry ice subliming (−78.5 °C)"],
+              [273.15, "water freezing (0 °C)"],
+              [310.15, "body temperature (37 °C)"],
+              [373.13, "water boiling (100 °C)"],
+              [600.61, "lead melting (327 °C)"],
+              [1811, "iron melting (1538 °C)"],
+              [5772, "the surface of the Sun (5772 K)"],
+            ],
+          },
+          molecular: { lo: Math.log10(HC / 10), hi: Math.log10(HC / 1e-12), ends: ["radio waves", "gamma rays"], light: [HC / 750e-9, HC / 380e-9], marks: [1e-1, 1e-3, 1e-5, 1e-7, 1e-9, 1e-11].map((w) => [HC / w, ""]) },
+        };
+        const COLOURS = [[450, "violet"], [485, "blue"], [500, "cyan"], [565, "green"], [590, "yellow"], [625, "orange"], [750, "red"]];
+        // Band edges are conventions; radio is taken as everything below 1 GHz, where NMR works.
+        function bandText(joule) {
+          const nm = (HC / joule) * 1e9;
+          if (nm < 0.01) return "Gamma rays: nuclear transitions.";
+          if (nm < 10) return "X-rays: they eject core electrons.";
+          if (nm < 380) return "Ultraviolet light: it excites valence electrons.";
+          if (nm <= 750) return `Visible light, ${COLOURS.find(([w]) => nm <= w)[1]}: it excites valence electrons.`;
+          if (nm < 1e6) return "Infrared: it excites molecular vibrations.";
+          if (nm < 3e8) return "Microwaves: they excite molecular rotations.";
+          return "Radio waves: they flip nuclear spins, as in NMR.";
+        }
+        function scaleText(id, base) {
+          if (id === "molecular") return bandText(base);
+          const { marks } = SCALES[id];
+          const near = marks.find(([x]) => Math.abs(base / x - 1) < 0.001);
+          if (near) return `The same as ${near[1]}.`;
+          const above = marks.findIndex(([x]) => x > base);
+          if (above === 0) return `Below ${marks[0][1]}.`;
+          if (above < 0) return `Beyond ${marks[marks.length - 1][1]}.`;
+          return `Between ${marks[above - 1][1]} and ${marks[above][1]}.`;
         }
 
         /* ---------- State ---------- */
@@ -1506,32 +1822,41 @@
           renderRefs();
           prefs.cat = id;
           store.set("prefs", prefs);
+          buildTable(c);
+          buildScale(c);
           render();
+          if (changed) enter($("all-body").children, { y: 6, stagger: 12, duration: 260 });
         }
 
         function opts() {
-          const mm = parseValue($("molar-mass").value);
-          return { delta: state.delta, mm: isNaN(mm) ? 0 : mm };
+          const r = cat().id === "concentration" ? readMolarMass($("molar-mass").value) : { mm: 0 };
+          return { delta: state.delta, mm: r.mm, mmNote: r.note || "", mmError: r.error || "" };
         }
+
+        // Only the characters that changed turn over.
+        const setResult = (text) => roll($("to-value"), text);
 
         function render() {
           const c = cat();
           const fu = c.units[state.fi];
           const tu = c.units[state.ti];
           const input = $("from-value");
-          const out = $("to-value");
           const eq = $("formula-display");
           const warn = $("uc-warn");
           const raw = state.value;
           const o = opts();
           warn.textContent = "";
           input.removeAttribute("aria-invalid");
-          $("molar-mass").removeAttribute("aria-invalid");
+          $("molar-mass").toggleAttribute("aria-invalid", false);
+          $("mm-note").textContent = o.mmError || o.mmNote;
+          if (o.mmError) $("molar-mass").setAttribute("aria-invalid", "true");
+          $("uc-how").textContent = "";
           lastResult = null;
 
           if (!raw.trim()) {
-            out.value = "";
+            setResult("");
             eq.textContent = "Enter a value to convert.";
+            moveMark(c, NaN);
             renderTable(NaN, c, o);
             updatePin();
             syncHash();
@@ -1540,9 +1865,10 @@
           const v = parseValue(raw);
           if (isNaN(v)) {
             input.setAttribute("aria-invalid", "true");
-            out.value = "";
+            setResult("");
             eq.textContent = "";
             warn.textContent = "That is not a number. Try 12.5, 1e-3, 2.5×10^4 or 1/3.";
+            moveMark(c, NaN);
             renderTable(NaN, c, o);
             updatePin();
             syncHash();
@@ -1550,16 +1876,17 @@
           }
           const r = convert(c, v, fu, tu, o);
           if (r.err) {
-            out.value = "";
+            setResult("");
             eq.textContent = "";
-            warn.textContent = r.err;
+            warn.textContent = r.needMM && !o.mmError ? "Enter a molar mass or a formula such as NaCl to convert between molar and mass units." : r.err;
             if (r.needMM) $("molar-mass").setAttribute("aria-invalid", "true");
           } else {
             const text = fmt(r.v, state.sig, state.notation);
-            out.value = text;
+            setResult(text);
             const d = state.delta ? "Δ" : "";
             const eqText = `${d}${fmt(v, state.sig, state.notation)} ${fu.s} = ${d}${text} ${tu.s}`;
             eq.textContent = eqText;
+            $("uc-how").textContent = howText(c, fu, tu, o);
             lastResult = { text, raw: r.v, eq: eqText, v, r };
             if (c.id === "temperature" && !state.delta) {
               const k = convert(c, v, fu, c.units[symIndex(c, "K")], o).v;
@@ -1567,28 +1894,56 @@
             }
           }
           renderTable(v, c, o);
+          moveMark(c, v);
           updatePin();
           syncHash();
         }
 
-        function renderTable(v, c, o) {
+        /* The scale strip: ticks once per category, then only the marker moves. */
+        let markAt = NaN;
+        let stopMark = () => {};
+        function scaleAt(scale, base) {
+          return ((Math.log10(base) - scale.lo) / (scale.hi - scale.lo)) * 100;
+        }
+        function buildScale(c) {
+          const scale = SCALES[c.id];
+          const line = $("uc-scale-line");
+          line.textContent = "";
+          stopMark();
+          markAt = NaN;
+          if (!scale) return;
+          if (scale.light) {
+            const [a, b] = scale.light.map((x) => scaleAt(scale, x));
+            line.append(el("div", { class: "uc-scale-light", style: `left:${a}%;width:${b - a}%` }));
+          }
+          scale.marks.forEach(([x, label]) => line.append(el("div", { class: "uc-scale-tick", style: `left:${scaleAt(scale, x)}%`, title: label })));
+          line.append(el("div", { class: "uc-scale-mark", id: "uc-scale-mark" }));
+          [$("uc-scale-lo").textContent, $("uc-scale-hi").textContent] = scale.ends;
+        }
+        function moveMark(c, v) {
+          const scale = SCALES[c.id];
+          let base = NaN;
+          if (scale && !isNaN(v) && !state.delta) {
+            const fu = c.units[state.fi];
+            base = c.id === "temperature" ? convert(c, v, fu, c.units[symIndex(c, "K")], {}).v : fu.f !== undefined ? v * fu.f : fu.to(v);
+          }
+          const on = base > 0 && isFinite(base);
+          $("uc-scale").hidden = !on;
+          stopMark();
+          if (!on) return void (markAt = NaN);
+          $("uc-scale-text").textContent = scaleText(c.id, base);
+          const to = Math.min(100, Math.max(0, scaleAt(scale, base)));
+          const mark = $("uc-scale-mark");
+          stopMark = tween(markAt, to, (x) => {
+            markAt = x;
+            mark.style.left = x + "%";
+          });
+        }
+
+        function buildTable(c) {
           const body = $("all-body");
           body.textContent = "";
-          const fu = c.units[state.fi];
-          $("all-caption").textContent = isNaN(v)
-            ? "The same value in every unit"
-            : `${state.delta ? "Δ" : ""}${fmt(v, state.sig, state.notation)} ${fu.s} in every unit`;
-          let needMM = false;
           c.units.forEach((x, i) => {
-            let cell = "";
-            let ok = false;
-            if (!isNaN(v)) {
-              const r = convert(c, v, fu, x, o);
-              ok = !r.err;
-              cell = r.err ? "" : fmt(r.v, state.sig, state.notation);
-              if (r.needMM) needMM = true;
-            }
-            const tr = el("tr", { class: i === state.fi ? "is-from" : i === state.ti ? "is-to" : "" });
             const nameBtn = el(
               "button",
               { type: "button", class: "uc-unit-btn", title: "Use as the target unit", "aria-label": `Convert to ${x.n}` },
@@ -1601,13 +1956,36 @@
               scheduleCommit();
               render();
             });
+            const value = el("td", { class: "num" });
             const copy = el("button", { type: "button", class: "uc-ico", title: `Copy ${x.s} value`, "aria-label": `Copy the value in ${x.n}` });
             copy.innerHTML = SVG_COPY;
-            copy.addEventListener("click", () => (ok ? copyText(cell, `Copied ${cell} ${x.s}`) : toast("There is no value to copy for this unit.")));
-            tr.append(el("th", { scope: "row" }, nameBtn), el("td", { class: "num", text: cell || "-" }), el("td", { class: "act" }, copy));
-            body.append(tr);
+            copy.addEventListener("click", () => {
+              const text = value.textContent;
+              if (text === "-") toast("There is no value to copy for this unit.");
+              else copyText(text, `Copied ${text} ${x.s}`);
+            });
+            body.append(el("tr", {}, el("th", { scope: "row" }, nameBtn), value, el("td", { class: "act" }, copy)));
           });
-          if (needMM) $("all-caption").textContent += ". Enter a molar mass to fill in the rest.";
+        }
+
+        function renderTable(v, c, o) {
+          const rows = $("all-body").rows;
+          const fu = c.units[state.fi];
+          $("all-caption").textContent = isNaN(v)
+            ? "The same value in every unit"
+            : `${state.delta ? "Δ" : ""}${fmt(v, state.sig, state.notation)} ${fu.s} in every unit`;
+          let needMM = false;
+          c.units.forEach((x, i) => {
+            let cell = "";
+            if (!isNaN(v)) {
+              const r = convert(c, v, fu, x, o);
+              cell = r.err ? "" : fmt(r.v, state.sig, state.notation);
+              if (r.needMM) needMM = true;
+            }
+            rows[i].className = i === state.fi ? "is-from" : i === state.ti ? "is-to" : "";
+            rows[i].cells[1].textContent = cell || "-";
+          });
+          if (needMM) $("all-caption").textContent += ". Enter a molar mass or formula to fill in the rest.";
         }
 
         function renderRefs() {
@@ -1703,13 +2081,14 @@
             d: state.delta ? 1 : 0,
             m: c.id === "concentration" ? $("molar-mass").value.trim() : "",
           };
-          const same = history[0] && history[0].c === item.c && history[0].f === item.f && history[0].t === item.t && history[0].v === item.v;
-          if (same) return;
-          history = history.filter((h) => !(h.c === item.c && h.f === item.f && h.t === item.t && h.v === item.v));
+          const same = (h) => h && ["c", "f", "t", "v"].every((k) => h[k] === item[k]) && (h.d || 0) === item.d && (h.m || "") === item.m;
+          if (same(history[0])) return;
+          history = history.filter((h) => !same(h));
           history.unshift(item);
           history = history.slice(0, 20);
           store.set("history", history);
           renderHistory();
+          enter($("history-list").querySelector("li"), { y: -8, duration: 260 });
         }
         function applyItem(it) {
           if (!CAT[it.c]) return;
@@ -1741,7 +2120,7 @@
               "button",
               { type: "button", title: "Load this conversion" },
               el("span", { text: `${it.d ? "Δ" : ""}${it.v} ${it.f} = ${it.r} ${it.t}` }),
-              el("span", { class: "cat", text: CAT[it.c].name }),
+              el("span", { class: "cat", text: CAT[it.c].name + (it.m ? `, ${/^[\d.,\s]+$/.test(it.m) ? it.m + " g/mol" : it.m}` : "") }),
             );
             b.addEventListener("click", () => applyItem(it));
             ul.append(el("li", {}, b));
@@ -1805,6 +2184,17 @@
           clearSmart();
           scheduleCommit();
           render();
+          if (!moving()) return;
+          // Each field sets off from its partner's place, so the units and the
+          // numbers are seen to change sides.
+          const timing = { duration: 420, easing: EASE };
+          [["from-value", "to-value"], ["from-unit", "to-unit"]].forEach((pair) => {
+            const [a, b] = pair.map((id) => $(id).getBoundingClientRect());
+            const [dx, dy] = [b.left - a.left, b.top - a.top];
+            $(pair[0]).animate({ transform: [`translate(${dx}px, ${dy}px)`, "none"] }, timing);
+            $(pair[1]).animate({ transform: [`translate(${-dx}px, ${-dy}px)`, "none"] }, timing);
+          });
+          $("swap-btn").firstElementChild.animate({ rotate: ["-180deg", "0deg"] }, timing);
         }
         window.swapUnits = swap; // kept for the old inline handler name
 
@@ -1823,7 +2213,10 @@
               render();
             }
           });
-          $("from-value").addEventListener("blur", commitHistory);
+          $("from-value").addEventListener("blur", () => {
+            if ($("from-value").hasAttribute("aria-invalid")) shake($("from-value"));
+            commitHistory();
+          });
           $("from-unit").addEventListener("change", (e) => {
             state.fi = Number(e.target.value);
             clearSmart();
@@ -1885,6 +2278,7 @@
           });
           $("delta-check").addEventListener("change", (e) => {
             state.delta = e.target.checked;
+            scheduleCommit();
             render();
           });
           $("molar-mass").addEventListener("input", () => {
@@ -1896,6 +2290,7 @@
           mp.addEventListener("change", () => {
             if (mp.value) {
               $("molar-mass").value = mp.value;
+              scheduleCommit();
               render();
             }
             mp.selectedIndex = 0;
@@ -1942,10 +2337,11 @@
               }
               if (r.value !== null && r.value !== undefined) state.value = String(r.value);
               state.delta = state.delta && state.cat === "temperature";
+              if (r.solute) $("molar-mass").value = r.solute;
               setCategory(state.cat, true);
               syncInputs();
               const c = cat();
-              setHint(`Read as ${state.value} ${c.units[state.fi].s} to ${c.units[state.ti].s} (${c.name}).`, false);
+              setHint(`Read as ${state.value} ${c.units[state.fi].s}${r.solute ? " " + r.solute : ""} to ${c.units[state.ti].s} (${c.name}).`, false);
               scheduleCommit();
             }, 250);
           });

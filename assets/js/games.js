@@ -4,8 +4,12 @@
    - answers never repeat inside one question, distractors are checked
    - balanced equations are verified by counting atoms, not stored by hand
    - best scores saved per game and difficulty (localStorage)
+   - a wrong answer says what the picked option really is
+   - the questions missed in a round can be practised on their own
    - keyboard: 1 to 4 pick an answer, Enter moves on, native dialogs
    ================================================================ */
+
+import { burst, enter, roll, shake, tween } from "./motion-kit.js";
 
 const STORE_KEY = "chemGames:v2";
 const SOUND_KEY = "gameSound";
@@ -210,6 +214,30 @@ export const ELEMENTS = ELEMENT_ROWS.map(([z, sym, name, g, p, family, tier]) =>
 
 const FAMILIES = [...new Set(ELEMENTS.map((e) => e.family))];
 
+/**
+ * Other family names that are also fair for an element. They are never offered
+ * as a wrong answer: a halogen is a nonmetal too, zinc is often counted with
+ * the post-transition metals, and selenium with the metalloids.
+ */
+export function alsoFits(e) {
+  if (e.family === "halogen" || e.family === "noble gas") return ["nonmetal"];
+  if (e.g === 12) return ["post-transition metal"];
+  if (e.sym === "Se") return ["metalloid"];
+  return [];
+}
+
+const FAMILY_NOTES = {
+  "alkali metal": "Alkali metals are group 1, apart from hydrogen.",
+  "alkaline earth metal": "Alkaline earth metals are group 2.",
+  "transition metal": "Transition metals fill the middle block, groups 3 to 12.",
+  "post-transition metal": "Post-transition metals sit to the right of the middle block: aluminium, tin and lead, for example.",
+  metalloid: "Metalloids lie on the staircase between metals and nonmetals: boron, silicon and germanium, for example.",
+  nonmetal: "The plain nonmetals are hydrogen, carbon, nitrogen, oxygen, phosphorus, sulfur and selenium.",
+  halogen: "Halogens are group 17.",
+  "noble gas": "Noble gases are group 18.",
+  actinide: "Actinides are elements 89 to 103.",
+};
+
 // [formula, name, tier]
 export const COMPOUNDS = [
   ["H2O", "Water", 1],
@@ -298,29 +326,29 @@ const REACTION_TYPES = {
   Neutralisation: "An acid and a base react to give a salt and water.",
 };
 
-// [equation, type, tier]
+// [equation, type, tier, other types that are also right and never offered as wrong]
 export const REACTIONS = [
-  ["2H2 + O2 -> 2H2O", "Synthesis", 1],
+  ["2H2 + O2 -> 2H2O", "Synthesis", 1, ["Combustion"]],
   ["2H2O -> 2H2 + O2", "Decomposition", 1],
   ["Zn + 2HCl -> ZnCl2 + H2", "Single replacement", 1],
   ["CH4 + 2O2 -> CO2 + 2H2O", "Combustion", 1],
   ["2Na + Cl2 -> 2NaCl", "Synthesis", 1],
   ["CaCO3 -> CaO + CO2", "Decomposition", 1],
-  ["HCl + NaOH -> NaCl + H2O", "Neutralisation", 1],
+  ["HCl + NaOH -> NaCl + H2O", "Neutralisation", 1, ["Double replacement"]],
   ["C3H8 + 5O2 -> 3CO2 + 4H2O", "Combustion", 1],
   ["Fe + CuSO4 -> FeSO4 + Cu", "Single replacement", 2],
   ["AgNO3 + NaCl -> AgCl + NaNO3", "Double replacement", 2],
   ["N2 + 3H2 -> 2NH3", "Synthesis", 2],
   ["2KClO3 -> 2KCl + 3O2", "Decomposition", 2],
   ["BaCl2 + Na2SO4 -> BaSO4 + 2NaCl", "Double replacement", 2],
-  ["H2SO4 + 2KOH -> K2SO4 + 2H2O", "Neutralisation", 2],
+  ["H2SO4 + 2KOH -> K2SO4 + 2H2O", "Neutralisation", 2, ["Double replacement"]],
   ["2H2O2 -> 2H2O + O2", "Decomposition", 2],
   ["2C2H6 + 7O2 -> 4CO2 + 6H2O", "Combustion", 2],
   ["Cl2 + 2KBr -> 2KCl + Br2", "Single replacement", 3],
   ["Pb(NO3)2 + 2KI -> PbI2 + 2KNO3", "Double replacement", 3],
   ["2Al + 3Br2 -> 2AlBr3", "Synthesis", 3],
   ["CuCO3 -> CuO + CO2", "Decomposition", 3],
-].map(([equation, type, tier]) => ({ equation, type, tier }));
+].map(([equation, type, tier, also = []]) => ({ equation, type, tier, also }));
 
 // [reactants, products, coefficients, tier]
 export const BALANCE = [
@@ -355,17 +383,25 @@ export const BALANCE = [
 
 /*
  * A question is { html, options: [raw strings], answer: raw string,
- * fmt: "text" | "chem", explain: html, plain: string }.
+ * fmt: "text" | "chem", explain: html, plain: string,
+ * why: (wrong option) => html saying what that option is,
+ * el: the element asked about, for the locator table,
+ * tally: (wrong equation) => { left, right } atom counts }.
  * Templates return null when they do not apply to an item.
  */
+const elementBy = (t) => ELEMENTS.find((x) => x.name === t || x.sym === t);
+const pickedElement = (t) => {
+  const e = elementBy(t);
+  return e ? `You picked ${esc(e.name.toLowerCase())}: ${chem(e.sym)}, atomic number ${e.z}, ${esc(e.family)}.` : "";
+};
 
 function elementTemplates(cfg) {
   const info = (e) =>
     `${esc(e.name)} (${chem(e.sym)}) is ${/^[aeiou]/i.test(e.family) ? "an" : "a"} ${esc(e.family)} with atomic number ${e.z}` +
     (e.g ? `, in group ${e.g}, period ${e.p}.` : `, in period ${e.p}.`);
   const similarName = (a, b) => {
-    const ea = ELEMENTS.find((x) => x.name === a);
-    const eb = ELEMENTS.find((x) => x.name === b);
+    const ea = elementBy(a);
+    const eb = elementBy(b);
     return ea && eb ? (ea.family === eb.family ? 2 : 0) + (ea.p === eb.p ? 1 : 0) : 0;
   };
   return [
@@ -397,14 +433,23 @@ function elementTemplates(cfg) {
       ? (e) => ({
           html: `Which family does ${hl(esc(e.name))} belong to?`,
           plain: `Family of ${e.name}`,
-          options: makeOptions(e.family, FAMILIES),
+          options: makeOptions(e.family, FAMILIES.filter((f) => !alsoFits(e).includes(f))),
           answer: e.family,
           fmt: "text",
           explain: info(e),
+          why: (t) => FAMILY_NOTES[t],
         })
       : null,
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .map(aboutElement);
 }
+
+/** Every element question can show where the element sits. */
+const aboutElement = (tpl) => (e, pool) => {
+  const q = tpl(e, pool);
+  return q && { why: pickedElement, ...q, el: e };
+};
 
 function periodicTemplates() {
   const info = (e) =>
@@ -450,7 +495,7 @@ function periodicTemplates() {
           }
         : null,
     (e, pool) => {
-      const other = pool.filter((x) => x.family !== e.family).map((x) => x.name);
+      const other = pool.filter((x) => x.family !== e.family && !alsoFits(x).includes(e.family)).map((x) => x.name);
       if (other.length < 3) return null;
       const options = shuffle([e.name, ...shuffle(other).slice(0, 3)]);
       return {
@@ -462,7 +507,7 @@ function periodicTemplates() {
         explain: info(e),
       };
     },
-  ];
+  ].map(aboutElement);
 }
 
 function formulaTemplates(cfg) {
@@ -481,6 +526,7 @@ function formulaTemplates(cfg) {
       answer: c.name,
       fmt: "text",
       explain: `${chem(c.formula)} is ${esc(c.name.toLowerCase())}.`,
+      why: (t) => `${esc(t)} is ${chem(COMPOUNDS.find((x) => x.name === t).formula)}.`,
     }),
     (c, pool) => ({
       html: `What is the formula of ${hl(esc(c.name.toLowerCase()))}?`,
@@ -489,8 +535,27 @@ function formulaTemplates(cfg) {
       answer: c.formula,
       fmt: "chem",
       explain: `${esc(c.name)} is ${chem(c.formula)}.`,
+      why: (t) => `${chem(t)} is ${esc(COMPOUNDS.find((x) => x.formula === t).name.toLowerCase())}.`,
     }),
   ];
+}
+
+/** Why a simple ion has its charge, or "" where there is no short rule. */
+function chargeReason(i) {
+  if (/\(I+\)/.test(i.name)) return " The Roman numeral in the name is the charge.";
+  const e = ELEMENTS.find((x) => x.sym === i.ion.replace(/\^.*/, ""));
+  if (!e) return "";
+  const rule = {
+    1: "Group 1 atoms lose their one outer electron.",
+    2: "Group 2 atoms lose both outer electrons.",
+    11: "Silver loses its one outer electron.",
+    12: "Zinc loses its two outer electrons.",
+    13: "Aluminium loses its three outer electrons.",
+    15: "Group 15 atoms gain three electrons to fill the outer shell.",
+    16: "Group 16 atoms gain two electrons to fill the outer shell.",
+    17: "Group 17 atoms gain one electron to fill the outer shell.",
+  }[e.g];
+  return rule ? ` ${rule}` : "";
 }
 
 function ionTemplates(cfg) {
@@ -502,6 +567,10 @@ function ionTemplates(cfg) {
   };
   const info = (i) =>
     `The ${esc(lowerFirst(i.name))} ion is ${chem(i.ion)}, charge ${esc(i.charge)}.`;
+  const picked = (t) => {
+    const i = ION_ROWS.find((x) => x.ion === t || x.name === t);
+    return `You picked the ${esc(lowerFirst(i.name))} ion, ${chem(i.ion)}.`;
+  };
   return [
     (i, pool) => ({
       html: `What is the name of ${hl(chem(i.ion))}?`,
@@ -510,6 +579,7 @@ function ionTemplates(cfg) {
       answer: i.name,
       fmt: "text",
       explain: info(i),
+      why: picked,
     }),
     (i, pool) => ({
       html: `Which formula is the ${hl(esc(lowerFirst(i.name)))} ion?`,
@@ -518,31 +588,35 @@ function ionTemplates(cfg) {
       answer: i.ion,
       fmt: "chem",
       explain: info(i),
+      why: picked,
     }),
+    // Asked by name: the formula would show the charge.
     (i) => ({
-      html: `What is the charge of ${hl(chem(i.ion))}?`,
+      html: `What is the charge of the ${hl(esc(lowerFirst(i.name)))} ion?`,
       plain: `Charge of ${i.ion}`,
       options: makeOptions(i.charge, CHARGES),
       answer: i.charge,
       fmt: "text",
-      explain: info(i),
+      explain: `${info(i)}${chargeReason(i)}`,
     }),
   ];
 }
 
 function reactionTemplates() {
   const types = Object.keys(REACTION_TYPES);
+  const lower = (t) => t.charAt(0).toLowerCase() + t.slice(1);
   return [
     (r) => ({
       html: `What type of reaction is ${hl(chem(r.equation))}?`,
       plain: `Type of ${r.equation}`,
-      options: makeOptions(r.type, types),
+      options: makeOptions(r.type, types.filter((t) => !r.also.includes(t))),
       answer: r.type,
       fmt: "text",
       explain: `${esc(r.type)}. ${chem(REACTION_TYPES[r.type])}`,
+      why: (t) => `${esc(t)} would be different: ${chem(lower(REACTION_TYPES[t]))}`,
     }),
     (r, pool) => {
-      const wrong = shuffle(pool.filter((x) => x.type !== r.type));
+      const wrong = shuffle(pool.filter((x) => x.type !== r.type && !x.also.includes(r.type)));
       const picked = [];
       for (const w of wrong) {
         if (!picked.some((p) => p.type === w.type)) picked.push(w);
@@ -556,6 +630,7 @@ function reactionTemplates() {
         answer: r.equation,
         fmt: "chem",
         explain: `${chem(r.equation)} is ${esc(r.type.toLowerCase())}. ${chem(REACTION_TYPES[r.type])}`,
+        why: (t) => `The one you picked is ${esc(REACTIONS.find((x) => x.equation === t).type.toLowerCase())}.`,
       };
     },
   ];
@@ -587,8 +662,13 @@ function balanceQuestion(eq) {
     }
     addIfWrong(c);
   }
-  const texts = wrong.slice(0, 3).map((c) => equationText(eq, c));
+  const chosen = wrong.slice(0, 3);
+  const texts = chosen.map((c) => equationText(eq, c));
   const answer = equationText(eq, eq.coefs);
+  const tally = (t) => {
+    const c = chosen[texts.indexOf(t)];
+    return { left: sideCounts(eq.left, c.slice(0, eq.left.length)), right: sideCounts(eq.right, c.slice(eq.left.length)) };
+  };
   const left = sideCounts(eq.left, eq.coefs.slice(0, eq.left.length));
   const right = sideCounts(eq.right, eq.coefs.slice(eq.left.length));
   return {
@@ -598,6 +678,14 @@ function balanceQuestion(eq) {
     answer,
     fmt: "chem",
     explain: `The balanced equation is ${chem(answer)}. Atoms on the left: ${esc(countsText(left))}. On the right: ${esc(countsText(right))}.`,
+    brief: `The balanced equation is ${chem(answer)}. Count the atoms in the one you picked:`,
+    tally,
+    // For the review list: name the elements that do not add up in the equation picked.
+    why: (t) => {
+      const { left: l, right: r } = tally(t);
+      const off = Object.keys(l).filter((k) => l[k] !== r[k]).map((k) => `${esc(k)} ${l[k]} against ${r[k]}`);
+      return `Its two sides do not match: ${off.join(", ")}.`;
+    },
   };
 }
 
@@ -767,7 +855,11 @@ const state = {
   advanceId: null,
   picked: -1,
   pausedAt: 0,
+  practice: false, // a round of missed questions: no timer, no saved score
+  heldAdvance: false, // the exit dialog opened while a right answer was moving on
 };
+
+const secondsEach = () => (state.practice ? 0 : DIFFICULTY[state.difficulty].time);
 
 function readDifficulty() {
   const checked = document.querySelector('input[name="difficulty"]:checked');
@@ -823,12 +915,15 @@ function clearTimers() {
   state.advanceId = null;
 }
 
-function startGame(game) {
+/** `questions` starts a practice round of just those; without it, a scored game. */
+function startGame(game, questions) {
   clearTimers();
-  const d = readDifficulty();
+  const d = questions ? state.difficulty : readDifficulty();
   state.game = game;
   state.difficulty = d;
-  state.questions = buildQuestions(game, d);
+  state.practice = Boolean(questions);
+  state.heldAdvance = false;
+  state.questions = questions || buildQuestions(game, d);
   state.i = 0;
   state.score = 0;
   state.streak = 0;
@@ -839,8 +934,9 @@ function startGame(game) {
 
   const total = state.questions.length;
   $("game-title").textContent = TITLES[game];
-  $("game-diff").textContent = DIFFICULTY[d].label;
+  $("game-diff").textContent = questions ? "Practice" : DIFFICULTY[d].label;
   $("score").textContent = "0";
+  showStreak();
   $("total-q").textContent = String(total);
   const bar = $("game-progress-bar");
   bar.setAttribute("aria-valuemax", String(total));
@@ -892,10 +988,68 @@ function renderQuestion() {
   state.qStart = performance.now();
   startTimer();
   grid.querySelector(".option-btn")?.focus({ preventScroll: true });
+  // The buttons take clicks and keys from the first frame.
+  enter(qEl, { y: 8, duration: 240 });
+  enter(grid.children, { y: 10, stagger: 36, duration: 280 });
+}
+
+function showStreak() {
+  $("streak-wrap").hidden = state.streak < 2;
+  roll($("streak"), String(state.streak));
+}
+
+/** Atoms on each side of an equation that does not balance, the mismatches marked. */
+function tallyTable({ left, right }) {
+  const table = document.createElement("table");
+  table.className = "tally";
+  table.innerHTML = `<thead><tr><th scope="col">Atoms</th><th scope="col">Left</th><th scope="col">Right</th></tr></thead><tbody></tbody>`;
+  const body = table.tBodies[0];
+  for (const k of Object.keys(left).sort()) {
+    const tr = body.insertRow();
+    tr.innerHTML = `<th scope="row">${esc(k)}</th><td>${left[k]}</td><td>${right[k]}</td>`;
+    tr.classList.toggle("off", left[k] !== right[k]);
+  }
+  return table;
+}
+
+/**
+ * A small periodic table with the element asked about filled in. If a different
+ * element was picked, the marker starts there and slides to the right place.
+ */
+function locator(el, picked) {
+  if (!el?.g) return null;
+  const S = 17;
+  const at = (e) => [(e.g - 1) * S + 1, (e.p - 1) * S + 1];
+  const cell = (cls, x, y) => `<rect class="${cls}" x="${x}" y="${y}" width="${S - 2}" height="${S - 2}" rx="2"/>`;
+  const text = (e) => `<text x="${at(e)[0] + S / 2 - 1}" y="${at(e)[1] + S / 2 + 3}">${e.sym}</text>`;
+  let svg = "";
+  for (let p = 1; p <= 7; p += 1) {
+    for (let g = 1; g <= 18; g += 1) {
+      if ((p === 1 && g > 1 && g < 18) || (p < 4 && g > 2 && g < 13)) continue;
+      svg += cell("cell", ...at({ g, p }));
+    }
+  }
+  const other = picked && picked.g && picked !== el ? picked : null;
+  const [x, y] = at(el);
+  const box = document.createElement("div");
+  box.className = "locator";
+  const label = `Periodic table: ${el.name.toLowerCase()} is in group ${el.g}, period ${el.p}.${other ? ` Your pick, ${other.name.toLowerCase()}, is in group ${other.g}, period ${other.p}.` : ""}`;
+  box.innerHTML = `<svg viewBox="0 0 ${18 * S} ${7 * S}" role="img" aria-label="${esc(label)}">${svg}${other ? cell("cell-picked", ...at(other)) + text(other) : ""}${cell("cell-right", x, y)}<g class="on">${text(el)}</g></svg>`;
+  if (other) {
+    const mark = box.querySelector(".cell-right");
+    const [x0, y0] = at(other);
+    requestAnimationFrame(() =>
+      tween(0, 1, (k) => {
+        mark.setAttribute("x", x0 + (x - x0) * k);
+        mark.setAttribute("y", y0 + (y - y0) * k);
+      }, { duration: 650 }),
+    );
+  }
+  return box;
 }
 
 function startTimer() {
-  const secs = DIFFICULTY[state.difficulty].time;
+  const secs = secondsEach();
   const timerEl = $("game-timer");
   const bar = $("timer-bar");
   window.clearInterval(state.timerId);
@@ -912,6 +1066,11 @@ function startTimer() {
 
 /** Stop the clock while the exit dialog is open, then give the time back. */
 function pauseTimer() {
+  if (state.advanceId !== null) {
+    window.clearTimeout(state.advanceId);
+    state.advanceId = null;
+    state.heldAdvance = true;
+  }
   if (state.timerId === null) return;
   window.clearInterval(state.timerId);
   state.timerId = null;
@@ -919,14 +1078,18 @@ function pauseTimer() {
 }
 
 function resumeTimer() {
+  if (state.heldAdvance) {
+    state.heldAdvance = false;
+    state.advanceId = window.setTimeout(next, 600);
+  }
   if (!state.pausedAt) return;
   state.deadline += performance.now() - state.pausedAt;
   state.pausedAt = 0;
-  if (!state.answered && DIFFICULTY[state.difficulty].time) runTimer();
+  if (!state.answered && secondsEach()) runTimer();
 }
 
 function runTimer() {
-  const secs = DIFFICULTY[state.difficulty].time;
+  const secs = secondsEach();
   const timerEl = $("game-timer");
   const bar = $("timer-bar");
   window.clearInterval(state.timerId);
@@ -964,10 +1127,13 @@ function answer(idx) {
         btn.classList.add("correct");
         mark.textContent = right ? "Correct" : "Right answer";
         btn.append(mark);
+        // The longer the streak, the bigger the splash.
+        if (right) burst(btn, { count: Math.min(8 + 2 * state.streak, 24) });
       } else if (i === idx) {
         btn.classList.add("incorrect");
         mark.textContent = "Your answer";
         btn.append(mark);
+        shake(btn);
       }
     });
 
@@ -988,10 +1154,20 @@ function answer(idx) {
     playSound("wrong");
   }
   const detail = document.createElement("span");
-  detail.innerHTML = q.explain;
+  const tally = !right && chosen !== null && q.tally ? tallyTable(q.tally(chosen)) : null;
+  detail.innerHTML = right ? q.explain : tally ? q.brief : `${pickedNote(q, chosen)}${q.explain}`;
   fb.append(verdict, detail);
+  if (tally) {
+    fb.append(tally);
+    enter(tally.tBodies[0].rows, { y: 6, stagger: 60, duration: 240 });
+  }
+  if (!right && q.el) {
+    const map = locator(q.el, chosen === null ? null : elementBy(chosen));
+    if (map) fb.append(map);
+  }
 
-  $("score").textContent = String(state.score);
+  roll($("score"), String(state.score));
+  showStreak();
   const done = state.i + 1;
   $("game-progress").style.width = `${(done / state.questions.length) * 100}%`;
   $("game-progress-bar").setAttribute("aria-valuenow", String(done));
@@ -1003,6 +1179,12 @@ function answer(idx) {
   $("next-btn").focus({ preventScroll: true });
   // A right answer moves on by itself; a wrong one waits so it can be read.
   if (right) state.advanceId = window.setTimeout(next, last ? 1000 : 1200);
+}
+
+/** What the wrong option really is, as HTML with a trailing space. */
+function pickedNote(q, chosen) {
+  const why = chosen !== null && q.why ? q.why(chosen) : "";
+  return why ? `${why} ` : "";
 }
 
 function next() {
@@ -1020,9 +1202,10 @@ function showResults() {
   const total = state.questions.length;
   const score = state.score;
   const pct = total ? Math.round((score / total) * 100) : 0;
-  const isBest = recordScore(state.game, state.difficulty, score, total);
+  const isBest = !state.practice && recordScore(state.game, state.difficulty, score, total);
+  // The results sit outside the game panel, so they cannot be seen in its fullscreen.
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 
-  $("final-score").textContent = `${score}/${total}`;
   $("correct-count").textContent = String(score);
   $("accuracy").textContent = `${pct}%`;
   $("best-streak").textContent = String(state.bestStreak);
@@ -1032,7 +1215,12 @@ function showResults() {
   $("new-high-score").textContent = `New best score for ${DIFFICULTY[state.difficulty].label.toLowerCase()}.`;
   $("results-title").textContent =
     pct >= 90 ? "Outstanding" : pct >= 70 ? "Well done" : pct >= 50 ? "Good effort" : "Keep practising";
-  $("results-message").textContent = `${TITLES[state.game]}, ${DIFFICULTY[state.difficulty].label.toLowerCase()}.`;
+  $("results-message").textContent = state.practice
+    ? `${TITLES[state.game]}, practice round. It does not change your saved scores.`
+    : `${TITLES[state.game]}, ${DIFFICULTY[state.difficulty].label.toLowerCase()}.`;
+  const missed = state.missed.length;
+  $("practice-btn").hidden = missed === 0;
+  $("practice-btn").textContent = `Practise the ${missed === 1 ? "one" : missed} you missed`;
 
   const review = $("review");
   const list = $("review-list");
@@ -1046,13 +1234,21 @@ function showResults() {
     const a = document.createElement("p");
     a.className = "review-a";
     const fmt = (v) => (q.fmt === "chem" ? chem(v) : esc(v));
-    a.innerHTML = `${chosen === null ? "You did not answer in time." : `You chose <strong>${fmt(chosen)}</strong>.`} ${q.explain}`;
+    const note = pickedNote(q, chosen);
+    // "You picked sulfur: S, ..." already says what was chosen.
+    const choice = chosen === null ? "You did not answer in time. " : note.startsWith("You picked") ? "" : `You chose <strong>${fmt(chosen)}</strong>. `;
+    a.innerHTML = `${choice}${note}${q.explain}`;
     li.append(qt, a);
     list.appendChild(li);
   }
   show("results");
   $("results-title").focus({ preventScroll: true });
   $("results-container").scrollIntoView({ block: "start", behavior: "auto" });
+  tween(0, score, (n) => ($("final-score").textContent = `${Math.round(n)}/${total}`), {
+    duration: 250 + 45 * score,
+    done: () => isBest && burst($("final-score"), { count: 30 }),
+  });
+  enter(list.children, { delay: 200, stagger: 50 });
 }
 
 function backToGames() {
@@ -1117,11 +1313,15 @@ function init() {
   $("keep-btn").addEventListener("click", () => $("exit-dialog").close());
   $("leave-btn").addEventListener("click", () => {
     state.pausedAt = 0;
+    state.heldAdvance = false;
     $("exit-dialog").close();
     backToGames();
   });
   $("next-btn").addEventListener("click", next);
   $("again-btn").addEventListener("click", () => startGame(state.game));
+  $("practice-btn").addEventListener("click", () =>
+    startGame(state.game, shuffle(state.missed.map(({ q }) => ({ ...q, options: shuffle(q.options) })))),
+  );
   $("more-btn").addEventListener("click", backToGames);
 
   const reset = $("reset-scores");
