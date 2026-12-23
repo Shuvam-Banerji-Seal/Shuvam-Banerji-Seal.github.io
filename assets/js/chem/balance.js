@@ -11,6 +11,7 @@
  * that may land on either side.
  */
 import { parseFormula, FormulaError, normalize, toHTML, toUnicode, toMhchem, molarMass, suggestCase } from "./formula.js";
+import { bySymbol } from "./elements.js";
 
 const ZERO = 0n;
 const ONE = 1n;
@@ -111,7 +112,7 @@ function toIntegers(vec) {
 
 // ---- Reading the equation ------------------------------------------------
 
-const ARROW = /\s*(?:<[-=]+>|[-=]+>|⇌|⇄|↔|→|⟶|⟹|=)\s*/;
+const ARROW = /\s*(?:<[-=]+>|[-=]+>|⇌|⇄|↔|→|⟶|⟹|=+)\s*/;
 const ARROW_G = new RegExp(ARROW.source, "g");
 const STATE_RE = /\s*\((aq|s|l|g|cr)\)\s*$/i;
 const ELECTRON_RE = /^e(?:\^-|-)?$/;
@@ -245,15 +246,19 @@ function buildMatrix(species) {
   return { rows, labels, elems, hasCharge };
 }
 
-function oneSidedMessage(matrixRows, labels) {
+function oneSidedMessage(matrixRows, labels, species) {
   const msgs = [];
   matrixRows.forEach((row, i) => {
     const nz = row.filter((x) => x !== 0);
-    if (nz.length && nz.every((x) => x > 0)) {
-      msgs.push(labels[i] === "charge" ? "The net charge is positive on the left and zero on the right." : `${labels[i]} appears only on the left side.`);
-    } else if (nz.length && nz.every((x) => x < 0)) {
-      msgs.push(labels[i] === "charge" ? "The net charge is only on the right side." : `${labels[i]} appears only on the right side.`);
-    }
+    if (!nz.length || !(nz.every((x) => x > 0) || nz.every((x) => x < 0))) return;
+    if (labels[i] === "charge") {
+      // Every charge pulls the same way, so say what each side carries.
+      const net = (side) => {
+        const q = species.filter((s) => s.side === side && s.charge !== 0);
+        return q.length ? (q[0].charge > 0 ? "positive" : "negative") : "zero";
+      };
+      msgs.push(`The net charge is ${net("L")} on the left and ${net("R")} on the right.`);
+    } else msgs.push(`${labels[i]} appears only on the ${nz[0] > 0 ? "left" : "right"} side.`);
   });
   return msgs;
 }
@@ -311,7 +316,15 @@ function chooseSolutions(basis, species) {
     if (ints) found.set(ints.join(","), ints);
   });
   const score = (v) => v.reduce((a, b) => a + Math.abs(b), 0);
-  return { solutions: [...found.values()].sort((a, b) => score(a) - score(b)).slice(0, 8) };
+  const all = [...found.values()].sort((a, b) => score(a) - score(b));
+  // When an oxidant turns hydrogen peroxide into oxygen, both atoms of each O2 come from one
+  // H2O2, so the two coefficients are equal. Show that form first when it exists.
+  const at = (side, h) => species.findIndex((s) => s.side === side && !s.charge && s.atoms.O === 2 && (s.atoms.H || 0) === h && Object.keys(s.atoms).length === (h ? 2 : 1));
+  const h2o2 = at("L", 2);
+  const o2 = at("R", 0);
+  const chemical = h2o2 >= 0 && o2 >= 0 ? all.findIndex((v) => v[h2o2] === v[o2]) : -1;
+  if (chemical >= 0) all.unshift(...all.splice(chemical, 1));
+  return { solutions: all.slice(0, 8), peroxide: chemical >= 0 };
 }
 
 function formatSide(items, key) {
@@ -320,7 +333,7 @@ function formatSide(items, key) {
     .map((it) => {
       const c = it.coef === 1 ? "" : String(it.coef);
       const state = it.sp.state ? (key === "html" ? `<span class="st">(${it.sp.state})</span>` : `(${it.sp.state})`) : "";
-      return (key === "html" ? (c ? `<span class="coef">${c}</span>` : "") : c) + it.sp[key] + state;
+      return (key === "html" ? (c ? `<span class="coef" data-i="${it.i}">${c}</span>` : "") : c) + it.sp[key] + state;
     });
 }
 
@@ -334,7 +347,7 @@ export function renderEquation(species, coefs, arrow = "→") {
       c = -c;
       side = side === "L" ? "R" : "L";
     }
-    if (c !== 0) sides[side].push({ sp, coef: c });
+    if (c !== 0) sides[side].push({ sp, coef: c, i });
   });
   const join = (arr, sep) => arr.join(sep);
   const make = (key, plus, arr_) => `${join(formatSide(sides.L, key), plus)} ${arr_} ${join(formatSide(sides.R, key), plus)}`;
@@ -377,7 +390,7 @@ export function balance(text, options = {}) {
   const base = { species, matrix: rows, labels, elems, hasCharge, rref: R, pivots, free, nullity: basis.length, notes, medium };
 
   if (basis.length === 0) {
-    const why = oneSidedMessage(rows, labels);
+    const why = oneSidedMessage(rows, labels, species);
     return {
       ...base, ok: false,
       error: why.length
@@ -391,7 +404,7 @@ export function balance(text, options = {}) {
     return { ...base, ok: false, error: `The species allow ${basis.length} independent reactions, which is too many to pick one. Split the equation into separate steps.` };
   }
   if (!pick.solutions.length) {
-    const why = oneSidedMessage(rows, labels);
+    const why = oneSidedMessage(rows, labels, species);
     const zero = basis.length === 1 ? species.filter((sp, i) => basis[0][i].isZero() && !sp.helper) : [];
     return {
       ...base, ok: false,
@@ -448,7 +461,7 @@ export function balance(text, options = {}) {
   }
 
   return {
-    ...base, ok: true, coefs, rendered, renderedAll, checks, mass: massSide, alreadyBalanced, alternatives,
+    ...base, ok: true, coefs, rendered, renderedAll, checks, mass: massSide, alreadyBalanced, alternatives, peroxide: !!pick.peroxide,
     arrow: parsed.arrows,
   };
 }
@@ -464,6 +477,112 @@ function renderSigned(species, ints) {
   });
   if (!sides.L.length || !sides.R.length) return null;
   return `${sides.L.join(" + ")} → ${sides.R.join(" + ")}`;
+}
+
+// ---- Suggestions -----------------------------------------------------------
+
+const SMALL = ["H2O", "O2", "CO2", "H2", "N2"];
+const IONIC = ["e-", "H+", "OH-"];
+
+function sidesOf(text) {
+  const src = String(text ?? "").trim();
+  const m = src.match(ARROW);
+  return m ? [src.slice(0, m.index).trim(), src.slice(m.index + m[0].length).trim()] : [src, ""];
+}
+
+/** One typed species split into its coefficient, formula and state. */
+function pieceParts(piece) {
+  const [, coef, rest] = piece.match(/^((?:\d+\/\d+|\d+(?:\.\d+)?)?\s*)(.*)$/);
+  const state = rest.match(STATE_RE)?.[0] || "";
+  return { coef, core: state ? rest.slice(0, -state.length) : rest, state };
+}
+
+function readable(core) {
+  if (ELECTRON_RE.test(normalize(core))) return true;
+  try {
+    parseFormula(core);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Small changes that turn an equation `balance` could not solve into one it
+ * can: right capitals, acidic or basic solution, or one common species that
+ * is missing. Each is checked by balancing it. Returns up to three
+ * { kind, eq, medium, add?, side? }.
+ */
+export function suggestFixes(text, medium = "neutral") {
+  const [left, right] = sidesOf(text);
+  if (!left && !right) return [];
+  const solves = (eq, med) => {
+    const r = balance(eq, { medium: med });
+    return r.ok ? r : null;
+  };
+
+  // Fuel and oxygen with no products typed: complete combustion.
+  if (left && !right) {
+    const { species, errors } = parseEquation(`${left} = H2O`);
+    const fuel = species.filter((s) => s.side === "L" && s.label !== "O2");
+    const burns =
+      !errors.length && species.some((s) => s.side === "L" && s.label === "O2") && fuel.length === 1 && !fuel[0].charge &&
+      fuel[0].atoms.C && fuel[0].atoms.H && Object.keys(fuel[0].atoms).every((k) => "CHO".includes(k));
+    const eq = `${left} = CO2 + H2O`;
+    return burns && solves(eq, "neutral") ? [{ kind: "combustion", eq, medium: "neutral" }] : [];
+  }
+  if (!left || !right || (text.match(ARROW_G) || []).length !== 1) return [];
+
+  const out = [];
+  const pieces = [left, right].map((s) => splitSpecies(s).map((raw) => ({ raw, ...pieceParts(raw) })));
+  const flat = pieces.flat();
+  const build = (cores) => {
+    let i = 0;
+    return pieces.map((side) => side.map((p) => p.coef + cores[i++] + p.state).join(" + ")).join(" = ");
+  };
+  const bad = flat.map((p) => !readable(p.core));
+
+  if (bad.some(Boolean)) {
+    // Wrong capitals: try each reading of the species that do not parse.
+    const options = flat.map((p, i) => (bad[i] ? suggestCase(p.core).slice(0, 4) : [p.core]));
+    if (options.some((o) => !o.length)) return [];
+    let combos = [[]];
+    for (const opts of options) combos = combos.flatMap((c) => opts.map((o) => [...c, o])).slice(0, 96);
+    const eqs = combos.map(build);
+    let good = eqs.filter((eq) => solves(eq, medium));
+    // "nano3" is sodium nitrate, not a nobelium compound.
+    const rare = (eq) => parseEquation(eq).species.some((s) => Object.keys(s.atoms).some((k) => bySymbol(k)?.radioactive));
+    if (good.some((eq) => !rare(eq))) good = good.filter((eq) => !rare(eq));
+    return (good.length ? good.slice(0, 3) : eqs.slice(0, 1)).map((eq) => ({ kind: "case", eq, medium }));
+  }
+
+  const parsed = parseEquation(text);
+  if (parsed.errors.length) return [];
+  const present = new Set(parsed.species.map((s) => s.label));
+  const charged = parsed.species.some((s) => s.charge !== 0);
+  if (charged && medium === "neutral") {
+    for (const med of ["acidic", "basic"]) if (solves(text, med)?.nullity === 1) out.push({ kind: "medium", eq: text, medium: med });
+  }
+  // One symbol read as two, such as Co for CO.
+  flat.forEach((p, i) => {
+    for (const alt of suggestCase(p.core)) {
+      if (alt === normalize(p.core) || out.length >= 3) continue;
+      const eq = build(flat.map((q, j) => (j === i ? alt : q.core)));
+      if (solves(eq, medium)?.nullity === 1) out.push({ kind: "case", eq, medium });
+    }
+  });
+  for (const add of out.length ? [] : [...SMALL, ...(charged && medium === "neutral" ? IONIC : [])]) {
+    if (present.has(add) || (medium !== "neutral" && add === "H2O")) continue; // the solution already adds water
+    for (const side of ["R", "L"]) {
+      const eq = side === "R" ? `${left} = ${right} + ${add}` : `${left} + ${add} = ${right}`;
+      if (solves(eq, medium)?.nullity === 1) out.push({ kind: "add", eq, medium, add, side });
+    }
+  }
+  if (!out.length && !present.has("CO2") && !present.has("H2O")) {
+    const eq = `${left} = ${right} + CO2 + H2O`;
+    if (solves(eq, medium)?.nullity === 1) out.push({ kind: "add", eq, medium, add: "CO2 + H2O", side: "R" });
+  }
+  return out.slice(0, 3);
 }
 
 /** Plain-language working for the "show the working" panel. */

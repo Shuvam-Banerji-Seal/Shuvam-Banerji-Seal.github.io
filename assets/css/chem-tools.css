@@ -37,6 +37,19 @@
   }
 }
 
+/* A panel that appears because of something the reader did is shown at once: the
+   site's reveal-on-scroll is for page sections, not for results. */
+html.fx-reveal-ready .ct-page .ct-panel.ct-result {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+.ct-example {
+  margin: 0 0 1rem;
+  color: var(--graphite);
+  font-size: 0.9375rem;
+}
+
 /* Headings inside a panel: body face, never display type (that is for h1). */
 .ct-page .ct-h {
   margin: 0 0 0.75rem;
@@ -325,6 +338,10 @@
   font-size: 0.9375rem;
   line-height: 1.45;
 }
+.ct-hint.ct-status {
+  min-height: 0;
+  font-size: 0.8125rem;
+}
 .ct-status[data-kind="error"] {
   color: var(--oxygen-text);
 }
@@ -450,6 +467,9 @@
   .ct-table td {
     padding: 0.5rem 0.4rem;
   }
+  .ct-table th[scope="row"] {
+    white-space: normal;
+  }
 }
 
 /* On a phone four tabs do not fit in one row, and a scrolling row hides the rest. Wrap them. */
@@ -464,6 +484,34 @@
   }
 }
 
+/* Fingers need more room than a pointer. */
+@media (max-width: 600px) {
+  .ct-chip,
+  .ct-btn--small,
+  .ct-seg button {
+    min-height: 40px;
+  }
+}
+
+/* A row of suggested fixes under an input */
+.ct-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.ct-fixes > span {
+  color: var(--graphite);
+  font-size: 0.9375rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) .ct-btn:active:not(:disabled),
+  html:not([data-motion="off"]) .ct-chip:active {
+    scale: 0.97;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .ct-toast {
     transition: none;

@@ -85,7 +85,7 @@ const ROWS = [
   ["Zr","Zirconium",91.224,"transition-metal",1.33,1855,4409,6.506,1789,"Zirconium is primarily used in nuclear reactors due to its low neutron capture."],
   ["Nb","Niobium",92.906,"transition-metal",1.6,2477,4744,8.57,1801,"Niobium is a soft, grey, ductile transition metal often found with tantalum."],
   ["Mo","Molybdenum",95.95,"transition-metal",2.16,2623,4639,10.22,1781,"Molybdenum is essential for the growth and development of most organisms."],
-  ["Tc","Technetium",98,"transition-metal",1.9,2157,4265,11.5,1937,"Technetium was the first artificially produced element and is radioactive."],
+  ["Tc","Technetium",97,"transition-metal",1.9,2157,4265,11.5,1937,"Technetium was the first artificially produced element and is radioactive."],
   ["Ru","Ruthenium",101.07,"transition-metal",2.2,2334,4150,12.37,1844,"Ruthenium is a rare transition metal belonging to the platinum group."],
   ["Rh","Rhodium",102.91,"transition-metal",2.28,1964,3695,12.41,1803,"Rhodium is the rarest and most valuable precious metal, used in catalytic converters."],
   ["Pd","Palladium",106.42,"transition-metal",2.2,1554.9,2963,12.02,1803,"Palladium is used in catalytic converters and electronics."],
@@ -116,7 +116,7 @@ const ROWS = [
   ["Lu","Lutetium",174.97,"lanthanide",1.27,1663,3402,9.84,1907,"Lutetium is the hardest and densest of the lanthanide series."],
   ["Hf","Hafnium",178.49,"transition-metal",1.3,2233,4603,13.31,1923,"Hafnium is used in nuclear control rods due to its neutron absorption."],
   ["Ta","Tantalum",180.95,"transition-metal",1.5,3017,5458,16.654,1802,"Tantalum is highly corrosion-resistant and used in electronic capacitors."],
-  ["W","Tungsten",183.84,"transition-metal",2.36,3422,5555,19.25,1783,"Tungsten has the highest melting point of all elements."],
+  ["W","Tungsten",183.84,"transition-metal",2.36,3422,5555,19.25,1783,"Tungsten has the highest melting point of all metals."],
   ["Re","Rhenium",186.21,"transition-metal",1.9,3186,5596,21.02,1925,"Rhenium is one of the rarest elements in Earth's crust."],
   ["Os","Osmium",190.23,"transition-metal",2.2,3033,5012,22.587,1803,"Osmium is the densest naturally occurring element."],
   ["Ir","Iridium",192.22,"transition-metal",2.2,2446,4428,22.42,1803,"Iridium is the most corrosion-resistant metal known."],
@@ -256,6 +256,23 @@ const RADIOACTIVE_NATURAL = new Set([
   "K40", "Rb87", "In115", "La138", "Sm147", "Lu176", "Re187", "Bi209", "Th232", "Pa231", "U234", "U235", "U238",
 ]);
 
+// Mass in u of the most abundant natural isotope of each element (NIST, Atomic
+// Weights and Isotopic Compositions, AME2012 masses). Used for exact masses.
+const EXACT_TEXT = `
+H=1.00782503,He=4.00260325,Li=7.01600344,Be=9.01218307,B=11.00930536,C=12,N=14.003074,O=15.99491462,
+F=18.99840316,Ne=19.99244018,Na=22.98976928,Mg=23.9850417,Al=26.98153853,Si=27.97692653,P=30.973762,
+S=31.97207117,Cl=34.96885268,Ar=39.96238312,K=38.96370649,Ca=39.96259086,Sc=44.95590828,Ti=47.94794198,
+V=50.94395704,Cr=51.94050623,Mn=54.93804391,Fe=55.93493633,Co=58.93319429,Ni=57.93534241,Cu=62.92959772,
+Zn=63.92914201,Ga=68.9255735,Ge=73.92117776,As=74.92159457,Se=79.9165218,Br=78.9183376,Kr=83.91149773,
+Rb=84.91178974,Sr=87.9056125,Y=88.9058403,Zr=89.9046977,Nb=92.906373,Mo=97.90540482,Ru=101.9043441,
+Rh=102.905498,Pd=105.9034804,Ag=106.9050916,Cd=113.90336509,In=114.90387878,Sn=119.90220163,Sb=120.903812,
+Te=129.90622275,I=126.9044719,Xe=131.90415509,Cs=132.90545196,Ba=137.905247,La=138.9063563,Ce=139.9054431,
+Pr=140.9076576,Nd=141.907729,Sm=151.9197397,Eu=152.921238,Gd=157.9241123,Tb=158.9253547,Dy=163.9291819,
+Ho=164.9303288,Er=165.9302995,Tm=168.9342179,Yb=173.9388664,Lu=174.9407752,Hf=179.946557,Ta=180.9479958,
+W=183.95093092,Re=186.9557501,Os=191.961477,Ir=192.9629216,Pt=194.9647917,Au=196.96656879,Hg=201.9706434,
+Tl=204.9744278,Pb=207.9766525,Bi=208.9803991,Th=232.0380558,Pa=231.0358842,U=238.0507884
+`;
+
 // Longest-lived known isotope for elements with no stable or primordial isotope
 // (half-life text only where it is well established).
 const LONGEST_LIVED = {
@@ -355,6 +372,7 @@ function parseIsotopes() {
 }
 
 const ISO = parseIsotopes();
+const EXACT = Object.fromEntries(EXACT_TEXT.replace(/\s+/g, "").split(",").map((p) => p.split("=")).map(([sym, m]) => [sym, +m]));
 
 function blockOf(z, group) {
   if (group === 1 || group === 2 || z === 2) return "s";
@@ -372,6 +390,7 @@ export const ELEMENTS = ROWS.map((r, i) => {
     radius: RADIUS[i] ?? null,
     ox: OX[symbol] || null,
     isotopes: ISO[symbol] || [],
+    exact: EXACT[symbol] ?? null,
     longestLived: LONGEST_LIVED[symbol] || null,
     subshells: subshells(z, symbol),
   };
@@ -401,8 +420,8 @@ export const bySymbol = (s) => BY_SYMBOL.get(s) || null;
 
 // Hydrogen isotopes written D and T in formulas.
 export const PSEUDO = {
-  D: { symbol: "D", name: "Deuterium", mass: 2.014102, z: 1 },
-  T: { symbol: "T", name: "Tritium", mass: 3.016049, z: 1 },
+  D: { symbol: "D", name: "Deuterium", mass: 2.014102, exact: 2.01410178, z: 1 },
+  T: { symbol: "T", name: "Tritium", mass: 3.016049, exact: 3.01604928, z: 1 },
 };
 
 /**
@@ -411,6 +430,8 @@ export const PSEUDO = {
  */
 export function stateAt(el, kelvin) {
   if (el.mp == null) return null;
+  // Helium has no melting point at 1 atm: it freezes only above about 25 atm.
+  if (el.symbol === "He") return kelvin < el.bp + 273.15 ? "liquid" : "gas";
   const tm = el.mp + 273.15;
   if (el.bp == null) return kelvin < tm ? "solid" : null;
   const tb = el.bp + 273.15;

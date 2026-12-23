@@ -158,27 +158,50 @@ export const SUBSTANCES = [
   { id: "hydrazine", label: "Hydrazine", kind: "weak-base", pKas: [8.07], z0: 1 },
 ];
 
-/** Buffer pairs: the acid form is the form with `k` protons lost. */
+/**
+ * Buffer pairs: the acid form is the form with `k` protons lost. weigh: the
+ * compounds that supply the two forms, as [name, formula], and the one to
+ * start from when the other form is made with NaOH (from the acid) or HCl
+ * (from the base). Carbonic acid has none: it is dissolved carbon dioxide.
+ */
 export const BUFFERS = [
-  { id: "acetate", label: "Acetic acid / acetate", acid: "CH₃COOH", base: "CH₃COO⁻", pKas: [4.76], z0: 0, k: 0 },
-  { id: "formate", label: "Formic acid / formate", acid: "HCOOH", base: "HCOO⁻", pKas: [3.75], z0: 0, k: 0 },
-  { id: "lactate", label: "Lactic acid / lactate", acid: "Lactic acid", base: "Lactate", pKas: [3.86], z0: 0, k: 0 },
-  { id: "citrate1", label: "Citrate, first pair (pKa 3.13)", acid: "H₃Cit", base: "H₂Cit⁻", pKas: [3.13, 4.76, 6.4], z0: 0, k: 0 },
-  { id: "citrate2", label: "Citrate, second pair (pKa 4.76)", acid: "H₂Cit⁻", base: "HCit²⁻", pKas: [3.13, 4.76, 6.4], z0: 0, k: 1 },
-  { id: "citrate3", label: "Citrate, third pair (pKa 6.40)", acid: "HCit²⁻", base: "Cit³⁻", pKas: [3.13, 4.76, 6.4], z0: 0, k: 2 },
+  { id: "acetate", label: "Acetic acid / acetate", acid: "CH₃COOH", base: "CH₃COO⁻", pKas: [4.76], z0: 0, k: 0,
+    weigh: { acid: ["Acetic acid", "CH3COOH"], base: ["Sodium acetate", "CH3COONa"], start: "acid" } },
+  { id: "formate", label: "Formic acid / formate", acid: "HCOOH", base: "HCOO⁻", pKas: [3.75], z0: 0, k: 0,
+    weigh: { acid: ["Formic acid", "HCOOH"], base: ["Sodium formate", "HCOONa"], start: "acid" } },
+  { id: "lactate", label: "Lactic acid / lactate", acid: "Lactic acid", base: "Lactate", pKas: [3.86], z0: 0, k: 0,
+    weigh: { acid: ["Lactic acid", "C3H6O3"], base: ["Sodium lactate", "NaC3H5O3"], start: "acid" } },
+  { id: "citrate1", label: "Citrate, first pair (pKa 3.13)", acid: "H₃Cit", base: "H₂Cit⁻", pKas: [3.13, 4.76, 6.4], z0: 0, k: 0,
+    weigh: { acid: ["Citric acid", "H3C6H5O7"], base: ["Monosodium citrate", "NaH2C6H5O7"], start: "acid" } },
+  { id: "citrate2", label: "Citrate, second pair (pKa 4.76)", acid: "H₂Cit⁻", base: "HCit²⁻", pKas: [3.13, 4.76, 6.4], z0: 0, k: 1,
+    weigh: { acid: ["Monosodium citrate", "NaH2C6H5O7"], base: ["Disodium citrate", "Na2HC6H5O7"], start: "acid" } },
+  { id: "citrate3", label: "Citrate, third pair (pKa 6.40)", acid: "HCit²⁻", base: "Cit³⁻", pKas: [3.13, 4.76, 6.4], z0: 0, k: 2,
+    weigh: { acid: ["Disodium citrate", "Na2HC6H5O7"], base: ["Trisodium citrate", "Na3C6H5O7"], start: "acid" } },
   { id: "carbonate1", label: "Carbonic acid / bicarbonate (pKa 6.35)", acid: "H₂CO₃", base: "HCO₃⁻", pKas: [6.35, 10.33], z0: 0, k: 0 },
-  { id: "carbonate2", label: "Bicarbonate / carbonate (pKa 10.33)", acid: "HCO₃⁻", base: "CO₃²⁻", pKas: [6.35, 10.33], z0: 0, k: 1 },
-  { id: "phosphate1", label: "Phosphoric acid / dihydrogen phosphate (pKa 2.15)", acid: "H₃PO₄", base: "H₂PO₄⁻", pKas: [2.15, 7.2, 12.35], z0: 0, k: 0 },
-  { id: "phosphate2", label: "Dihydrogen / hydrogen phosphate (pKa 7.20)", acid: "H₂PO₄⁻", base: "HPO₄²⁻", pKas: [2.15, 7.2, 12.35], z0: 0, k: 1 },
-  { id: "phosphate3", label: "Hydrogen phosphate / phosphate (pKa 12.35)", acid: "HPO₄²⁻", base: "PO₄³⁻", pKas: [2.15, 7.2, 12.35], z0: 0, k: 2 },
-  { id: "mes", label: "MES (pKa 6.15)", acid: "MES (acid form)", base: "MES (base form)", pKas: [6.15], z0: 0, k: 0 },
-  { id: "mops", label: "MOPS (pKa 7.20)", acid: "MOPS (acid form)", base: "MOPS (base form)", pKas: [7.2], z0: 0, k: 0 },
-  { id: "hepes", label: "HEPES (pKa 7.48)", acid: "HEPES (acid form)", base: "HEPES (base form)", pKas: [7.48], z0: 0, k: 0 },
-  { id: "tris", label: "Tris (pKa 8.07)", acid: "Tris-H⁺", base: "Tris", pKas: [8.07], z0: 1, k: 0 },
-  { id: "ammonium", label: "Ammonium / ammonia (pKa 9.25)", acid: "NH₄⁺", base: "NH₃", pKas: [9.25], z0: 1, k: 0 },
-  { id: "borate", label: "Boric acid / borate (pKa 9.24)", acid: "B(OH)₃", base: "B(OH)₄⁻", pKas: [9.24], z0: 0, k: 0 },
-  { id: "glycine1", label: "Glycine cation / zwitterion (pKa 2.34)", acid: "Gly-H⁺", base: "Gly (zwitterion)", pKas: [2.34, 9.6], z0: 1, k: 0 },
-  { id: "glycine2", label: "Glycine zwitterion / anion (pKa 9.60)", acid: "Gly (zwitterion)", base: "Gly⁻", pKas: [2.34, 9.6], z0: 1, k: 1 },
+  { id: "carbonate2", label: "Bicarbonate / carbonate (pKa 10.33)", acid: "HCO₃⁻", base: "CO₃²⁻", pKas: [6.35, 10.33], z0: 0, k: 1,
+    weigh: { acid: ["Sodium bicarbonate", "NaHCO3"], base: ["Sodium carbonate", "Na2CO3"], start: "acid" } },
+  { id: "phosphate1", label: "Phosphoric acid / dihydrogen phosphate (pKa 2.15)", acid: "H₃PO₄", base: "H₂PO₄⁻", pKas: [2.15, 7.2, 12.35], z0: 0, k: 0,
+    weigh: { acid: ["Phosphoric acid", "H3PO4"], base: ["Sodium dihydrogen phosphate", "NaH2PO4"], start: "acid" } },
+  { id: "phosphate2", label: "Dihydrogen / hydrogen phosphate (pKa 7.20)", acid: "H₂PO₄⁻", base: "HPO₄²⁻", pKas: [2.15, 7.2, 12.35], z0: 0, k: 1,
+    weigh: { acid: ["Sodium dihydrogen phosphate", "NaH2PO4"], base: ["Disodium hydrogen phosphate", "Na2HPO4"], start: "acid" } },
+  { id: "phosphate3", label: "Hydrogen phosphate / phosphate (pKa 12.35)", acid: "HPO₄²⁻", base: "PO₄³⁻", pKas: [2.15, 7.2, 12.35], z0: 0, k: 2,
+    weigh: { acid: ["Disodium hydrogen phosphate", "Na2HPO4"], base: ["Trisodium phosphate", "Na3PO4"], start: "acid" } },
+  { id: "mes", label: "MES (pKa 6.15)", acid: "MES (acid form)", base: "MES (base form)", pKas: [6.15], z0: 0, k: 0,
+    weigh: { acid: ["MES", "C6H13NO4S"], base: ["MES sodium salt", "C6H12NNaO4S"], start: "acid" } },
+  { id: "mops", label: "MOPS (pKa 7.20)", acid: "MOPS (acid form)", base: "MOPS (base form)", pKas: [7.2], z0: 0, k: 0,
+    weigh: { acid: ["MOPS", "C7H15NO4S"], base: ["MOPS sodium salt", "C7H14NNaO4S"], start: "acid" } },
+  { id: "hepes", label: "HEPES (pKa 7.48)", acid: "HEPES (acid form)", base: "HEPES (base form)", pKas: [7.48], z0: 0, k: 0,
+    weigh: { acid: ["HEPES", "C8H18N2O4S"], base: ["HEPES sodium salt", "C8H17N2NaO4S"], start: "acid" } },
+  { id: "tris", label: "Tris (pKa 8.07)", acid: "Tris-H⁺", base: "Tris", pKas: [8.07], z0: 1, k: 0,
+    weigh: { acid: ["Tris hydrochloride", "C4H12ClNO3"], base: ["Tris", "C4H11NO3"], start: "base" } },
+  { id: "ammonium", label: "Ammonium / ammonia (pKa 9.25)", acid: "NH₄⁺", base: "NH₃", pKas: [9.25], z0: 1, k: 0,
+    weigh: { acid: ["Ammonium chloride", "NH4Cl"], base: ["Ammonia", "NH3"], start: "acid" } },
+  { id: "borate", label: "Boric acid / borate (pKa 9.24)", acid: "B(OH)₃", base: "B(OH)₄⁻", pKas: [9.24], z0: 0, k: 0,
+    weigh: { acid: ["Boric acid", "H3BO3"], start: "acid" } },
+  { id: "glycine1", label: "Glycine cation / zwitterion (pKa 2.34)", acid: "Gly-H⁺", base: "Gly (zwitterion)", pKas: [2.34, 9.6], z0: 1, k: 0,
+    weigh: { acid: ["Glycine hydrochloride", "C2H6ClNO2"], base: ["Glycine", "C2H5NO2"], start: "base" } },
+  { id: "glycine2", label: "Glycine zwitterion / anion (pKa 9.60)", acid: "Gly (zwitterion)", base: "Gly⁻", pKas: [2.34, 9.6], z0: 1, k: 1,
+    weigh: { acid: ["Glycine", "C2H5NO2"], base: ["Sodium glycinate", "C2H4NNaO2"], start: "acid" } },
 ];
 
 /** Indicators: transition range in pH and the colour change. */

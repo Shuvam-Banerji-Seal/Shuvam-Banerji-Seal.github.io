@@ -130,6 +130,7 @@
         color: var(--graphite);
       }
       .mw-bar {
+        position: relative;
         display: flex;
         gap: 2px; /* data */
         height: 40px;
@@ -140,6 +141,7 @@
         align-items: center;
         justify-content: center;
         min-width: 4px;
+        height: 100%;
         overflow: hidden;
         border-radius: var(--r-s);
         font: 700 0.8125rem/1 var(--font-body);
@@ -179,6 +181,15 @@
         line-height: 1.5;
       }
       .mw-out b {
+        font-variant-numeric: tabular-nums;
+      }
+      .mw-ms {
+        margin-top: 1.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--rule);
+      }
+      .mw-ms dd {
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
       .mw-export {
@@ -303,8 +314,8 @@
         <div class="tool-header">
           <h1>Molecular weight calculator</h1>
           <p>
-            Molar mass and percent composition from a chemical formula. Brackets, hydrates and charges are
-            understood, and the result converts between mass, moles, molecules and solution strength.
+            Molar mass, percent composition and exact mass from a chemical formula. Brackets, hydrates and charges
+            are understood, and the result converts between mass, moles, molecules and solution strength.
           </p>
         </div>
 
@@ -345,7 +356,8 @@
             </div>
           </section>
 
-          <section class="panel ct-panel" id="result-card" style="display: none" aria-labelledby="result-formula">
+          <section class="panel ct-panel ct-result" id="result-card" style="display: none" aria-labelledby="result-formula">
+            <p class="ct-example" id="mw-example" hidden>Example: caffeine. Type your own formula above to replace it.</p>
             <div class="mw-result-head">
               <div>
                 <h2 class="mw-formula ct-formula" id="result-formula">-</h2>
@@ -368,7 +380,7 @@
             <div class="mw-tools">
               <div>
                 <h3 class="ct-h2">Mass, moles and molecules</h3>
-                <p class="ct-hint" style="margin: 0 0 0.75rem">Type in any one box and the others follow.</p>
+                <p class="ct-hint ct-status" id="conv-note" style="margin: 0 0 0.75rem" aria-live="polite">Type in any one box and the others follow.</p>
                 <div class="mw-conv">
                   <div class="ct-field">
                     <label class="ct-label" for="conv-mass">Mass</label>
@@ -433,6 +445,12 @@
               </div>
             </div>
 
+            <div class="mw-ms">
+              <h3 class="ct-h2">Mass spectrometry</h3>
+              <dl class="ct-kv" id="ms-list"></dl>
+              <p class="ct-hint" id="ms-note" style="max-width: 68ch"></p>
+            </div>
+
             <div class="mw-export">
               <div class="ct-actions">
                 <button type="button" class="ct-btn" id="copy-btn" title="Copy the formula and its molar mass">Copy result</button>
@@ -450,7 +468,7 @@
             </div>
           </section>
 
-          <section class="panel ct-panel" id="history-card" style="display: none" aria-labelledby="history-heading">
+          <section class="panel ct-panel ct-result" id="history-card" style="display: none" aria-labelledby="history-heading">
             <h2 class="ct-h" id="history-heading">Recent formulas</h2>
             <ul class="mw-history" id="history-list"></ul>
             <button type="button" class="ct-btn ct-btn--small" id="history-clear">Clear history</button>

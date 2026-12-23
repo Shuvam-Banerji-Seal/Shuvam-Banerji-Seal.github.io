@@ -208,6 +208,23 @@ export function molarMass(atoms) {
   return total;
 }
 
+export const ELECTRON_MASS = 0.00054857990907; // u, CODATA 2018
+
+/**
+ * Mass in u of the molecule made of the most abundant isotope of every
+ * element, for reading mass spectra. Null when an element has no natural
+ * isotopes or a count is not whole.
+ */
+export function exactMass(atoms) {
+  let total = 0;
+  for (const [sym, n] of Object.entries(atoms)) {
+    const m = (bySymbol(sym) || PSEUDO[sym])?.exact;
+    if (m == null || !Number.isInteger(n)) return null;
+    total += m * n;
+  }
+  return total;
+}
+
 /** Per-element rows: symbol, name, count, atomic weight, subtotal and mass percent. */
 export function breakdown(atoms) {
   const total = molarMass(atoms);

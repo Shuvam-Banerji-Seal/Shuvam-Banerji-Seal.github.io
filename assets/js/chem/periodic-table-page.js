@@ -1,8 +1,9 @@
 /**
  * periodic-table-page.js: behaviour of pages/tools/periodic-table.html.
  */
-import { ELEMENTS, CATEGORIES, LAYOUT, bySymbol, stateAt, valencePairs, configText, sup } from "./elements.js";
-import { $, $$, esc, readParams, writeParams, copyText, toast, refreshIcons } from "./ui.js";
+import { ELEMENTS, CATEGORIES, LAYOUT, bySymbol, findElement, stateAt, valencePairs, configText, sup } from "./elements.js";
+import { $, $$, esc, debounce, readParams, writeParams, copyText, toast, refreshIcons } from "./ui.js";
+import { draw as trace, enter, flip, moving, tween } from "../motion-kit.js";
 
 const MINUS = "−";
 const CAT = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
@@ -10,6 +11,7 @@ const BLOCK_HUE = { s: 25, p: 215, d: 98, f: 330 };
 const STATE_HUE = { solid: 250, liquid: 150, gas: 40 };
 const STATE_LABEL = { solid: "Solid", liquid: "Liquid", gas: "Gas" };
 const MAX_COMPARE = 4;
+const T_MAX = 5000;
 
 const num = (v, d = 2) => String(+v.toFixed(d)).replace("-", MINUS);
 
@@ -42,6 +44,7 @@ const el = {
   by: $("#color-by"),
   cat: $("#category-filter"),
   state: $("#state-filter"),
+  stateLabel: $("#state-label"),
   count: $("#pt-count"),
   legend: $("#pt-legend"),
   list: $("#element-list-view"),
@@ -82,6 +85,7 @@ function build() {
       b.dataset.z = z;
       b.style.gridRow = ri + 2;
       b.style.gridColumn = ci + 2;
+      b.style.setProperty("--c", ci); // for the recolouring, which sweeps along the periods
       b.tabIndex = -1;
       b.setAttribute("aria-pressed", "false");
       b.innerHTML = `<span class="n">${z}</span><span class="s">${e.symbol}</span><span class="v"></span>`;
@@ -93,7 +97,7 @@ function build() {
   const readout = document.createElement("div");
   readout.className = "pt-readout";
   readout.id = "pt-readout";
-  readout.setAttribute("aria-hidden", "true");
+  readout.innerHTML = `<div class="pt-readout-main" aria-hidden="true"></div><button type="button" class="ct-btn ct-btn--small" id="pt-open" hidden>Full details</button>`;
   frag.appendChild(readout);
   el.table.appendChild(frag);
 }
@@ -119,15 +123,32 @@ function stateOf(e) {
   return stateAt(e, S.T);
 }
 
+/** The state filter works at the chosen temperature while the table is coloured by state, else at 25 °C. */
+const filterT = () => (S.by === "state" ? S.T : 298.15);
+
+function matchesSearch(e, q) {
+  if (/^\d+$/.test(q)) return String(e.z) === q;
+  if (e.symbol.toLowerCase().startsWith(q) || e.name.toLowerCase().startsWith(q)) return true;
+  if (q.length < 2) return false;
+  // Inside a name, or from the start of a word in the category ("gas", "transition").
+  return `${e.name} ${e.aliases}`.toLowerCase().includes(q) || (" " + CAT[e.category].label.toLowerCase().replace("-", " ")).includes(" " + q.replace("-", " "));
+}
+
 function matches(e) {
-  if (S.q) {
-    const q = S.q.toLowerCase();
-    const hay = `${e.z} ${e.symbol} ${e.name} ${e.aliases} ${CAT[e.category].label}`.toLowerCase();
-    if (!(e.symbol.toLowerCase() === q || String(e.z) === q || hay.includes(q))) return false;
-  }
+  if (S.q && !matchesSearch(e, S.q.toLowerCase())) return false;
   if (S.cat && e.category !== S.cat) return false;
-  if (S.state && stateAt(e, 298.15) !== S.state) return false;
+  if (S.state && stateAt(e, filterT()) !== S.state) return false;
   return true;
+}
+
+/** The element a search most likely means: an exact symbol, name or number, then the start of a name. */
+function bestMatch() {
+  if (!S.q) return null;
+  const q = S.q.toLowerCase();
+  const exact = findElement(q);
+  if (exact && matches(exact)) return exact;
+  const list = ELEMENTS.filter(matches);
+  return list.find((e) => e.name.toLowerCase().startsWith(q)) || list[0] || null;
 }
 
 function tileValue(e) {
@@ -140,14 +161,12 @@ function tileValue(e) {
 
 function paint() {
   let shown = 0;
-  let first = null;
+  const states = { solid: 0, liquid: 0, gas: 0, unknown: 0 };
   for (const e of ELEMENTS) {
     const b = tiles.get(e.z);
     const ok = matches(e);
-    if (ok) {
-      shown++;
-      if (!first) first = e;
-    }
+    if (ok) shown++;
+    states[stateOf(e) || "unknown"]++;
     b.classList.toggle("dim", !ok);
     b.classList.toggle("cmp", S.cmp.includes(e.z));
     b.setAttribute("aria-pressed", String(S.sel === e.z));
@@ -176,9 +195,22 @@ function paint() {
     }
     b.setAttribute("aria-label", labelFor(e));
   }
-  el.count.textContent =
-    S.q || S.cat || S.state ? `${shown} of 118 elements match.${shown === 0 ? " Try a different search or clear a filter." : ""}` : "";
-  return first;
+  const text = [];
+  if (S.by === "state") text.push(`At ${S.T} K: ${states.solid} solid, ${states.liquid} liquid, ${states.gas} gas, ${states.unknown} not known.`);
+  if (S.q || S.cat || S.state) text.push(`${shown} of 118 elements match.${shown === 0 ? " Try a different search or clear a filter." : ""}`);
+  if (note) text.push(note);
+  el.count.textContent = text.join(" ");
+  el.stateLabel.textContent = S.by === "state" ? `State at ${S.T} K` : "State at 25 °C";
+}
+
+let note = ""; // what the last step in temperature did
+
+let recolourTimer = 0;
+/** Repaint in new colours, column by column, so the eye follows the trend across each period. */
+function recolour() {
+  el.table.classList.add("recolour");
+  clearTimeout(recolourTimer);
+  recolourTimer = setTimeout(() => el.table.classList.remove("recolour"), 900);
 }
 
 function labelFor(e) {
@@ -211,45 +243,114 @@ function renderLegend() {
       }),
     );
   } else if (by === "block") {
-    el.legend.innerHTML = `<div class="pt-legend-cats">${Object.entries(BLOCK_HUE)
+    el.legend.innerHTML = `<div class="pt-legend-cats pt-legend-key">${Object.entries(BLOCK_HUE)
       .map(([k, h]) => `<span class="ct-tag" style="display:inline-flex;gap:.5rem;align-items:center"><span class="pt-sw" style="--h:${h}"></span>${k} block</span>`)
       .join("")}</div>`;
   } else if (by === "state") {
-    el.legend.innerHTML = `<div class="pt-legend-cats">${Object.entries(STATE_HUE)
+    el.legend.innerHTML = `<div class="pt-legend-cats pt-legend-key">${Object.entries(STATE_HUE)
       .map(([k, h]) => `<span class="ct-tag" style="display:inline-flex;gap:.5rem;align-items:center"><span class="pt-sw" style="--h:${h}"></span>${STATE_LABEL[k]}</span>`)
       .join("")}<span class="ct-tag" style="display:inline-flex;gap:.5rem;align-items:center"><span class="pt-sw unknown"></span>Not known</span></div>
       <div class="pt-temp"><label for="temp-range" class="ct-label" style="margin:0">Temperature</label>
-      <input type="range" id="temp-range" min="0" max="5000" step="1" value="${S.T}" /><output id="temp-out" for="temp-range"></output></div>`;
+      <input type="range" id="temp-range" min="0" max="${T_MAX}" step="1" value="${S.T}" />
+      <span class="pt-temp-num"><input type="number" class="ct-input" id="temp-num" min="0" max="${T_MAX}" step="1" inputmode="numeric" aria-label="Temperature in kelvin" /> K</span>
+      <output id="temp-out" for="temp-range temp-num"></output>
+      <span class="ct-actions"><button type="button" class="ct-btn ct-btn--small" id="temp-down">Cool to the last change</button><button type="button" class="ct-btn ct-btn--small" id="temp-up">Heat to the next change</button></span></div>`;
     const range = $("#temp-range");
-    const out = $("#temp-out");
-    const setOut = () => (out.textContent = `${S.T} K (${num(S.T - 273.15, 0)} °C)`);
-    setOut();
-    range.addEventListener("input", () => {
-      S.T = +range.value;
-      setOut();
+    const box = $("#temp-num");
+    let stop = () => {};
+    const show = () => {
+      $("#temp-out").textContent = `${num(S.T - 273.15, 0)} °C`;
+      range.value = S.T;
+      if (document.activeElement !== box) box.value = S.T;
+      $("#temp-up").disabled = !nextChange(1);
+      $("#temp-down").disabled = !nextChange(-1);
+    };
+    const setT = (T, text = "") => {
+      const before = ELEMENTS.map(stateOf);
+      S.T = Math.round(Math.max(0, Math.min(T_MAX, T)));
+      note = text;
       paint();
+      show();
+      // The tiles that melted, boiled or froze pop in their new colour.
+      const changed = ELEMENTS.filter((e, i) => stateOf(e) !== before[i] && matches(e)).map((e) => tiles.get(e.z));
+      enter(changed, { y: 0, scale: 0.8, stagger: 0, duration: 340 });
       refreshReadout();
       renderListIfShown();
       writeState();
+    };
+    show();
+    range.addEventListener("input", () => {
+      stop();
+      setT(+range.value);
     });
+    box.addEventListener("input", () => {
+      const bad = box.value === "" || box.validity.badInput || +box.value < 0 || +box.value > T_MAX;
+      box.removeAttribute("aria-invalid");
+      if (bad) box.setAttribute("aria-invalid", "true");
+      else {
+        stop();
+        setT(+box.value);
+      }
+    });
+    box.addEventListener("blur", () => {
+      box.value = S.T;
+      box.removeAttribute("aria-invalid");
+    });
+    for (const [id, dir] of [["#temp-up", 1], ["#temp-down", -1]]) {
+      $(id).addEventListener("click", () => {
+        const c = nextChange(dir);
+        if (!c) return;
+        stop();
+        const from = S.T;
+        stop = tween(from, c.T, (T) => setT(T, T === c.T ? c.text : ""), { duration: 450 });
+      });
+    }
   } else {
     const P = PROPS[by];
     const { lo, hi } = propRange(by);
     const f = (v) => P.show(v) + (P.unit ? " " + P.unit : "");
-    el.legend.innerHTML = `<div class="pt-ramp"><span><b>${P.label}</b></span><span>${by === "year" ? "before " : ""}${f(lo)}</span><span class="pt-ramp-bar" role="img" aria-label="Colour scale from low to high"></span><span>${f(hi)}</span>${P.log ? "<span>(log scale)</span>" : ""}<span class="ct-tag">Dashed: no data</span></div>`;
+    el.legend.innerHTML = `<div class="pt-ramp"><span><b>${P.label}</b></span><span>${by === "year" ? "before " : ""}${f(lo)}</span><span class="pt-ramp-bar" role="img" aria-label="Colour scale from low to high"></span><span>${f(hi)}</span>${P.log ? "<span>(log scale)</span>" : ""}<span class="ct-tag">Outlined: no data</span></div>`;
   }
+}
+
+// ---- Temperature ------------------------------------------------------------------------------
+
+// Every melting, boiling and sublimation point up to the end of the slider, coldest first.
+const CHANGES = ELEMENTS.flatMap((e) => {
+  const out = [];
+  const add = (c, verbs) => c != null && c + 273.15 <= T_MAX && out.push({ e, K: c + 273.15, verbs });
+  if (e.symbol === "He") add(e.bp, ["boils", "condenses"]);
+  else if (e.bp != null && e.mp != null && e.bp < e.mp) add(e.bp, ["sublimes", "turns solid"]);
+  else {
+    add(e.mp, ["melts", "freezes"]);
+    if (e.mp != null) add(e.bp, ["boils", "condenses"]);
+  }
+  return out;
+}).sort((a, b) => a.K - b.K);
+
+/** The next change of state above (dir 1) or below (dir -1) the chosen temperature. */
+function nextChange(dir) {
+  // The slider works in whole kelvins: a change at 301.6 K shows from 302 K.
+  const at = (c) => Math.ceil(c.K);
+  const first = dir > 0 ? CHANGES.find((c) => at(c) > S.T) : CHANGES.findLast((c) => at(c) <= S.T);
+  if (!first) return null;
+  const same = CHANGES.filter((c) => at(c) === at(first));
+  const verb = (c) => c.verbs[dir > 0 ? 0 : 1];
+  return { T: dir > 0 ? at(first) : at(first) - 1, text: same.map((c) => `${c.e.name} ${verb(c)} at ${+c.K.toFixed(1)} K.`).join(" ") };
 }
 
 // ---- Readout ----------------------------------------------------------------------------------
 
 let hover = null;
+let found = null; // the best match while the reader is searching, until an element is chosen
 
 function refreshReadout() {
-  const box = $("#pt-readout");
+  const box = $("#pt-readout .pt-readout-main");
   if (!box) return;
-  const z = hover ?? S.sel;
+  const z = hover ?? found ?? S.sel;
+  $("#pt-open").hidden = !(found ?? S.sel);
   if (!z) {
-    box.innerHTML = `<div class="pt-readout-txt"><strong>Hover over an element</strong><p>Or move with the arrow keys. Click for the full details.</p></div>`;
+    box.innerHTML = `<div class="pt-readout-txt"><strong>Hover over an element</strong><p>Or move with the arrow keys. Click to select it.</p></div>`;
     return;
   }
   const e = ELEMENTS[z - 1];
@@ -305,7 +406,7 @@ function fillDetails(e) {
   set("detail-ie", e.ie == null ? '<span class="ct-muted">Not measured</span>' : `${e.ie} eV <span class="ct-muted ct-small">(${(e.ie * 96.485).toFixed(0)} kJ/mol)</span>`);
   set("detail-radius", e.radius == null ? '<span class="ct-muted">Not available</span>' : `${e.radius} pm`);
   set("detail-ox", e.ox ? esc(e.ox) : '<span class="ct-muted">Not established</span>');
-  set("detail-mp", e.mp == null ? '<span class="ct-muted">Not known</span>' : `${num(e.mp)} °C <span class="ct-muted ct-small">(${kelvin(e.mp)})</span>`);
+  set("detail-mp", e.mp == null ? '<span class="ct-muted">Not known</span>' : `${num(e.mp)} °C <span class="ct-muted ct-small">(${kelvin(e.mp)}${e.symbol === "He" ? ", under pressure" : ""})</span>`);
   set("detail-bp", e.bp == null ? '<span class="ct-muted">Not known</span>' : `${num(e.bp)} °C <span class="ct-muted ct-small">(${kelvin(e.bp)})</span>`);
   set(
     "detail-density",
@@ -323,7 +424,8 @@ function fillDetails(e) {
       const cells = Array.from({ length: boxes }, (_, i) => {
         const up = i < count ? 1 : 0;
         const down = count - boxes - i > 0 ? 1 : 0;
-        return `<span class="pt-orb" aria-hidden="true">${up ? "↑" : ""}${down ? "↓" : ""}</span>`;
+        // Hund's rule: one electron in every box first, then the pairs.
+        return `<span class="pt-orb" aria-hidden="true">${up ? `<i data-n="${i}">↑</i>` : ""}${down ? `<i data-n="${boxes + i}">↓</i>` : ""}</span>`;
       }).join("");
       return `<div class="pt-orb-group"><div class="pt-orb-boxes" role="img" aria-label="${name}, ${count} electron${count > 1 ? "s" : ""}">${cells}</div><span>${name}${sup(count)}</span></div>`;
     })
@@ -356,23 +458,49 @@ function fillDetails(e) {
   $("#detail-next").disabled = e.z === 118;
 }
 
+/** Electrons fill the orbitals in order, and the isotope bars grow to their share. */
+function playDetails() {
+  const groups = $$("#detail-orbitals .pt-orb-group");
+  const order = groups.flatMap((g) => $$("i", g).sort((a, b) => a.dataset.n - b.dataset.n));
+  enter(order, { y: -8, stagger: 28, max: 40, duration: 220 });
+  $$("#detail-isotopes .pt-iso-bar span").forEach((bar) => {
+    const w = parseFloat(bar.style.width);
+    tween(0, w, (v) => (bar.style.width = `${v}%`), { duration: 520 });
+  });
+}
+
+const smooth = () => (moving() ? "smooth" : "auto");
+function openDetails() {
+  $("#element-details").scrollIntoView({ behavior: smooth(), block: "start" });
+  $("#detail-name").focus({ preventScroll: true });
+}
+
 function select(z, { focus = false, scroll = false } = {}) {
+  const changed = S.sel !== z;
   S.sel = z;
+  found = null;
   const e = ELEMENTS[z - 1];
   fillDetails(e);
   $("#element-details").hidden = false;
+  if (changed) playDetails();
   // Roving tabindex follows the selection.
   tiles.forEach((b) => (b.tabIndex = -1));
   tiles.get(z).tabIndex = 0;
   if (focus) tiles.get(z).focus({ preventScroll: true });
   paint();
-  refreshReadout();
+  // The tile's symbol travels to the readout above the table.
+  const tile = tiles.get(z);
+  let after = false;
+  if (changed && S.view === "table") {
+    flip(() => [after ? $("#pt-readout .pt-readout-sym") : tile].filter(Boolean), () => {
+      refreshReadout();
+      after = true;
+    }, { key: () => z, duration: 420 });
+  } else refreshReadout();
   renderTrend();
   renderListIfShown();
   writeState();
-  if (scroll && window.matchMedia("(max-width: 900px)").matches) {
-    $("#element-details").scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  if (scroll && window.matchMedia("(max-width: 900px)").matches) $("#element-details").scrollIntoView({ behavior: smooth(), block: "start" });
 }
 
 // ---- Compare ----------------------------------------------------------------------------------
@@ -383,7 +511,10 @@ function toggleCompare(z) {
   else if (S.cmp.length >= MAX_COMPARE) {
     toast(`Compare up to ${MAX_COMPARE} elements. Remove one first.`, "error");
     return;
-  } else S.cmp.push(z);
+  } else {
+    S.cmp.push(z);
+    toast(`${ELEMENTS[z - 1].name} added to the comparison, at the end of the page (${S.cmp.length} of ${MAX_COMPARE}).`);
+  }
   paint();
   if (S.sel) fillDetails(ELEMENTS[S.sel - 1]);
   renderCompare();
@@ -465,17 +596,22 @@ function niceTicks(lo, hi, n = 5) {
   return out;
 }
 
+let trendWidth = 0;
+let trendWas = null; // { by, at: element -> height in the plot, 0 to 1 } of the chart on screen
+
 function renderTrend() {
   const card = el.trend;
   const P = PROPS[S.by];
   if (!P || S.by === "year") {
     card.hidden = true;
+    trendWas = null;
     return;
   }
   card.hidden = false;
   $("#trend-heading").textContent = `${P.label} by atomic number`;
-  $("#trend-sub").textContent = `Each dot is an element. Lines join the elements of one period, so the repeating pattern shows. Hover a dot to read it, or click to open that element.`;
+  $("#trend-sub").textContent = `Each dot is an element. Lines join the elements of one period, so the repeating pattern shows. Point at the chart to read the nearest element, and click to select it.`;
   const host = $("#trend-chart");
+  trendWidth = host.clientWidth; // drawn at this width, so the resize watcher need not redraw it
   const W = Math.max(280, host.clientWidth || 700);
   const H = W < 520 ? 260 : 340;
   const m = { l: 56, r: 14, t: 14, b: 40 };
@@ -505,7 +641,7 @@ function renderTrend() {
     if (f(t) < flo - 1e-9 || f(t) > fhi + 1e-9) continue;
     s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${yfmt(t)}</text>`;
   }
-  for (const z of [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 118]) s += `<text x="${X(z)}" y="${H - m.b + 18}" text-anchor="middle">${z}</text>`;
+  for (const z of W < 520 ? [1, 20, 40, 60, 80, 100, 118] : [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 118]) s += `<text x="${X(z)}" y="${H - m.b + 18}" text-anchor="middle">${z}</text>`;
   s += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${m.t + ih}" y2="${m.t + ih}"/><line class="axis" x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${m.t + ih}"/>`;
   s += `<text x="${m.l + iw / 2}" y="${H - 4}" text-anchor="middle">Atomic number</text>`;
   s += `<text transform="translate(12 ${m.t + ih / 2}) rotate(-90)" text-anchor="middle">${esc(P.label + (P.unit ? " (" + P.unit + ")" : ""))}</text>`;
@@ -513,7 +649,7 @@ function renderTrend() {
   for (const p of pts) (byPeriod[p.e.period] ||= []).push(p);
   for (const list of Object.values(byPeriod)) {
     const d = list.map((p, i) => `${i ? "L" : "M"}${X(p.e.z).toFixed(1)} ${Y(p.v).toFixed(1)}`).join("");
-    s += `<path class="seg" d="${d}"/>`;
+    s += `<path class="seg" data-z="${list.map((p) => p.e.z).join()}" d="${d}"/>`;
   }
   for (const p of pts) {
     const isSel = p.e.z === S.sel;
@@ -521,25 +657,57 @@ function renderTrend() {
   }
   const sp = pts.find((p) => p.e.z === S.sel);
   if (sp) s += `<circle class="sel" data-z="${sp.e.z}" cx="${X(sp.e.z).toFixed(1)}" cy="${Y(sp.v).toFixed(1)}" r="6"/><text x="${Math.min(X(sp.e.z) + 9, W - 30)}" y="${Y(sp.v) - 9}" style="fill: var(--ink); font-weight: 600">${sp.e.symbol}</text>`;
-  s += `</svg><div class="pt-tip" hidden></div>`;
+  s += `<circle class="near" r="7" visibility="hidden"/><rect class="hit" x="${m.l - 6}" y="${m.t}" width="${iw + 12}" height="${ih}" fill="transparent"/></svg><div class="pt-tip" hidden></div>`;
   host.innerHTML = s;
+
+  // The dots are too close together to aim at, so the nearest one along the axis answers.
   const tip = host.querySelector(".pt-tip");
-  $$("circle[data-z]", host).forEach((c) => {
-    const e = ELEMENTS[+c.dataset.z - 1];
-    const v = P.get(e);
-    c.addEventListener("pointerenter", () => {
-      tip.innerHTML = `${e.symbol} ${esc(e.name)}: ${P.show(v)}${P.unit ? " " + P.unit : ""}`;
-      tip.hidden = false;
-      const cx = +c.getAttribute("cx");
-      tip.style.left = `${cx > W / 2 ? cx - tip.offsetWidth - 10 : cx + 10}px`;
-      tip.style.top = `${+c.getAttribute("cy") - 12}px`;
-    });
-    c.addEventListener("pointerleave", () => (tip.hidden = true));
-    c.addEventListener("click", () => select(e.z));
+  const ring = host.querySelector(".near");
+  const hit = host.querySelector(".hit");
+  const nearest = (ev) => {
+    const box = host.querySelector("svg").getBoundingClientRect();
+    const z = 1 + (((ev.clientX - box.left) / box.width) * W - m.l) / (iw / 117);
+    return pts.reduce((a, b) => (Math.abs(b.e.z - z) < Math.abs(a.e.z - z) ? b : a));
+  };
+  const point = (ev) => {
+    const { e, v } = nearest(ev);
+    tip.innerHTML = `${e.symbol} ${esc(e.name)}: ${P.show(v)}${P.unit ? " " + P.unit : ""}`;
+    tip.hidden = false;
+    const cx = X(e.z);
+    ring.setAttribute("cx", cx);
+    ring.setAttribute("cy", Y(v));
+    ring.setAttribute("visibility", "visible");
+    tip.style.left = `${cx > W / 2 ? cx - tip.offsetWidth - 12 : cx + 12}px`;
+    tip.style.top = `${Y(v) - 12}px`;
+  };
+  hit.addEventListener("pointermove", point);
+  hit.addEventListener("pointerdown", point);
+  hit.addEventListener("pointerleave", () => {
+    tip.hidden = true;
+    ring.setAttribute("visibility", "hidden");
   });
+  hit.addEventListener("click", (ev) => select(nearest(ev).e.z));
+
+  // Another property: every dot moves to its new height. A first chart is traced.
+  const at = new Map(pts.map((p) => [p.e.z, (f(p.v) - flo) / (fhi - flo)]));
+  const was = trendWas;
+  trendWas = { by: S.by, at };
+  if (was?.by === S.by) return;
+  const dots = $$("circle[data-z]", host);
+  const segs = $$("path.seg", host);
+  if (!was) {
+    trace(segs, { duration: 700, stagger: 60 });
+    enter(dots, { y: 0, scale: 0.2, stagger: 7, max: 118, duration: 260 });
+    return;
+  }
+  const y = (z, t) => (m.t + (1 - ((was.at.get(z) ?? 0) + (at.get(z) - (was.at.get(z) ?? 0)) * t)) * ih).toFixed(1);
+  const lines = segs.map((p) => p.dataset.z.split(",").map(Number));
+  tween(0, 1, (t) => {
+    for (const c of dots) c.setAttribute("cy", y(+c.dataset.z, t));
+    segs.forEach((p, k) => p.setAttribute("d", lines[k].map((z, i) => `${i ? "L" : "M"}${X(z).toFixed(1)} ${y(z, t)}`).join("")));
+  }, { duration: 650 });
 }
 
-let trendWidth = 0;
 if (typeof ResizeObserver !== "undefined") {
   new ResizeObserver(() => {
     const w = $("#trend-chart").clientWidth;
@@ -559,14 +727,15 @@ function listColumns() {
     { key: "name", label: "Name", get: (e) => e.name, show: (e) => e.name, button: true },
     { key: "mass", label: "Atomic mass (u)", num: true, get: (e) => e.mass, show: (e) => e.mass },
     { key: "category", label: "Category", get: (e) => CAT[e.category].label, show: (e) => CAT[e.category].label },
-    { key: "group", label: "Group", num: true, get: (e) => e.group ?? 99, show: (e) => e.group ?? "–" },
+    { key: "group", label: "Group", num: true, get: (e) => e.group, show: (e) => e.group ?? "–" },
     { key: "period", label: "Period", num: true, get: (e) => e.period, show: (e) => e.period },
   ];
+  // The property the table is coloured by comes right after the name, so a phone shows it.
   if (PROPS[S.by] && S.by !== "mass") {
     const P = PROPS[S.by];
-    cols.push({ key: S.by, label: `${P.label}${P.unit ? " (" + P.unit + ")" : ""}`, num: true, get: (e) => P.get(e) ?? -Infinity, show: (e) => (P.get(e) == null ? "–" : P.show(P.get(e))) });
+    cols.splice(3, 0, { key: S.by, label: `${P.label}${P.unit ? " (" + P.unit + ")" : ""}`, num: true, get: (e) => P.get(e), show: (e) => (P.get(e) == null ? "–" : P.show(P.get(e))) });
   }
-  if (S.by === "state") cols.push({ key: "state", label: `State at ${S.T} K`, get: (e) => stateOf(e) || "", show: (e) => (stateOf(e) ? STATE_LABEL[stateOf(e)] : "–") });
+  if (S.by === "state") cols.splice(3, 0, { key: "state", label: `State at ${S.T} K`, get: (e) => stateOf(e), show: (e) => (stateOf(e) ? STATE_LABEL[stateOf(e)] : "–") });
   return cols;
 }
 
@@ -579,6 +748,7 @@ function renderList() {
   const rows = ELEMENTS.filter((e) => !filtering || matches(e)).sort((a, b) => {
     const x = col.get(a);
     const y = col.get(b);
+    if (x == null || y == null) return (x == null) - (y == null) || a.z - b.z; // unknown values stay last
     const c = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
     return (c || a.z - b.z) * S.sort.dir;
   });
@@ -595,14 +765,18 @@ function renderList() {
   $$("button[data-sort]", el.list).forEach((b) =>
     b.addEventListener("click", () => {
       S.sort = { key: b.dataset.sort, dir: S.sort.key === b.dataset.sort ? -S.sort.dir : 1 };
-      renderList();
+      flip(() => $$("tbody tr", el.list), renderList, { key: (tr) => tr.dataset.z });
+      $(`button[data-sort="${b.dataset.sort}"]`, el.list).focus({ preventScroll: true });
     }),
   );
   $$("button[data-open]", el.list).forEach((b) => b.addEventListener("click", () => select(+b.dataset.open, { scroll: true })));
 }
 
 function renderListIfShown() {
-  if (S.view === "list") renderList();
+  if (S.view !== "list") return;
+  const open = el.list.contains(document.activeElement) ? document.activeElement.dataset.open : null;
+  renderList();
+  if (open) $(`button[data-open="${open}"]`, el.list)?.focus({ preventScroll: true });
 }
 
 function setView(v) {
@@ -617,7 +791,9 @@ function setView(v) {
 
 // ---- State, URL, wiring ---------------------------------------------------------------------------------
 
-function writeState() {
+// Dragging a slider would write the address on every step, and browsers limit how often that may happen.
+const writeState = debounce(() => saveState(), 200);
+function saveState() {
   writeParams({
     el: S.sel ? ELEMENTS[S.sel - 1].symbol : "",
     cmp: S.cmp.map((z) => ELEMENTS[z - 1].symbol).join(","),
@@ -632,6 +808,7 @@ function writeState() {
 }
 
 function sync() {
+  note = "";
   renderLegend();
   paint();
   refreshReadout();
@@ -642,6 +819,7 @@ function sync() {
 
 el.by.addEventListener("change", () => {
   S.by = el.by.value;
+  recolour();
   sync();
 });
 el.cat.addEventListener("change", () => {
@@ -654,18 +832,22 @@ el.state.addEventListener("change", () => {
 });
 el.search.addEventListener("input", () => {
   S.q = el.search.value.trim();
+  found = bestMatch()?.z ?? null;
   paint();
+  refreshReadout();
   renderListIfShown();
   writeState();
 });
 el.search.addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
-    const first = ELEMENTS.find(matches);
-    if (first && S.q) select(first.z, { focus: true, scroll: true });
+    const best = bestMatch();
+    if (best) select(best.z, { focus: S.view === "table", scroll: true });
   } else if (e.key === "Escape" && el.search.value) {
     el.search.value = "";
     S.q = "";
+    found = null;
     paint();
+    refreshReadout();
     renderListIfShown();
     writeState();
   }
@@ -674,6 +856,11 @@ $("#view-table").addEventListener("click", () => setView("table"));
 $("#view-list").addEventListener("click", () => setView("list"));
 
 el.table.addEventListener("click", (ev) => {
+  if (ev.target.closest("#pt-open")) {
+    if (found) select(found);
+    openDetails();
+    return;
+  }
   const b = ev.target.closest("button.element");
   if (!b) return;
   const z = +b.dataset.z;
@@ -681,7 +868,12 @@ el.table.addEventListener("click", (ev) => {
     toggleCompare(z);
     return;
   }
-  select(z, { scroll: true });
+  if (z === S.sel) openDetails(); // a second click asks for more
+  else select(z, { scroll: true });
+});
+$("#detail-back").addEventListener("click", () => {
+  $("#table-heading").closest("section").scrollIntoView({ behavior: smooth(), block: "start" });
+  (S.view === "table" ? tiles.get(S.sel) : $(`button[data-open="${S.sel}"]`, el.list))?.focus({ preventScroll: true });
 });
 el.table.addEventListener("pointerover", (ev) => {
   const b = ev.target.closest("button.element");
@@ -738,8 +930,8 @@ $("#detail-prev").addEventListener("click", () => S.sel > 1 && select(S.sel - 1)
 $("#detail-next").addEventListener("click", () => S.sel < 118 && select(S.sel + 1));
 $("#detail-compare").addEventListener("click", () => S.sel && toggleCompare(S.sel));
 $("#detail-link").addEventListener("click", () => {
-  const url = new URL(location.href);
-  copyText(url.toString(), "Copied the link");
+  saveState();
+  copyText(location.href, "Copied the link");
 });
 
 // ---- Start ---------------------------------------------------------------------------------------------
@@ -750,7 +942,7 @@ function restore() {
   if (p.cat && (CAT[p.cat] || p.cat === "")) S.cat = p.cat;
   if (["solid", "liquid", "gas"].includes(p.state)) S.state = p.state;
   if (p.q) S.q = p.q;
-  if (p.T && +p.T >= 0 && +p.T <= 5000) S.T = Math.round(+p.T);
+  if (p.T && +p.T >= 0 && +p.T <= T_MAX) S.T = Math.round(+p.T);
   const toZ = (sym) => bySymbol(sym)?.z ?? null;
   S.cmp = (p.cmp || "").split(",").map(toZ).filter(Boolean).slice(0, MAX_COMPARE);
   const selZ = p.el ? toZ(p.el) || (/^\d+$/.test(p.el) && +p.el >= 1 && +p.el <= 118 ? +p.el : null) : null;
@@ -759,6 +951,7 @@ function restore() {
   el.cat.value = S.cat;
   el.state.value = S.state;
   el.search.value = S.q;
+  if (!selZ) found = bestMatch()?.z ?? null;
   renderLegend();
   paint();
   refreshReadout();

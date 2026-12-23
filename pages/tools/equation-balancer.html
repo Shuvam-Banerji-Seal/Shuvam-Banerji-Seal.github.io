@@ -186,13 +186,37 @@
         color: var(--oxygen-text);
         font-weight: 600;
       }
+      .eb-stoich td .eb-yield {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      /* Atoms on each side: two bars that meet in the middle, the same length when the element balances. */
+      .eb-pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2px;
+        min-width: 9rem;
+        height: 10px;
+      }
+      .eb-pair span {
+        width: calc(var(--w, 0) * 100%);
+        border-radius: 2px;
+        background: var(--nitrogen);
+      }
+      .eb-pair span:first-child {
+        justify-self: end;
+      }
+      #verification-table td.eb-bars {
+        width: 45%;
+        vertical-align: middle;
+      }
       .eb-stoich th[scope="row"] {
         position: sticky;
         left: 0;
         background: var(--surface);
       }
       .eb-stoich input {
-        width: 7.5rem;
+        width: 8.5rem;
         min-height: 36px;
         padding: 0.25rem 0.5rem;
         font-family: var(--font-mono);
@@ -240,7 +264,17 @@
           padding: 1rem;
         }
         .eb-stoich input {
-          width: 7.5rem;
+          width: 8.5rem;
+          min-height: 40px;
+        }
+        #verification-table .eb-bars {
+          display: none;
+        }
+        .eb-forms button {
+          min-height: 44px;
+        }
+        details.eb-working > summary {
+          padding: 0.625rem 0;
         }
         /* Six columns push the grams box off a phone screen: show each species as a small card. */
         .eb-stoich .ct-table,
@@ -338,6 +372,7 @@
               </div>
             </div>
             <div class="ct-status" id="eq-status" role="status" aria-live="polite"></div>
+            <div class="ct-fixes" id="eq-fixes" aria-live="polite" hidden></div>
 
             <div class="eb-examples">
               <span class="ct-label" id="examples-label">Examples</span>
@@ -354,8 +389,9 @@
             </div>
           </section>
 
-          <section class="panel ct-panel" id="result-card" style="display: none" aria-labelledby="result-heading">
+          <section class="panel ct-panel ct-result" id="result-card" style="display: none" aria-labelledby="result-heading">
             <h2 class="ct-h" id="result-heading">Balanced equation</h2>
+            <p class="ct-example" id="eq-example" hidden>Example: burning propane. Type your own equation above to replace it.</p>
             <div class="balanced-equation eb-eq ct-formula" id="balanced-equation"></div>
             <ul class="eb-notes" id="eq-notes"></ul>
             <div class="ct-actions">
@@ -373,6 +409,7 @@
               <h3 class="ct-h2">Limiting reagent and yield</h3>
               <p class="ct-hint" style="margin: 0 0 0.75rem">
                 Enter how much of each reactant you have, in grams. Leave a reactant empty to treat it as in excess.
+                After the experiment, enter the mass of product you obtained to get the percent yield.
               </p>
               <div class="ct-table-wrap eb-stoich" id="stoich-table" tabindex="0" role="region" aria-label="Reagent amounts table"></div>
               <p class="ct-status" id="stoich-note" aria-live="polite"></p>
@@ -398,6 +435,11 @@
                 change. Some equations allow more than one balanced form, for example when a species such as H<sub>2</sub>O<sub>2</sub>
                 can be both oxidised and reduced. The tool then lists the forms; the one that matches the chemistry is your
                 choice.
+              </p>
+              <p>
+                When an equation cannot be balanced as written, the tool looks for a small change that fixes it: capital
+                letters, an acidic or basic solution, or one common species that is missing, such as water or oxygen. It
+                offers only changes that it has checked by balancing them.
               </p>
             </div>
           </section>

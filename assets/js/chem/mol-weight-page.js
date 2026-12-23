@@ -3,14 +3,16 @@
  */
 import {
   parseFormula, FormulaError, molarMass, breakdown, hillHTML, hillFormula, empiricalAtoms,
-  toHTML, toMhchem, toUnicode, suggestCase,
+  toHTML, toMhchem, toUnicode, suggestCase, exactMass, ELECTRON_MASS,
 } from "./formula.js";
 import { bySymbol, CATEGORIES } from "./elements.js";
-import { $, esc, sci, debounce, readStore, writeStore, readParams, writeParams, copyText, download, toast, refreshIcons } from "./ui.js";
+import { $, esc, sci, debounce, readStore, writeStore, readParams, writeParams, copyText, download, bring, refreshIcons } from "./ui.js";
+import { flip, roll, shake, tween } from "../motion-kit.js";
 
 const AVOGADRO = 6.02214076e23;
 const HISTORY_KEY = "mwHistory";
 const PREF_KEY = "mwDecimals";
+const EXAMPLE = "C8H10N4O2"; // caffeine, shown until the reader types a formula
 
 const EXAMPLES = {
   common: ["H2O", "NaCl", "C6H12O6", "H2SO4", "CaCO3", "C2H5OH", "CH3COOH", "C12H22O11", "C9H8O4", "C8H10N4O2", "Ca(OH)2", "Fe2(SO4)3", "(NH4)2SO4"],
@@ -43,6 +45,9 @@ const el = {
   status: $("#formula-status"),
   suggest: $("#formula-suggest"),
   card: $("#result-card"),
+  example: $("#mw-example"),
+  ms: $("#ms-list"),
+  msNote: $("#ms-note"),
   formula: $("#result-formula"),
   hill: $("#hill-formula"),
   emp: $("#empirical-formula"),
@@ -64,9 +69,11 @@ const el = {
   solVol: $("#sol-vol"),
   solVolUnit: $("#sol-vol-unit"),
   solOut: $("#sol-out"),
+  convNote: $("#conv-note"),
 };
 
 let current = null; // { parsed, atoms, mw, rows, input }
+let isExample = false;
 let history = readStore(HISTORY_KEY, []);
 if (!Array.isArray(history)) history = [];
 history = history.filter((h) => h && typeof h.formula === "string").slice(0, 20);
@@ -103,7 +110,8 @@ function renderChips() {
 function setFormula(f) {
   el.input.value = f;
   run(true);
-  el.input.focus({ preventScroll: true });
+  // On a touch screen, focus would open the keyboard over the result.
+  if (matchMedia("(pointer: fine)").matches) el.input.focus({ preventScroll: true });
 }
 
 function clearStatus() {
@@ -149,8 +157,20 @@ function showError(err, raw) {
     }
     el.suggest.hidden = false;
   } else el.suggest.hidden = true;
+  hideResult();
+}
+
+function hideResult() {
   el.card.style.display = "none";
   current = null;
+  isExample = false;
+}
+
+/** Say the result next to the input, where it is read out and visible without scrolling. */
+function announce() {
+  if (!current || isExample) return;
+  el.status.dataset.kind = "ok";
+  el.status.textContent = `${toUnicode(current.parsed)}: ${fmtMass(current.mw)} g/mol`;
 }
 
 /** commit: true when the user pressed Enter or a button (adds to history and the URL). */
@@ -158,9 +178,14 @@ function run(commit) {
   const raw = el.input.value.trim();
   if (!raw) {
     clearStatus();
-    el.card.style.display = "none";
-    current = null;
-    if (commit) writeParams({});
+    if (!isExample) hideResult();
+    if (commit) {
+      writeParams({});
+      el.status.dataset.kind = "error";
+      el.status.textContent = "Enter a formula, for example C6H12O6.";
+      shake(el.input);
+      el.input.focus();
+    }
     return;
   }
   let parsed;
@@ -169,6 +194,7 @@ function run(commit) {
   } catch (e) {
     if (e instanceof FormulaError) {
       showError(e, raw);
+      if (commit) shake(el.input);
       return;
     }
     throw e;
@@ -177,15 +203,19 @@ function run(commit) {
   const atoms = parsed.atoms;
   const mw = molarMass(atoms);
   current = { parsed, atoms, mw, rows: breakdown(atoms), input: raw };
+  isExample = false;
   render();
   if (commit) {
+    announce();
     addToHistory(raw, mw);
     writeParams({ f: raw });
+    bring(el.card);
   }
 }
 
 function render() {
   const { parsed, atoms, mw, rows } = current;
+  el.example.hidden = !isExample;
   el.formula.innerHTML = toHTML(parsed);
   el.hill.innerHTML = hillHTML(atoms);
   const emp = empiricalAtoms(atoms);
@@ -194,13 +224,36 @@ function render() {
   el.charge.textContent = parsed.charge
     ? `Charge: ${parsed.charge > 0 ? "+" : "−"}${Math.abs(parsed.charge) === 1 ? "" : Math.abs(parsed.charge)}`
     : "";
-  el.mw.textContent = fmtMass(mw);
+  roll(el.mw, fmtMass(mw));
   const radio = rows.filter((r) => bySymbol(r.symbol)?.radioactive);
   el.note.textContent = radio.length
     ? `${radio.map((r) => r.symbol).join(", ")} ${radio.length > 1 ? "have" : "has"} no stable isotope; the longest-lived isotope's mass number is used.`
     : "";
 
-  // Stacked bar: one segment per element, 2px gaps, label inside when it fits.
+  renderBar();
+  renderExact();
+  convert();
+  if (!isExample) document.title = `${parsed.normalized}: ${fmtMass(mw)} g/mol | Molecular weight calculator`;
+  $("#result-formula").setAttribute("aria-label", `${parsed.normalized}, ${fmtMass(mw)} grams per mole`);
+  el.card.style.display = "block";
+}
+
+let placed = new Map(); // symbol -> { x, w }: where its segment is now, in percent of the bar
+let stopBar = () => {};
+
+/** Stacked bar: one segment per element. A new formula moves and resizes the segments it shares. */
+function renderBar() {
+  const { rows } = current;
+  stopBar();
+  const from = placed;
+  placed = new Map();
+  let x = 0;
+  const to = rows.map((r) => {
+    const at = { x, w: r.percent };
+    x += r.percent;
+    placed.set(r.symbol, at);
+    return at;
+  });
   el.bars.innerHTML = rows
     .map((r) => {
       const c = colourFor(r.symbol);
@@ -208,17 +261,55 @@ function render() {
     })
     .join("");
   el.bars.setAttribute("aria-label", "Mass percent: " + rows.map((r) => `${r.symbol} ${r.percent.toFixed(1)}%`).join(", "));
+  const segs = [...el.bars.children];
+  const start = rows.map((r, i) => from.get(r.symbol) || { x: to[i].x + to[i].w / 2, w: 0 });
+  if (!from.size || start.every((s, i) => s.x === to[i].x && s.w === to[i].w)) return;
+  stopBar = tween(0, 1, (t) => {
+    segs.forEach((seg, i) => {
+      const at = { x: start[i].x + (to[i].x - start[i].x) * t, w: start[i].w + (to[i].w - start[i].w) * t };
+      placed.set(rows[i].symbol, at);
+      // Placed by hand on the way, then handed back to the flex row.
+      seg.style.position = t < 1 ? "absolute" : "";
+      seg.style.left = t < 1 ? `${at.x}%` : "";
+      seg.style.width = t < 1 ? `calc(${at.w}% - 2px)` : "";
+    });
+  }, { duration: 460 });
+}
 
-  updateConvertersFromMass();
-  document.title = `${parsed.normalized}: ${fmtMass(mw)} g/mol | Molecular weight calculator`;
-  $("#result-formula").setAttribute("aria-label", `${parsed.normalized}, ${fmtMass(mw)} grams per mole`);
-  el.card.style.display = "block";
+/** Exact mass, and the ions a mass spectrum of the compound shows. */
+function renderExact() {
+  const { parsed, atoms } = current;
+  const M = exactMass(atoms);
+  const out = [];
+  if (M === null) {
+    el.ms.innerHTML = "";
+    el.msNote.textContent = "No exact mass: it needs whole numbers of atoms, and elements that occur in nature.";
+    return;
+  }
+  const q = parsed.charge;
+  const H = bySymbol("H").exact;
+  if (q) out.push([`m/z of the ion`, (M - q * ELECTRON_MASS) / Math.abs(q)]);
+  else {
+    out.push(["Exact mass, M", M]);
+    // Adducts make sense for one molecule with carbon and hydrogen, not for a salt or a hydrate.
+    if (atoms.C && atoms.H && parsed.parts.length === 1) {
+      out.push(["[M+H]<sup>+</sup>", M + H - ELECTRON_MASS], ["[M+Na]<sup>+</sup>", M + bySymbol("Na").exact - ELECTRON_MASS], ["[M−H]<sup>−</sup>", M - H + ELECTRON_MASS]);
+    }
+  }
+  const same = el.ms.children.length === out.length;
+  if (!same) el.ms.innerHTML = out.map(() => "<div><dt></dt><dd></dd></div>").join("");
+  out.forEach(([label, v], i) => {
+    const row = el.ms.children[i];
+    row.querySelector("dt").innerHTML = label;
+    roll(row.querySelector("dd"), v.toFixed(4));
+  });
+  el.msNote.textContent = `The most abundant isotope of every element is used (monoisotopic mass, in u).${q || out.length > 1 ? " Ions are given as m/z and allow for the mass of the electron." : ""}`;
 }
 
 function renderTable() {
   const { rows, mw } = current;
   const sample = +el.mass.value * +el.massUnit.value;
-  const hasSample = sample > 0;
+  const hasSample = sample > 0 && Number.isFinite(sample);
   const head = `<tr><th scope="col">Element</th><th scope="col" class="num">Atoms</th><th scope="col" class="num mw-hide-sm">Atomic weight</th><th scope="col" class="num">Mass (g/mol)</th><th scope="col" class="num">Mass %</th>${hasSample ? '<th scope="col" class="num">In sample (g)</th>' : ""}</tr>`;
   const body = rows
     .map((r) => {
@@ -249,43 +340,28 @@ const sciText = (x) => sci(x, 3).text;
 const num = (v) => (v === "" || v == null ? NaN : +v);
 const clean = (x) => (Number.isFinite(x) ? String(+x.toPrecision(7)) : "");
 
-function updateConvertersFromMass() {
-  if (!current) return;
-  const g = num(el.mass.value) * +el.massUnit.value;
-  if (Number.isFinite(g)) {
-    const mol = g / current.mw;
-    el.mol.value = clean(mol / +el.molUnit.value);
-    el.count.value = clean(mol * AVOGADRO);
-  }
-  renderTable();
-  updateSolution();
-}
+// The box the reader typed in last. It keeps its number; the other two follow
+// it, whatever changes: the formula, or the unit of any box.
+let source = "mass";
+const BOXES = {
+  mass: { input: el.mass, toMol: (v) => (v * +el.massUnit.value) / current.mw, fromMol: (n) => (n * current.mw) / +el.massUnit.value },
+  mol: { input: el.mol, toMol: (v) => v * +el.molUnit.value, fromMol: (n) => n / +el.molUnit.value },
+  count: { input: el.count, toMol: (v) => v / AVOGADRO, fromMol: (n) => n * AVOGADRO },
+};
 
-function onMolInput() {
+function convert() {
   if (!current) return;
-  const mol = num(el.mol.value) * +el.molUnit.value;
-  if (Number.isFinite(mol)) {
-    el.mass.value = clean((mol * current.mw) / +el.massUnit.value);
-    el.count.value = clean(mol * AVOGADRO);
-  } else {
-    el.mass.value = "";
-    el.count.value = "";
+  const from = BOXES[source];
+  const v = num(from.input.value);
+  const bad = from.input.validity.badInput || v < 0;
+  const mol = bad ? NaN : from.toMol(v);
+  for (const [key, box] of Object.entries(BOXES)) {
+    box.input.removeAttribute("aria-invalid");
+    if (key !== source) box.input.value = clean(box.fromMol(mol));
   }
-  renderTable();
-  updateSolution();
-}
-
-function onCountInput() {
-  if (!current) return;
-  const n = num(el.count.value);
-  if (Number.isFinite(n)) {
-    const mol = n / AVOGADRO;
-    el.mol.value = clean(mol / +el.molUnit.value);
-    el.mass.value = clean((mol * current.mw) / +el.massUnit.value);
-  } else {
-    el.mol.value = "";
-    el.mass.value = "";
-  }
+  if (bad) from.input.setAttribute("aria-invalid", "true");
+  el.convNote.textContent = bad ? "Enter a number of zero or more." : "Type in any one box and the others follow.";
+  el.convNote.dataset.kind = bad ? "error" : "";
   renderTable();
   updateSolution();
 }
@@ -312,9 +388,15 @@ function updateSolution() {
 // ---- History -----------------------------------------------------------------------
 
 function addToHistory(formula, mw) {
+  if (history[0]?.formula === formula) return;
   history = [{ formula, mw: mw.toFixed(4), timestamp: Date.now() }, ...history.filter((h) => h.formula !== formula)].slice(0, 20);
   writeStore(HISTORY_KEY, history);
-  renderHistory();
+  moveHistory();
+}
+
+/** Redraw the list; rows that stay travel to their new place. */
+function moveHistory() {
+  flip(() => el.hList.children, renderHistory, { key: (li) => li.dataset.f });
 }
 
 function renderHistory() {
@@ -326,6 +408,7 @@ function renderHistory() {
   el.hList.innerHTML = "";
   history.forEach((item) => {
     const li = document.createElement("li");
+    li.dataset.f = item.formula;
     let html;
     let mass = `${item.mw}`;
     try {
@@ -349,7 +432,10 @@ function renderHistory() {
     del.addEventListener("click", () => {
       history = history.filter((h) => h.formula !== item.formula);
       writeStore(HISTORY_KEY, history);
-      renderHistory();
+      const at = [...el.hList.children].indexOf(li);
+      moveHistory();
+      // Keep the keyboard in the list after its row has gone.
+      (el.hList.children[Math.min(at, history.length - 1)]?.querySelector(".mw-hdel") || el.input).focus({ preventScroll: true });
     });
     li.append(load, del);
     el.hList.appendChild(li);
@@ -392,8 +478,7 @@ $("#link-btn").addEventListener("click", () => {
 $("#clear-btn").addEventListener("click", () => {
   el.input.value = "";
   clearStatus();
-  el.card.style.display = "none";
-  current = null;
+  hideResult();
   writeParams({});
   document.title = "Molecular weight calculator | Shuvam Banerji Seal";
   el.input.focus();
@@ -426,16 +511,19 @@ el.input.addEventListener("input", () => {
 // A formula left alone for a moment counts as one the user wanted: keep it in history and the URL.
 const commitLater = debounce(() => {
   if (current && el.input.value.trim() === current.input) {
+    announce();
     addToHistory(current.input, current.mw);
     writeParams({ f: current.input });
   }
 }, 1600);
 
-el.mass.addEventListener("input", updateConvertersFromMass);
-el.massUnit.addEventListener("change", updateConvertersFromMass);
-el.mol.addEventListener("input", onMolInput);
-el.molUnit.addEventListener("change", onMolInput);
-el.count.addEventListener("input", onCountInput);
+for (const [key, box] of Object.entries(BOXES)) {
+  box.input.addEventListener("input", () => {
+    source = key;
+    convert();
+  });
+}
+for (const unit of [el.massUnit, el.molUnit]) unit.addEventListener("change", convert);
 for (const k of ["solConc", "solConcUnit", "solVol", "solVolUnit"]) el[k].addEventListener("input", updateSolution);
 
 el.decimals.value = String(readStore(PREF_KEY, 3));
@@ -452,5 +540,10 @@ const initial = readParams().f;
 if (initial) {
   el.input.value = initial;
   run(false);
+} else {
+  const parsed = parseFormula(EXAMPLE);
+  current = { parsed, atoms: parsed.atoms, mw: molarMass(parsed.atoms), rows: breakdown(parsed.atoms), input: EXAMPLE };
+  isExample = true;
+  render();
 }
 refreshIcons();

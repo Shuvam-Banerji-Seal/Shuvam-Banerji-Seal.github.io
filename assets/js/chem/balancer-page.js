@@ -1,8 +1,12 @@
 /**
  * balancer-page.js: behaviour of pages/tools/equation-balancer.html.
  */
-import { balance, parseEquation, workingSteps } from "./balance.js";
-import { $, $$, esc, debounce, readParams, writeParams, copyText, refreshIcons } from "./ui.js";
+import { balance, parseEquation, suggestFixes, workingSteps } from "./balance.js";
+import { parseFormula, toHTML } from "./formula.js";
+import { $, $$, esc, debounce, readParams, writeParams, copyText, bring, refreshIcons } from "./ui.js";
+import { enter, flash, roll, shake, tween } from "../motion-kit.js";
+
+const EXAMPLE = "C3H8 + O2 = CO2 + H2O"; // shown until the reader types an equation
 
 const EXAMPLES = {
   basic: [
@@ -37,6 +41,8 @@ const EXAMPLES = {
 const el = {
   input: $("#equation-input"),
   status: $("#eq-status"),
+  fixes: $("#eq-fixes"),
+  example: $("#eq-example"),
   card: $("#result-card"),
   eq: $("#balanced-equation"),
   notes: $("#eq-notes"),
@@ -52,6 +58,8 @@ let category = "basic";
 let result = null;
 let chosen = 0;
 let lastInput = "";
+let failed = ""; // the last text that got an error message
+let isExample = false;
 
 // ---- Examples and controls -------------------------------------------------------
 
@@ -102,9 +110,11 @@ $$("#medium-seg button").forEach((b) =>
 
 function showErrors(errors) {
   el.status.dataset.kind = "error";
+  const hints = new Set(); // the same advice for three species is said once
   el.status.innerHTML = errors
     .map((e) => {
-      const hint = e.hint ? ` <span class="ct-muted">${esc(e.hint)}</span>` : "";
+      const hint = e.hint && !hints.has(e.hint) ? ` <span class="ct-muted">${esc(e.hint)}</span>` : "";
+      hints.add(e.hint);
       return `<div>${esc(e.message)}${hint}</div>`;
     })
     .join("");
@@ -115,36 +125,108 @@ function clearStatus() {
   el.status.textContent = "";
   el.status.removeAttribute("data-kind");
   el.input.removeAttribute("aria-invalid");
+  el.fixes.hidden = true;
+  el.fixes.innerHTML = "";
 }
 
-function run(explicit) {
+/** Offer changes that make the equation balance. Each one has been checked. Returns their kind. */
+function showFixes(text) {
+  const fixes = suggestFixes(text, medium);
+  if (!fixes.length) return null;
+  const speciesHTML = (f) => (f === "e-" ? "e<sup>−</sup>" : f.split(" + ").map((x) => toHTML(parseFormula(x))).join(" + "));
+  const label = (f) => {
+    if (f.kind === "medium") return `Balance in ${f.medium} solution`;
+    if (f.kind === "add") return `Add ${speciesHTML(f.add)} on the ${f.side === "R" ? "right" : "left"}`;
+    if (f.kind === "combustion") return `Complete combustion: ${esc(prettyEquation(f.eq))}`;
+    return esc(prettyEquation(f.eq));
+  };
+  const lead = document.createElement("span");
+  lead.textContent = fixes[0].kind === "case" ? "Did you mean" : fixes.length > 1 ? "Each of these balances:" : "This balances:";
+  el.fixes.append(lead);
+  for (const f of fixes) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ct-chip";
+    b.innerHTML = label(f);
+    b.addEventListener("click", () => {
+      setMedium(f.medium);
+      el.input.value = f.eq;
+      run(true);
+      el.input.focus({ preventScroll: true });
+    });
+    el.fixes.append(b);
+  }
+  el.fixes.hidden = false;
+  enter(el.fixes.children, { y: 6 });
+  return fixes[0].kind;
+}
+
+function hideResult() {
+  el.card.style.display = "none";
+  result = null;
+  isExample = false;
+}
+
+/**
+ * Balance what is typed. explicit: the reader pressed a button or Enter.
+ * quiet: still typing, so an unfinished equation is not called an error yet.
+ */
+function run(explicit, quiet = false) {
   const text = el.input.value.trim();
+  if (quiet && text && text === failed) return; // Enter has already said what is wrong
   clearStatus();
+  failed = "";
   if (!text) {
-    el.card.style.display = "none";
-    result = null;
-    if (explicit) showErrors([{ message: "Enter an equation, for example H2 + O2 = H2O." }]);
+    if (!isExample) hideResult();
+    if (explicit) {
+      showErrors([{ message: "Enter an equation, for example H2 + O2 = H2O." }]);
+      shake(el.input);
+      el.input.focus();
+    }
     writeParams({});
     return;
   }
   const r = balance(text, { medium });
   if (!r.ok) {
-    el.card.style.display = "none";
-    result = null;
-    if (explicit) showErrors(r.errors || [{ message: r.error }]);
+    if (quiet) return;
+    failed = text;
+    hideResult();
+    const kind = showFixes(text);
+    showErrors(
+      kind === "case" && r.errors ? [{ message: "Check the capital letters.", hint: "Co is cobalt, CO is carbon monoxide." }] : r.errors || [{ message: r.error }],
+    );
+    if (explicit) {
+      shake(el.input);
+      bring(kind ? el.fixes : el.status, 120);
+    }
     return;
   }
+  const changed = !result || isExample || lastInput !== text || result.medium !== medium;
+  const from = changed ? typedCoefs(r) : null;
   result = r;
   chosen = 0;
   lastInput = text;
-  show();
-  if (explicit) writeParams({ eq: text, medium: medium === "neutral" ? "" : medium });
+  isExample = false;
+  show(from);
+  if (explicit) {
+    writeParams({ eq: text, medium: medium === "neutral" ? "" : medium });
+    bring(el.card);
+  }
 }
 
-function effective() {
+/** The coefficients the reader typed (1 where there was none, 0 for species the solution adds). */
+function typedCoefs(r) {
+  return r.species.map((sp) => {
+    if (sp.helper) return 0;
+    const [n, d = 1] = (sp.given || "1").split("/").map(Number);
+    return n / d || 0;
+  });
+}
+
+function effective(coefs = result.renderedAll[chosen].coefs) {
   // Per species: coefficient, and the side it ends up on (helpers may move).
   return result.species.map((sp, i) => {
-    let c = result.renderedAll[chosen].coefs[i];
+    let c = coefs[i];
     let side = sp.side;
     if (sp.helper && c < 0) {
       c = -c;
@@ -154,9 +236,11 @@ function effective() {
   });
 }
 
-function show() {
+/** Fill the result card. `from`: coefficients to animate from, or null for no motion. */
+function show(from = null) {
   const all = result.renderedAll;
   const cur = all[chosen];
+  el.example.hidden = !isExample;
   el.eq.innerHTML = cur.rendered.html;
   el.eq.setAttribute("role", "img");
   el.eq.setAttribute("aria-label", cur.rendered.unicode);
@@ -178,15 +262,18 @@ function show() {
       ? ` It is a combination of ${result.alternatives.length} independent reactions, for example ${result.alternatives.map((a) => esc(a)).join(" and ")}.`
       : "";
     notes.push(
-      `<strong>More than one balanced form exists.</strong> These species can react in ${result.nullity} independent ways.${alt} The smallest is shown first; pick the form that matches your chemistry.<ul class="eb-forms">${forms}</ul>`,
+      `<strong>More than one balanced form exists.</strong> These species can react in ${result.nullity} independent ways.${alt} ${result.peroxide ? "The first one counts one O<sub>2</sub> for each H<sub>2</sub>O<sub>2</sub>, as when an oxidant such as permanganate reacts with peroxide" : "The smallest is shown first"}; pick the form that matches your chemistry.<ul class="eb-forms">${forms}</ul>`,
     );
   }
   el.notes.innerHTML = notes.map((n) => `<li>${n}</li>`).join("");
   el.notes.style.display = notes.length ? "grid" : "none";
   $$("#eq-notes button[data-form]").forEach((b) =>
     b.addEventListener("click", () => {
+      if (chosen === +b.dataset.form) return;
+      const before = result.renderedAll[chosen].coefs;
       chosen = +b.dataset.form;
-      show();
+      show(before);
+      $(`#eq-notes button[data-form="${chosen}"]`).focus({ preventScroll: true });
     }),
   );
 
@@ -194,11 +281,48 @@ function show() {
   renderStoich();
   renderWorking();
   el.card.style.display = "block";
+  if (from) showChange(from);
 }
 
-function renderCheck() {
-  const eff = effective();
-  const rows = result.labels.map((label) => {
+const show4 = (x) => String(+x.toFixed(2));
+
+/** The coefficients turn to their new values, and the atom counts of the two sides meet. */
+function showChange(from) {
+  const now = result.renderedAll[chosen].coefs;
+  $$(".coef", el.eq).forEach((c) => {
+    const was = Math.abs(from[+c.dataset.i]);
+    const text = c.textContent;
+    c.textContent = was === 1 || was === 0 ? "" : show4(was);
+    roll(c, text);
+  });
+  const before = countRows(effective(from));
+  const after = countRows(effective(now));
+  const top = Math.max(1, ...after.map((r) => Math.max(Math.abs(r.left), Math.abs(r.right))));
+  $$("tr[data-row]", el.verify).forEach((tr, k) => {
+    const a = before[k];
+    const b = after[k];
+    const [left, right] = $$("td.num", tr);
+    for (const [cell, was] of [[left, a.left], [right, a.right]]) {
+      const text = cell.textContent;
+      cell.textContent = signedCount(+show4(was), a.label);
+      roll(cell, text);
+    }
+    if (Math.abs(a.left - a.right) > 1e-9) flash($("td:last-child", tr));
+    const [barL, barR] = $$(".eb-pair span", tr);
+    if (!barL) return;
+    const w = (x) => Math.min(1, Math.abs(x) / top);
+    tween(0, 1, (t) => {
+      barL.style.setProperty("--w", w(a.left + (b.left - a.left) * t));
+      barR.style.setProperty("--w", w(a.right + (b.right - a.right) * t));
+    }, { duration: 700 });
+  });
+}
+
+const signedCount = (n, label) => (label === "charge" ? (n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0") : String(n));
+
+/** Atoms of each element, and the net charge, on each side. */
+function countRows(eff) {
+  return result.labels.map((label) => {
     let left = 0;
     let right = 0;
     for (const { sp, coef, side } of eff) {
@@ -208,46 +332,54 @@ function renderCheck() {
     }
     return { label, left, right };
   });
+}
+
+function renderCheck() {
+  const eff = effective();
+  const rows = countRows(eff);
   let massL = 0;
   let massR = 0;
   for (const { sp, coef, side } of eff) (side === "L" ? (massL += coef * sp.mass) : (massR += coef * sp.mass));
-  const fmtQ = (n, label) => (label === "charge" ? (n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0") : n);
+  const top = Math.max(1, ...rows.map((r) => Math.max(Math.abs(r.left), Math.abs(r.right))));
+  const bar = (n) => `<span style="--w: ${Math.abs(n) / top}"></span>`;
   const body = rows
     .map((r) => {
       const ok = r.left === r.right;
-      return `<tr><th scope="row">${r.label === "charge" ? "Net charge" : esc(r.label)}</th><td class="num">${fmtQ(r.left, r.label)}</td><td class="num">${fmtQ(r.right, r.label)}</td><td class="${ok ? "eb-ok" : "eb-bad"}">${ok ? "Yes" : "No"}</td></tr>`;
+      return `<tr data-row><th scope="row">${r.label === "charge" ? "Net charge" : esc(r.label)}</th><td class="num">${signedCount(r.left, r.label)}</td><td class="eb-bars" aria-hidden="true"><div class="eb-pair">${bar(r.left)}${bar(r.right)}</div></td><td class="num">${signedCount(r.right, r.label)}</td><td class="${ok ? "eb-ok" : "eb-bad"}">${ok ? "Yes" : "No"}</td></tr>`;
     })
     .join("");
   const hasMass = massL > 0 && massR > 0;
   const massRow = hasMass
-    ? `<tr><th scope="row">Mass (g/mol)</th><td class="num">${massL.toFixed(3)}</td><td class="num">${massR.toFixed(3)}</td><td class="${Math.abs(massL - massR) < 0.005 ? "eb-ok" : "eb-bad"}">${Math.abs(massL - massR) < 0.005 ? "Yes" : "No"}</td></tr>`
+    ? `<tr><th scope="row">Mass (g/mol)</th><td class="num">${massL.toFixed(3)}</td><td class="eb-bars" aria-hidden="true"></td><td class="num">${massR.toFixed(3)}</td><td class="${Math.abs(massL - massR) < 0.005 ? "eb-ok" : "eb-bad"}">${Math.abs(massL - massR) < 0.005 ? "Yes" : "No"}</td></tr>`
     : "";
-  el.verify.innerHTML = `<table class="ct-table"><caption class="ct-sr">Atoms and charge on each side</caption><thead><tr><th scope="col">Element</th><th scope="col" class="num">Reactants</th><th scope="col" class="num">Products</th><th scope="col">Equal</th></tr></thead><tbody>${body}${massRow}</tbody></table>`;
+  el.verify.innerHTML = `<table class="ct-table"><caption class="ct-sr">Atoms and charge on each side</caption><thead><tr><th scope="col">Element</th><th scope="col" class="num">Reactants</th><td class="eb-bars" aria-hidden="true"></td><th scope="col" class="num">Products</th><th scope="col">Equal</th></tr></thead><tbody>${body}${massRow}</tbody></table>`;
 }
 
 // ---- Limiting reagent -------------------------------------------------------------------
 
 function renderStoich() {
   const eff = effective();
+  // Choosing another balanced form keeps the amounts already typed.
+  const typed = el.stoich.dataset.eq === result.rendered.text ? Object.fromEntries($$("input[data-stoich]", el.stoich).map((i) => [i.dataset.stoich, i.value])) : {};
+  el.stoich.dataset.eq = result.rendered.text;
   const rows = eff
     .map(({ sp, coef, side }, i) => {
       if (coef === 0) return "";
       const reactant = side === "L";
-      const input =
-        reactant && !sp.electron
-          ? `<input type="number" min="0" step="any" inputmode="decimal" class="ct-input" data-stoich="${i}" aria-label="Grams of ${esc(sp.plain)} available" placeholder="in excess" />`
-          : "";
+      const input = sp.electron
+        ? ""
+        : `<input type="number" min="0" step="any" inputmode="decimal" class="ct-input" data-stoich="${i}" value="${esc(typed[i] || "")}" aria-label="Grams of ${esc(sp.plain)} ${reactant ? "available" : "obtained"}" placeholder="${reactant ? "in excess" : "obtained"}" />`;
       return `<tr data-row="${i}">
         <th scope="row"><span class="ct-formula">${sp.html}</span> <span class="ct-muted ct-small">${reactant ? "reactant" : "product"}</span></th>
         <td class="num" data-label="Coefficient">${coef}</td>
         <td class="num" data-label="Molar mass (g/mol)">${sp.electron ? "n/a" : sp.mass.toFixed(3)}</td>
-        <td data-label="Available (g)">${input}</td>
-        <td class="num" data-label="Used or formed (g)" data-used="${i}"></td>
-        <td class="num" data-label="Left over (g)" data-left="${i}"></td>
+        <td data-label="${reactant ? "Available" : "Obtained"} (g)">${input}</td>
+        <td class="num" data-label="${reactant ? "Used" : "Formed"} (g)" data-used="${i}"></td>
+        <td class="num" data-label="${reactant ? "Left over (g)" : "Yield"}" data-left="${i}"></td>
       </tr>`;
     })
     .join("");
-  el.stoich.innerHTML = `<table class="ct-table"><caption class="ct-sr">Reagent amounts</caption><thead><tr><th scope="col">Species</th><th scope="col" class="num">Coefficient</th><th scope="col" class="num">Molar mass (g/mol)</th><th scope="col">Available (g)</th><th scope="col" class="num">Used or formed (g)</th><th scope="col" class="num">Left over (g)</th></tr></thead><tbody>${rows}</tbody></table>`;
+  el.stoich.innerHTML = `<table class="ct-table"><caption class="ct-sr">Reagent amounts</caption><thead><tr><th scope="col">Species</th><th scope="col" class="num">Coefficient</th><th scope="col" class="num">Molar mass (g/mol)</th><th scope="col">Available or obtained (g)</th><th scope="col" class="num">Used or formed (g)</th><th scope="col" class="num">Left over (g) or yield</th></tr></thead><tbody>${rows}</tbody></table>`;
   $$("input[data-stoich]", el.stoich).forEach((inp) => inp.addEventListener("input", updateStoich));
   updateStoich();
 }
@@ -257,22 +389,31 @@ const g4 = (x) => (x === 0 ? "0" : String(+x.toPrecision(4)));
 function updateStoich() {
   const eff = effective();
   const given = [];
+  const obtained = new Map();
+  let bad = null;
   $$("input[data-stoich]", el.stoich).forEach((inp) => {
     const i = +inp.dataset.stoich;
     const grams = inp.value === "" ? NaN : +inp.value;
-    if (grams >= 0 && Number.isFinite(grams) && eff[i].sp.mass > 0) given.push({ i, grams, moles: grams / eff[i].sp.mass });
+    const wrong = inp.validity.badInput || grams < 0;
+    inp.removeAttribute("aria-invalid");
+    if (wrong) {
+      inp.setAttribute("aria-invalid", "true");
+      bad = eff[i].sp;
+    } else if (Number.isFinite(grams) && eff[i].sp.mass > 0) {
+      if (eff[i].side === "L") given.push({ i, grams, moles: grams / eff[i].sp.mass });
+      else obtained.set(i, grams);
+    }
   });
   let xi = 1;
   let limiting = null;
-  if (given.length) {
-    for (const g of given) {
-      const r = g.moles / eff[g.i].coef;
-      if (limiting === null || r < xi) {
-        xi = r;
-        limiting = g.i;
-      }
+  for (const g of given) {
+    const r = g.moles / eff[g.i].coef;
+    if (limiting === null || r < xi) {
+      xi = r;
+      limiting = g.i;
     }
   }
+  let over = null;
   eff.forEach(({ sp, coef, side }, i) => {
     if (coef === 0) return;
     const used = $(`[data-used="${i}"]`, el.stoich);
@@ -283,20 +424,26 @@ function updateStoich() {
       left.textContent = "";
       return;
     }
-    used.textContent = g4(xi * coef * sp.mass);
+    const full = xi * coef * sp.mass;
+    roll(used, g4(full));
     const g = given.find((x) => x.i === i);
-    if (side === "L") {
-      if (g) left.textContent = g4(Math.max(0, g.grams - xi * coef * sp.mass));
-      else left.textContent = given.length ? "in excess" : "";
-    } else left.textContent = "";
+    if (side === "L") roll(left, g ? g4(Math.max(0, g.grams - full)) : given.length ? "in excess" : "");
+    else if (obtained.has(i) && given.length && full > 0) {
+      const pc = (obtained.get(i) / full) * 100;
+      if (pc > 100.5) over = sp;
+      roll(left, `${pc >= 1000 ? Math.round(pc) : pc.toPrecision(3)}%`);
+    } else roll(left, "");
   });
-  if (!given.length) {
-    el.stoichNote.dataset.kind = "ok";
-    el.stoichNote.textContent = "With nothing entered, the masses are for one mole of reaction as written.";
+  const note = el.stoichNote;
+  note.dataset.kind = bad ? "error" : "ok";
+  if (bad) note.innerHTML = `The amount of ${bad.html} must be a number of grams, zero or more.`;
+  else if (!given.length) {
+    note.textContent = obtained.size
+      ? "Enter the mass of at least one reactant to get the percent yield."
+      : "With nothing entered, the masses are for one mole of reaction as written.";
   } else {
     const sp = eff[limiting].sp;
-    el.stoichNote.dataset.kind = "ok";
-    el.stoichNote.innerHTML = `Limiting reagent: <strong>${sp.html}</strong>. The reaction runs ${g4(xi)} mol of the equation as written.`;
+    note.innerHTML = `Limiting reagent: <strong>${sp.html}</strong>. The reaction runs ${g4(xi)} mol of the equation as written.${over ? ` The mass of ${over.html} is more than this reaction can form. Check that it is dry and pure, and that the amounts are right.` : ""}`;
   }
 }
 
@@ -344,8 +491,7 @@ $("#copy-link-btn").addEventListener("click", () => {
 $("#clear-btn").addEventListener("click", () => {
   el.input.value = "";
   clearStatus();
-  el.card.style.display = "none";
-  result = null;
+  hideResult();
   writeParams({});
   el.input.focus();
 });
@@ -357,10 +503,16 @@ el.input.addEventListener("keydown", (e) => {
   if (e.key === "Enter") run(true);
 });
 // Balance quietly while typing: a result appears when the equation is complete and valid.
-const live = debounce(() => run(false), 500);
+// An equation left unfinished for a moment gets its message, and a suggestion if there is one.
+const live = debounce(() => run(false, true), 400);
+const settle = debounce(() => {
+  const text = el.input.value.trim();
+  if (text !== failed && (!result || lastInput !== text)) run(false);
+}, 1500);
 el.input.addEventListener("input", () => {
   clearStatus();
   live();
+  settle();
 });
 
 renderExamples();
@@ -368,6 +520,11 @@ const params = readParams();
 if (params.medium && ["acidic", "basic"].includes(params.medium)) setMedium(params.medium);
 if (params.eq) {
   el.input.value = params.eq;
-  run(true);
+  run(false);
+} else {
+  result = balance(EXAMPLE);
+  lastInput = EXAMPLE;
+  isExample = true;
+  show();
 }
 refreshIcons();

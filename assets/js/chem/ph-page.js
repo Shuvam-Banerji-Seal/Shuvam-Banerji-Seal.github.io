@@ -5,7 +5,9 @@ import {
   pKwAt, solveH, solveSolution, bufferSystem, bufferCapacity, fractions, distribution, titrationSystem,
   titrationCurve, equivalenceVolumes, indicatorsFor, SUBSTANCES, BUFFERS, INDICATORS, COMMON,
 } from "./acidbase.js";
-import { $, $$, esc, sci, debounce, readParams, writeParams, copyText, refreshIcons } from "./ui.js";
+import { parseFormula, molarMass, toHTML } from "./formula.js";
+import { $, $$, esc, sci, debounce, readParams, writeParams, copyText, bring, refreshIcons } from "./ui.js";
+import { draw as trace, enter, flash, roll, shake, tween } from "../motion-kit.js";
 
 const MINUS = "−";
 const SUBN = "₀₁₂₃₄₅₆₇₈₉";
@@ -17,7 +19,8 @@ let pKw = 14;
 let activePane = "convert";
 let convertMode = "ph";
 let bufferMode = "find";
-let lastResult = null; // for copy
+let lastResult = null; // { pH, title, copy } of the result on screen, for copying
+let isExample = false;
 
 // ---- Temperature -------------------------------------------------------------------
 
@@ -60,7 +63,7 @@ function setPane(name, focus = false) {
 $$("#ph-tabs .ct-tab").forEach((tab) => {
   tab.addEventListener("click", () => {
     setPane(tab.dataset.pane);
-    runActive(false);
+    runActive();
   });
   tab.addEventListener("keydown", (e) => {
     const i = PANES.indexOf(tab.dataset.pane);
@@ -72,7 +75,7 @@ $$("#ph-tabs .ct-tab").forEach((tab) => {
     if (n !== null) {
       e.preventDefault();
       setPane(PANES[n], true);
-      runActive(false);
+      runActive();
     }
   });
 });
@@ -81,37 +84,65 @@ $$("#ph-tabs .ct-tab").forEach((tab) => {
 
 const card = $("#results-card");
 
-/**
- * Show a result. Required: pH. Optional: title, explanation (html), extra (fn(host)), copy (lines).
- */
-function showResult({ pH, title = "", explanation = "", extra = null, copy = [] }) {
-  const h = Math.pow(10, -pH);
+const scaleX = (pH) => (Math.max(0, Math.min(14, pH)) / 14) * 100;
+let markerAt = null; // where the marker on the pH scale is now, in percent
+let stopMarker = () => {};
+
+function placeMarker(x) {
+  markerAt = x;
+  $("#scale-indicator").style.left = `${x}%`;
+}
+
+const announce = debounce(() => {
+  if (lastResult && !isExample) $("#result-live").textContent = `pH ${fmtPH(lastResult.pH)}. ${$("#solution-type").textContent}`;
+}, 700);
+
+/** The numbers, the words and the scale for one pH. `slide`: move there, or jump when a slider drives it. */
+function paintPH(pH, slide = true) {
   const pOH = pKw - pH;
-  const oh = Math.pow(10, -pOH);
-  $("#result-title").innerHTML = title;
-  $("#result-ph").textContent = fmtPH(pH);
-  $("#result-poh").textContent = fmtPH(pOH);
-  $("#result-h").innerHTML = sci(h, 3).html + " M";
-  $("#result-oh").innerHTML = sci(oh, 3).html + " M";
+  const put = slide ? roll : (node, text) => (node.textContent = text);
+  put($("#result-ph"), fmtPH(pH));
+  put($("#result-poh"), fmtPH(pOH));
+  $("#result-h").innerHTML = sci(Math.pow(10, -pH), 3).html + " M";
+  $("#result-oh").innerHTML = sci(Math.pow(10, -pOH), 3).html + " M";
 
   const typeEl = $("#solution-type");
   const mid = pKw / 2;
-  let type;
-  if (Math.abs(pH - mid) < 0.05) {
-    type = "neutral";
-    typeEl.textContent = `Neutral solution (pH ≈ ${mid.toFixed(2)})`;
-  } else if (pH < mid) {
-    type = "acidic";
-    typeEl.textContent = `Acidic solution (pH below ${mid.toFixed(2)})`;
-  } else {
-    type = "basic";
-    typeEl.textContent = `Basic solution (pH above ${mid.toFixed(2)})`;
-  }
+  const type = Math.abs(pH - mid) < 0.05 ? "neutral" : pH < mid ? "acidic" : "basic";
+  typeEl.textContent =
+    type === "neutral" ? `Neutral solution (pH ≈ ${mid.toFixed(2)})` : type === "acidic" ? `Acidic solution (pH below ${mid.toFixed(2)})` : `Basic solution (pH above ${mid.toFixed(2)})`;
   typeEl.className = `solution-type ${type}`;
 
-  $("#scale-indicator").style.left = `${Math.max(0, Math.min(14, pH)) / 14 * 100}%`;
+  stopMarker();
+  const x = scaleX(pH);
+  if (slide) stopMarker = tween(markerAt ?? 50, x, placeMarker, { duration: 480 });
+  else placeMarker(x);
   $("#scale-note").textContent = pH < 0 || pH > 14 ? "This pH is beyond the 0 to 14 scale shown. In concentrated solutions, activities differ noticeably from concentrations." : "";
+  if (lastResult) lastResult.pH = pH;
+  announce();
+}
+
+/**
+ * Show a result. Required: pH. Optional: title, explanation (html), extra (fn(host)), copy (lines),
+ * from (the pH before something was added, marked on the scale), example (true for the opening example).
+ */
+function showResult({ pH, title = "", explanation = "", extra = null, copy = [], from = null, example = false }) {
+  isExample = example;
+  lastResult = { pH, title: textOf(title), copy };
+  $("#ph-example").hidden = !example;
+  $("#result-title").innerHTML = title;
   $("#result-explanation").innerHTML = explanation;
+  card.style.display = "block";
+
+  const before = $("#scale-from");
+  before.hidden = from === null;
+  if (from !== null) {
+    stopMarker();
+    before.style.left = `${scaleX(from)}%`;
+    placeMarker(scaleX(from)); // the marker leaves from the pH before the addition
+  }
+  paintPH(pH);
+  if (from !== null) $("#scale-note").textContent = `The thin line is the pH before the addition, ${fmtPH(from)}. ${$("#scale-note").textContent}`;
 
   const host = $("#result-extra");
   host.innerHTML = "";
@@ -119,30 +150,32 @@ function showResult({ pH, title = "", explanation = "", extra = null, copy = [] 
     host.hidden = false;
     extra(host);
   } else host.hidden = true;
-
-  lastResult = {
-    text: [
-      "pH calculator",
-      title.replace(/<[^>]*>/g, ""),
-      `pH: ${fmtPH(pH)}`,
-      `pOH: ${fmtPH(pOH)}`,
-      `[H+]: ${sci(h, 3).text} M`,
-      `[OH-]: ${sci(oh, 3).text} M`,
-      `Temperature: ${readTemp() ?? 25} °C (pKw ${pKw.toFixed(2)})`,
-      ...copy,
-    ]
-      .filter(Boolean)
-      .join("\n"),
-  };
-  card.style.display = "block";
 }
 
 function hideResult() {
   card.style.display = "none";
   lastResult = null;
+  isExample = false;
+  $("#result-live").textContent = "";
 }
 
-$("#copy-btn").addEventListener("click", () => lastResult && copyText(lastResult.text, "Copied the results"));
+function resultText() {
+  const { pH, title, copy } = lastResult;
+  return [
+    "pH calculator",
+    title,
+    `pH: ${fmtPH(pH)}`,
+    `pOH: ${fmtPH(pKw - pH)}`,
+    `[H+]: ${sci(Math.pow(10, -pH), 3).text} M`,
+    `[OH-]: ${sci(Math.pow(10, pH - pKw), 3).text} M`,
+    `Temperature: ${readTemp() ?? 25} °C (pKw ${pKw.toFixed(2)})`,
+    ...copy,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+$("#copy-btn").addEventListener("click", () => lastResult && copyText(resultText(), "Copied the results"));
 $("#link-btn").addEventListener("click", () => {
   const url = new URL(location.href);
   url.search = stateParams().toString();
@@ -178,7 +211,7 @@ function setConvertMode(m, clear = true) {
   setHint(c.hint);
   if (clear) {
     inputEl.value = "";
-    hideResult();
+    if (!isExample) hideResult();
   }
 }
 
@@ -190,13 +223,37 @@ function setHint(text, error = false) {
   else inputEl.removeAttribute("aria-invalid");
 }
 
-function calculate() {
+/** How far a solution is from neutral, in words. */
+function versusNeutral(pH) {
+  const mid = pKw / 2;
+  const neutral = `${sci(Math.pow(10, -mid), 2).html} M`;
+  const ratio = Math.pow(10, Math.abs(pH - mid));
+  if (ratio < 1.005) return `[H⁺] and [OH⁻] are both ${neutral}, as in pure water.`;
+  const times = ratio < 1e4 ? String(+ratio.toPrecision(3)) : sci(ratio, 1).html;
+  return `${pH > mid ? "[OH⁻]" : "[H⁺]"} is ${times} times the neutral value of ${neutral}.`;
+}
+
+function convertExplanation(pH) {
+  return `<strong>Check:</strong> pH + pOH = ${fmtPH(pH)} + ${fmtPH(pKw - pH)} = ${pKw.toFixed(2)}. ${versusNeutral(pH)}`;
+}
+
+/** Vinegar, until the reader enters a value. */
+function showExample() {
+  showResult({ pH: 2.9, title: "Converted from pH = 2.9", explanation: convertExplanation(2.9), example: true });
+}
+
+function calculate(asked = false) {
   if (!updateTemp()) return hideResult();
   const raw = inputEl.value.trim();
   const x = parseFloat(raw);
   if (!raw || Number.isNaN(x)) {
-    setHint(MODES[convertMode].hint);
-    return hideResult();
+    const typed = inputEl.validity.badInput;
+    setHint(typed ? "Enter a number, such as 4.5 or 1e-3." : asked === true ? "Enter a value first." : MODES[convertMode].hint, typed || asked === true);
+    if (asked === true) {
+      shake(inputEl.parentElement);
+      inputEl.focus();
+    }
+    return typed ? hideResult() : showExample();
   }
   let pH;
   if (convertMode === "ph") pH = x;
@@ -213,16 +270,7 @@ function calculate() {
     return hideResult();
   }
   setHint(MODES[convertMode].hint);
-  const lowBase = pH > pKw / 2;
-  showResult({
-    pH,
-    title: `Converted from ${MODES[convertMode].prefix} = ${esc(raw)}`,
-    explanation: `<strong>Check:</strong> pH + pOH = ${fmtPH(pH)} + ${fmtPH(pKw - pH)} = ${pKw.toFixed(2)}. ${
-      lowBase
-        ? `[OH⁻] is ${(Math.pow(10, pH - pKw) / 1e-7 >= 1 ? sci(Math.pow(10, pH - pKw) / 1e-7, 1).html + " times" : "")} the neutral value of ${sci(Math.pow(10, -pKw / 2), 2).html} M.`
-        : `[H⁺] is ${sci(Math.pow(10, -pH) / Math.pow(10, -pKw / 2), 1).html} times the neutral value of ${sci(Math.pow(10, -pKw / 2), 2).html} M.`
-    }`,
-  });
+  showResult({ pH, title: `Converted from ${MODES[convertMode].prefix} = ${esc(raw)}${MODES[convertMode].suffix ? " M" : ""}`, explanation: convertExplanation(pH) });
 }
 
 function clearAll() {
@@ -233,17 +281,20 @@ function clearAll() {
 }
 
 $$("#convert-modes button").forEach((b) => b.addEventListener("click", () => setConvertMode(b.dataset.mode)));
-$("#calc-btn").addEventListener("click", () => {
-  calculate();
-  commitState();
-});
+$("#calc-btn").addEventListener("click", () => ask(calculate));
 $("#clear-btn").addEventListener("click", clearAll);
 inputEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    calculate();
-    commitState();
-  }
+  if (e.key === "Enter") ask(calculate);
 });
+
+/** A button or Enter: calculate, keep the inputs in the address, and show the result. */
+function ask(calc) {
+  calc(true);
+  if (lastResult && !isExample) {
+    commitState();
+    bring(card);
+  }
+}
 
 // ---- Acid or base: shared substance selector ------------------------------------------------
 
@@ -426,8 +477,8 @@ function calcAcid() {
   } else {
     const pKas = spec.pKas;
     const kPart = pKas.map((p, i) => `pK<sub>${pKas.length > 1 ? i + 1 : "a"}</sub> = ${(+p.toFixed(2)).toString().replace("-", MINUS)}`).join(", ");
-    const parts = [`<strong>${spec.kind === "weak-base" ? "Weak base (conjugate acid" : spec.kind === "salt" ? "Salt (acid constants" : "Weak acid"}${spec.kind === "weak-acid" ? "" : ""}</strong>${spec.kind === "weak-acid" ? "" : ")"}: ${kPart}.`];
-    if (pKas.length === 1 && spec.kind !== "salt") {
+    const parts = [`<strong>${spec.kind === "weak-base" ? "Weak base (conjugate acid" : spec.kind === "salt" ? "Salt (acid constants" : "Weak acid"}</strong>${spec.kind === "weak-acid" ? "" : ")"}: ${kPart}.`];
+    if (pKas.length === 1 && spec.kind !== "salt" && C > 0) {
       const Ka = Math.pow(10, -pKas[0]);
       if (spec.kind === "weak-acid") {
         const approx = -Math.log10(Math.sqrt(Ka * C));
@@ -474,8 +525,9 @@ function distributionBlock(host, { pKas, labels, pH, title }) {
   chartWrap.innerHTML = `<h3 class="ct-h2">Fraction of each species against pH</h3><div class="ph-chart" id="dist-chart"></div>
     <ul class="ph-legend">${labels.map((l, i) => `<li><i style="border-top-color: ${SERIES[i % 4].color}; border-top-style: ${SERIES[i % 4].dash ? "dashed" : "solid"}"></i><span class="ct-formula">${l}</span></li>`).join("")}</ul>`;
   host.appendChild(chartWrap);
-  const draw = () =>
+  const draw = (first) =>
     plot($("#dist-chart", chartWrap), {
+      key: "dist", first,
       xmin: 0, xmax: 14, ymin: 0, ymax: 1,
       xticks: [0, 2, 4, 6, 8, 10, 12, 14], yticks: [0, 0.25, 0.5, 0.75, 1],
       xlabel: "pH", ylabel: "Fraction",
@@ -488,17 +540,16 @@ function distributionBlock(host, { pKas, labels, pH, title }) {
           return [x, fractions(Math.pow(10, -x), pKas)[k]];
         }),
       })),
-      marks: [{ x: pH, label: `pH ${pH.toFixed(2)}` }],
+      mark: { x: pH, label: `pH ${pH.toFixed(2)}` },
       readout: (x) => {
         const f = fractions(Math.pow(10, -x), pKas);
         return `pH ${x.toFixed(2)}<br>` + f.map((a, i) => `${textOf(labels[i])}: ${(a * 100).toFixed(1)}%`).join("<br>");
       },
     });
-  draw();
-  observe(chartWrap.querySelector(".ph-chart"), draw);
+  draw(true);
+  observe(chartWrap.querySelector(".ph-chart"), () => draw(false));
 }
 
-const observers = new WeakMap();
 function observe(el, fn) {
   if (typeof ResizeObserver === "undefined") return;
   let last = el.clientWidth;
@@ -509,10 +560,30 @@ function observe(el, fn) {
     }
   });
   ro.observe(el);
-  observers.set(el, ro);
 }
 
-/** Generic line chart in SVG at the container's pixel width. */
+const drawn = {}; // chart key -> what it last showed: { shapes, mark }, to move on from
+
+/** A curve sampled at fixed steps across the plot, as fractions of its height. */
+function shapeOf(pts, o) {
+  const out = [];
+  let i = 0;
+  for (let k = 0; k <= 240; k++) {
+    const x = o.xmin + (k / 240) * (o.xmax - o.xmin);
+    while (i < pts.length - 2 && pts[i + 1][0] < x) i++;
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const y = x1 === x0 ? y1 : y0 + (y1 - y0) * Math.max(0, Math.min(1, (x - x0) / (x1 - x0)));
+    out.push((y - o.ymin) / (o.ymax - o.ymin));
+  }
+  return out;
+}
+
+/**
+ * Generic line chart in SVG at the container's pixel width. The first chart
+ * of a kind is traced; when its inputs change, the old curve bends into the
+ * new one. Returns { setMark(x) } to move the marker without redrawing.
+ */
 function plot(container, o) {
   const W = Math.max(260, container.clientWidth || 600);
   const H = W < 480 ? 260 : 320;
@@ -523,35 +594,81 @@ function plot(container, o) {
   const Y = (y) => m.t + (1 - (y - o.ymin) / (o.ymax - o.ymin)) * ih;
   const yfmt = o.yfmt || ((v) => String(v));
   let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.aria || o.ylabel + " against " + o.xlabel)}">`;
+  if (o.band) {
+    const y = Y(Math.min(o.ymax, o.band.hi));
+    s += `<rect class="band" x="${m.l}" width="${iw}" y="${y}" height="${Y(Math.max(o.ymin, o.band.lo)) - y}"/>`;
+  }
   for (const t of o.yticks) s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${yfmt(t)}</text>`;
+  if (o.band) s += `<text class="lbl" x="${m.l + 8}" y="${Y((o.band.lo + o.band.hi) / 2) + 4}">${esc(o.band.label)}</text>`;
   for (const t of o.xticks) s += `<text x="${X(t)}" y="${H - m.b + 18}" text-anchor="middle">${o.xfmt ? o.xfmt(t) : t}</text>`;
   s += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${Y(o.ymin)}" y2="${Y(o.ymin)}"/><line class="axis" x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${Y(o.ymin)}"/>`;
   s += `<text x="${m.l + iw / 2}" y="${H - 6}" text-anchor="middle">${esc(o.xlabel)}</text>`;
   s += `<text transform="translate(12 ${m.t + ih / 2}) rotate(-90)" text-anchor="middle">${esc(o.ylabel)}</text>`;
-  for (const v of o.vlines || []) {
-    s += `<line class="eqline" x1="${X(v.x)}" x2="${X(v.x)}" y1="${m.t}" y2="${Y(o.ymin)}"/>`;
-    if (v.label) s += `<text x="${X(v.x) + 4}" y="${m.t + 10}">${esc(v.label)}</text>`;
-  }
-  for (const k of o.marks || []) {
-    s += `<line class="guide" x1="${X(k.x)}" x2="${X(k.x)}" y1="${m.t}" y2="${Y(o.ymin)}"/>`;
-    s += `<text class="lbl" x="${Math.min(X(k.x) + 4, W - m.r - 50)}" y="${m.t + 10}">${esc(k.label)}</text>`;
-  }
+  for (const v of o.vlines || []) s += `<line class="eqline" x1="${X(v.x)}" x2="${X(v.x)}" y1="${m.t}" y2="${Y(o.ymin)}"/>`;
+  s += `<g class="mark"><line class="guide" y1="${m.t}" y2="${Y(o.ymin)}"/><text class="lbl" y="${m.t + 10}"></text></g>`;
   for (const ser of o.series) {
     const d = ser.pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(Math.max(o.ymin, Math.min(o.ymax, p[1]))).toFixed(1)}`).join("");
     s += `<path class="ser" d="${d}" stroke="${ser.color}" ${ser.dash ? `stroke-dasharray="${ser.dash}"` : ""}/>`;
   }
   for (const p of o.points || []) {
-    s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.r || 4.5}" fill="${p.fill || "var(--surface)"}" stroke="${p.stroke || "var(--ink)"}" stroke-width="2"><title>${esc(p.label || "")}</title></circle>`;
+    s += `<circle class="pt" cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.r || 4.5}" fill="${p.fill || "var(--surface)"}" stroke="${p.stroke || "var(--ink)"}" stroke-width="2"><title>${esc(p.label || "")}</title></circle>`;
   }
-  s += `<g id="cross" visibility="hidden"><line class="guide" y1="${m.t}" y2="${Y(o.ymin)}"/><circle r="4" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/></g>`;
-  s += `<rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/></svg><div class="ph-tip" hidden></div>`;
+  if (o.yAt) s += `<circle class="here" r="6" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>`;
+  s += `<g class="cross" visibility="hidden"><line class="guide" y1="${m.t}" y2="${Y(o.ymin)}"/><circle r="4" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/></g>`;
+  s += `<rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg><div class="ph-tip" hidden></div>`;
   container.innerHTML = s;
   const svg = container.querySelector("svg");
   const tip = container.querySelector(".ph-tip");
-  const cross = svg.querySelector("#cross");
-  const hit = svg.querySelector("#hit");
+  const cross = svg.querySelector(".cross");
+  const hit = svg.querySelector(".hit");
   const line = cross.querySelector("line");
   const dot = cross.querySelector("circle");
+  const here = svg.querySelector(".here");
+  const markLine = svg.querySelector(".mark line");
+  const markText = svg.querySelector(".mark text");
+
+  const setMark = (x, label = o.mark.label) => {
+    const px = X(x);
+    markLine.setAttribute("x1", px);
+    markLine.setAttribute("x2", px);
+    markText.textContent = label;
+    const flip = px > W - m.r - 64; // no room on the right
+    markText.setAttribute("x", px + (flip ? -5 : 5));
+    markText.setAttribute("text-anchor", flip ? "end" : "start");
+    if (here) {
+      here.setAttribute("cx", px);
+      here.setAttribute("cy", Y(o.yAt(x)));
+    }
+    drawn[o.key].mark = x;
+  };
+
+  const was = drawn[o.key];
+  const shapes = o.series.map((ser) => shapeOf(ser.pts, o));
+  drawn[o.key] = { shapes, mark: o.mark.x, xmax: o.xmax };
+  setMark(o.mark.x);
+  if (o.first) {
+    const paths = [...svg.querySelectorAll("path.ser")];
+    const extras = svg.querySelectorAll(".pt, .here");
+    if (was && was.shapes.length === shapes.length) {
+      if (was.xmax === o.xmax && was.mark !== o.mark.x) tween(was.mark, o.mark.x, (x) => setMark(x), { duration: 480 });
+      const same = shapes.every((sh, k) => sh.every((y, i) => Math.abs(y - was.shapes[k][i]) < 1e-4));
+      if (!same) {
+        const full = paths.map((p) => p.getAttribute("d"));
+        const px = (i) => (m.l + (i / 240) * iw).toFixed(1);
+        const py = (y) => (m.t + (1 - Math.max(0, Math.min(1, y))) * ih).toFixed(1);
+        tween(0, 1, (t) => {
+          paths.forEach((p, k) => {
+            p.setAttribute("d", t === 1 ? full[k] : shapes[k].map((y, i) => `${i ? "L" : "M"}${px(i)} ${py(was.shapes[k][i] + (y - was.shapes[k][i]) * t)}`).join(""));
+          });
+        }, { duration: 520 });
+        enter(extras, { y: 0, delay: 380, duration: 240 });
+      }
+    } else {
+      trace(paths);
+      enter(extras, { y: 0, delay: 700, stagger: 60, duration: 240 });
+    }
+  }
+
   const at = (clientX) => {
     const r = svg.getBoundingClientRect();
     const px = ((clientX - r.left) / r.width) * W;
@@ -559,7 +676,6 @@ function plot(container, o) {
   };
   const move = (e) => {
     const x = at(e.clientX);
-    const info = o.readout(x);
     const px = X(x);
     line.setAttribute("x1", px);
     line.setAttribute("x2", px);
@@ -569,22 +685,31 @@ function plot(container, o) {
       dot.setAttribute("cy", Y(o.yAt(x)));
       dot.style.display = "";
     } else dot.style.display = "none";
-    tip.innerHTML = info;
+    tip.innerHTML = o.readout(x);
     tip.hidden = false;
     const left = px > W / 2 ? px - tip.offsetWidth - 10 : px + 10;
     tip.style.left = `${Math.max(0, left)}px`;
     tip.style.top = `${m.t + 8}px`;
   };
-  hit.addEventListener("pointermove", move);
+  // Press and drag along the curve to move the marker; a hover only reads it.
+  let dragging = false;
+  hit.addEventListener("pointermove", (e) => {
+    move(e);
+    if (dragging) o.onPick(at(e.clientX));
+  });
   hit.addEventListener("pointerdown", (e) => {
     move(e);
-    if (o.onPick) o.onPick(at(e.clientX));
+    if (!o.onPick) return;
+    dragging = true;
+    hit.setPointerCapture(e.pointerId);
+    o.onPick(at(e.clientX));
   });
+  for (const end of ["pointerup", "pointercancel"]) hit.addEventListener(end, () => (dragging = false));
   hit.addEventListener("pointerleave", () => {
     cross.setAttribute("visibility", "hidden");
     tip.hidden = true;
   });
-  return { X, Y };
+  return { setMark };
 }
 
 // ---- Buffer ---------------------------------------------------------------------------------
@@ -610,6 +735,91 @@ function setBufferMode(m) {
   $("#buf-design").hidden = m !== "design";
 }
 
+/** Pairs whose pKa is nearer the target than the chosen one, closest first. */
+function suggestPairs(target, pair) {
+  const host = $("#buf-pairs");
+  host.innerHTML = "";
+  host.hidden = true;
+  const gap = (b) => Math.abs(b.pKas[b.k] - target);
+  if (!Number.isFinite(target) || gap(pair) <= 1) return;
+  const better = BUFFERS.filter((b) => gap(b) <= 1).sort((a, b) => gap(a) - gap(b)).slice(0, 3);
+  if (!better.length) return;
+  const lead = document.createElement("span");
+  lead.textContent = `Pairs that buffer well at pH ${target}:`;
+  host.append(lead);
+  for (const b of better) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ct-chip";
+    btn.textContent = /pKa/.test(b.label) ? b.label : `${b.label} (pKa ${b.pKas[b.k].toFixed(2)})`;
+    btn.addEventListener("click", () => {
+      pairSel.value = b.id;
+      updatePairLabels();
+      ask(calcBuffer);
+      flash(pairSel);
+      pairSel.focus({ preventScroll: true });
+    });
+    host.append(btn);
+  }
+  host.hidden = false;
+}
+
+/** A compound name inside a sentence: "acetic acid", but "Tris" and "HEPES". */
+const inline = (name) => (/^(Tris|[A-Z]{2})/.test(name) ? name : name[0].toLowerCase() + name.slice(1));
+const grams = (g) => (g >= 1 ? `${+g.toPrecision(4)} g` : `${+(g * 1000).toPrecision(4)} mg`);
+
+/**
+ * What to weigh for V mL holding Ca and Cb mol/L of the two forms: the two
+ * compounds, or one of them and a strong acid or base. Null for carbonic
+ * acid, which cannot be weighed.
+ */
+function recipe(pair, Ca, Cb, V) {
+  const mm = { acid: Ca * V, base: Cb * V };
+  const parts = {};
+  for (const form of ["acid", "base"]) {
+    const r = pair.weigh?.[form];
+    if (!r) continue;
+    const parsed = parseFormula(r[1]);
+    parts[form] = { name: r[0], html: toHTML(parsed), M: molarMass(parsed.atoms) };
+  }
+  if (!parts.acid && !parts.base) return null;
+  const both = parts.acid && parts.base ? ["acid", "base"].map((f) => ({ ...parts[f], mmol: mm[f], g: (mm[f] * parts[f].M) / 1000 })) : null;
+  let one = null;
+  if (pair.weigh.start) {
+    const f = pair.weigh.start;
+    const other = f === "acid" ? "base" : "acid";
+    one = { ...parts[f], g: ((mm.acid + mm.base) * parts[f].M) / 1000, titrant: f === "acid" ? "NaOH" : "HCl", mmol: mm[other] };
+  }
+  return { both, one };
+}
+
+function recipeBlock(host, r, V) {
+  if (!r) return;
+  const wrap = document.createElement("div");
+  const rows = (r.both || []).filter((c) => c.mmol > 0);
+  const table = rows.length
+    ? `<div class="ct-table-wrap"><table class="ct-table"><thead><tr><th scope="col">Compound</th><th scope="col" class="num ph-hide-sm">Molar mass</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Mass</th></tr></thead><tbody>${rows
+        .map((c) => `<tr><th scope="row">${esc(c.name)} <span class="ct-formula ct-muted ph-hide-sm">${c.html}</span></th><td class="num ph-hide-sm">${c.M.toFixed(2)} g/mol</td><td class="num">${+c.mmol.toPrecision(4)} mmol</td><td class="num"><b>${grams(c.g)}</b></td></tr>`)
+        .join("")}</tbody></table></div>`
+    : "";
+  const o = r.one;
+  const single =
+    o && o.mmol > 0
+      ? `<p class="ct-sub" style="margin: ${table ? "0.75rem" : "0"} 0 0">${table ? "Or dissolve" : "Dissolve"} <strong>${grams(o.g)}</strong> of ${esc(inline(o.name))} and add <strong>${+o.mmol.toPrecision(4)} mmol</strong> of ${o.titrant}${o.mmol < V * 0.5 ? ` (${+o.mmol.toPrecision(4)} mL of a 1 M solution)` : ""}, then make up to ${V} mL.</p>`
+      : "";
+  wrap.innerHTML = `<h3 class="ct-h2">What to weigh for ${V} mL</h3>${table}${single}
+    <p class="ct-hint" style="max-width: 68ch">Masses are for the pure, anhydrous compounds. Correct for water of hydration, or for the strength of a stock solution. Check the final pH with a meter: ionic strength and temperature move it by a few tenths.</p>`;
+  host.appendChild(wrap);
+}
+
+function recipeText(r, V) {
+  if (!r) return [];
+  const out = [];
+  if (r.both) out.push(`For ${V} mL: ${r.both.filter((c) => c.mmol > 0).map((c) => `${grams(c.g)} ${inline(c.name)}`).join(" and ")}`);
+  if (r.one?.mmol > 0) out.push(`${r.both ? "Or" : `For ${V} mL:`} ${grams(r.one.g)} ${inline(r.one.name)} with ${+r.one.mmol.toPrecision(4)} mmol ${r.one.titrant}`);
+  return out;
+}
+
 function formulaOf(name) {
   return esc(name).replace(/₂/g, "<sub>2</sub>").replace(/₃/g, "<sub>3</sub>").replace(/₄/g, "<sub>4</sub>");
 }
@@ -620,6 +830,7 @@ function calcBuffer() {
   const pair = currentPair();
   const pKa = pair.pKas[pair.k];
   const range = `${(pKa - 1).toFixed(2)} to ${(pKa + 1).toFixed(2)}`;
+  suggestPairs(bufferMode === "design" && $("#buf-target").value !== "" ? +$("#buf-target").value : NaN, pair);
   if (bufferMode === "find") {
     const Ca = +$("#buf-acid").value;
     const Cb = +$("#buf-base").value;
@@ -653,19 +864,21 @@ function calcBuffer() {
       rows.push([`pH after adding ${add} mmol of strong ${$("#buf-add-kind").value}`, `pH ${fmtPH(r1.pH)}`], ["Change in pH", signed(r1.pH - r0.pH)]);
       copy.push(`After adding ${add} mmol strong ${$("#buf-add-kind").value} to ${V} mL: pH ${fmtPH(r1.pH)} (change ${signed(r1.pH - r0.pH)})`);
     }
+    const weigh = recipe(pair, Ca, Cb, V);
+    copy.push(...recipeText(weigh, V));
     const warn = Math.abs(pH - pKa) > 1 ? " The pH is more than one unit from the pK<sub>a</sub>, so the mixture buffers poorly." : "";
     showResult({
       pH,
+      from: add > 0 ? r0.pH : null,
       title: `${esc(pair.label)}: ${formulaOf(pair.acid)} ${Ca} M, ${formulaOf(pair.base)} ${Cb} M${add > 0 ? `, then ${add} mmol strong ${$("#buf-add-kind").value} in ${V} mL` : ""}`,
       explanation: `The pH comes from the full charge balance, so it stays right at low concentrations where Henderson-Hasselbalch drifts.${warn}`,
       extra: (host) => {
         const t = document.createElement("div");
         t.innerHTML = `<h3 class="ct-h2">Buffer details</h3><div class="ct-table-wrap"><table class="ct-table"><tbody>${rows.map((r) => `<tr><th scope="row">${r[0]}</th><td class="num">${r[1]}</td></tr>`).join("")}</tbody></table></div>`;
         host.appendChild(t);
+        recipeBlock(host, weigh, V);
         const labels = bufferLabels(pair);
-        const d = document.createElement("div");
-        host.appendChild(d);
-        distributionBlock(d, { pKas: pair.pKas, labels, pH: r0.pH, title: "Species in the buffer" });
+        distributionBlock(host, { pKas: pair.pKas, labels, pH: r0.pH, title: "Species in the buffer" });
       },
       copy,
     });
@@ -689,7 +902,7 @@ function calcBuffer() {
   const pLo = pHat(lo);
   const pHi = pHat(hi);
   if (target < pLo || target > pHi) {
-    setStatus("#buf-status", `This pair at ${Ct} M only reaches pH ${pLo.toFixed(2)} to ${pHi.toFixed(2)}. Choose a pair with a pKₐ nearer ${target}.`);
+    setStatus("#buf-status", `This pair at ${Ct} M only reaches pH ${pLo.toFixed(2)} to ${pHi.toFixed(2)}.${$("#buf-pairs").hidden ? "" : " Choose a pair with a pKₐ nearer the target."}`);
     return hideResult();
   }
   for (let i = 0; i < 80; i++) {
@@ -705,16 +918,16 @@ function calcBuffer() {
   const nA = (Ca * V).toPrecision(4);
   const nB = (Cb * V).toPrecision(4);
   const off = Math.abs(target - pKa) > 1;
+  const weigh = recipe(pair, Ca, Cb, V);
   showResult({
     pH: target,
     title: `Design: ${esc(pair.label)}, ${Ct} M total, ${V} mL, target pH ${target}`,
     explanation: `Mix <strong>${nA} mmol</strong> of ${formulaOf(pair.acid)} with <strong>${nB} mmol</strong> of ${formulaOf(pair.base)} and make up to ${V} mL. That is ${(+Ca.toPrecision(4))} M and ${(+Cb.toPrecision(4))} M, a base to acid ratio of ${(Cb / Ca).toPrecision(4)}.${off ? ` The target is more than one unit from the pK<sub>a</sub> (${pKa}); the buffer works, but with little capacity against acid or base on one side.` : ""} Buffer capacity β = ${beta.toPrecision(3)} mol L⁻¹ per pH unit.`,
     extra: (host) => {
-      const d = document.createElement("div");
-      host.appendChild(d);
-      distributionBlock(d, { pKas: pair.pKas, labels: bufferLabels(pair), pH: target, title: "Species in the buffer" });
+      recipeBlock(host, weigh, V);
+      distributionBlock(host, { pKas: pair.pKas, labels: bufferLabels(pair), pH: target, title: "Species in the buffer" });
     },
-    copy: [`Mix ${nA} mmol ${textOf(pair.acid)} with ${nB} mmol ${textOf(pair.base)} in ${V} mL (${(+Ca.toPrecision(4))} M and ${(+Cb.toPrecision(4))} M)`],
+    copy: [`Mix ${nA} mmol ${textOf(pair.acid)} with ${nB} mmol ${textOf(pair.base)} in ${V} mL (${(+Ca.toPrecision(4))} M and ${(+Cb.toPrecision(4))} M)`, ...recipeText(weigh, V)],
   });
 }
 
@@ -731,11 +944,11 @@ function bufferLabels(pair) {
 }
 
 pairSel.addEventListener("change", updatePairLabels);
-$$("#buffer-modes button").forEach((b) => b.addEventListener("click", () => setBufferMode(b.dataset.bmode)));
-$("#buf-calc").addEventListener("click", () => {
-  calcBuffer();
-  commitState();
-});
+$$("#buffer-modes button").forEach((b) => b.addEventListener("click", () => {
+  setBufferMode(b.dataset.bmode);
+  calcBuffer(); // the old result answers the other question
+}));
+$("#buf-calc").addEventListener("click", () => ask(calcBuffer));
 
 // ---- Titration ------------------------------------------------------------------------------
 
@@ -788,113 +1001,143 @@ function calcTitration() {
   }
   veq.forEach((ve, i) => keyRows.push({ name: veq.length > 1 ? `Equivalence ${i + 1}` : "Equivalence", v: ve, pH: at(ve), eq: true }));
   keyRows.push({ name: "10% past the last equivalence", v: lastEq * 1.1, pH: at(lastEq * 1.1) });
-  const jumpLo = at(lastEq * 0.999);
-  const jumpHi = at(lastEq * 1.001);
-  const [a, b] = jumpLo < jumpHi ? [jumpLo, jumpHi] : [jumpHi, jumpLo];
-  const good = indicatorsFor(a, b);
+  // An indicator needs a jump in pH, so judge every equivalence point: the third one of
+  // phosphoric acid, for example, has none, while the first two do.
+  const span = (ve, by) => [at(ve * (1 - by)), at(ve * (1 + by))].sort((x, y) => x - y);
+  const ends = keyRows
+    .filter((r) => r.eq)
+    .map((r) => {
+      const [lo, hi] = span(r.v, 0.001);
+      const wide = span(r.v, 0.01);
+      const sharp = wide[1] - wide[0] >= 0.4;
+      return { ...r, lo, hi, sharp, jump: wide[1] - wide[0], good: sharp ? indicatorsFor(lo, hi) : [] };
+    });
+  const steepest = ends.reduce((x, y) => (y.jump > x.jump ? y : x));
+  const good = ends.flatMap((r) => r.good);
   const vmax = curve.vmax;
-  titState = { analyte, titrant, curve, veq, ymin, ymax, keyRows, good, a, b, vmax, name: plainLabel(spec) };
+  // Changing a concentration keeps the marker where the reader left it, if the curve still reaches there.
+  const kept = titState && titState.spec === JSON.stringify(spec) && titState.v <= vmax ? titState.v : 0;
+  titState = { analyte, titrant, curve, veq, ymin, ymax, keyRows, ends, steepest, good, vmax, name: plainLabel(spec), spec: JSON.stringify(spec), v: kept };
   drawIndicatorRanges(good);
-
-  const selectV = (v) => {
-    const pH = at(v);
-    titState.v = v;
-    renderTitrationResult(pH, v, acidAnalyte);
-  };
-  renderTitrationResult(at(0), 0, acidAnalyte, true);
-  void selectV;
+  renderTitrationResult(at(kept), kept, acidAnalyte);
 }
 
-function renderTitrationResult(pH, v, acidAnalyte, rebuild = true) {
+function renderTitrationResult(pH, v, acidAnalyte) {
   const t = titState;
   const mL = (x) => (x * 1000).toFixed(2);
   const name = t.name;
-  const copy = [
-    `Titration of ${t.analyte.V * 1000} mL of ${t.analyte.C} M ${name} with ${t.titrant.C} M ${acidAnalyte ? "strong base" : "strong acid"}`,
-    `Equivalence at ${t.veq.map((x) => mL(x) + " mL").join(", ")}`,
-    ...t.keyRows.map((r) => `${r.name}: ${mL(r.v)} mL, pH ${fmtPH(r.pH)}`),
-    `Suitable indicators: ${t.good.map((i) => i.name).join(", ") || "none in range"}`,
-  ];
+  const eq = t.keyRows.filter((r) => r.eq);
+  const last = eq[eq.length - 1];
+  const where = eq.map((r) => `<strong>${mL(r.v)} mL</strong>${eq.length > 1 ? "" : ` at pH <strong>${fmtPH(r.pH)}</strong>`}`);
   showResult({
     pH,
-    title: `${esc(name)}, ${t.analyte.C} M, ${t.analyte.V * 1000} mL, titrated with ${t.titrant.C} M ${acidAnalyte ? "strong base" : "strong acid"}. Values below are at <strong id="tit-at">${mL(v)} mL</strong> of titrant.`,
-    explanation: `Drag the slider or click the curve to read the pH at any volume. Each point is solved from the full charge balance. The steep part of the curve at the last equivalence point spans pH ${t.a.toFixed(2)} to ${t.b.toFixed(2)} (from 0.1% before to 0.1% after).`,
-    extra: rebuild ? (host) => titrationBlock(host, acidAnalyte) : null,
-    copy,
+    title: `${esc(name)}, ${t.analyte.C} M, ${+(t.analyte.V * 1000).toPrecision(6)} mL, titrated with ${t.titrant.C} M ${acidAnalyte ? "strong base" : "strong acid"}. Values below are at <strong id="tit-at">${mL(v)} mL</strong> of titrant.`,
+    explanation: `Equivalence ${eq.length > 1 ? `points at ${where.join(", ")}; the last is at pH <strong>${fmtPH(last.pH)}</strong>` : `at ${where[0]}`}. The steep part of the curve${eq.length > 1 ? `, at ${mL(t.steepest.v)} mL,` : " there"} spans pH ${t.steepest.lo.toFixed(2)} to ${t.steepest.hi.toFixed(2)} (from 0.1% before to 0.1% after). Drag along the curve, or use the slider, to read the pH at any volume. Each point is solved from the full charge balance.`,
+    extra: (host) => titrationBlock(host),
+    copy: [
+      `Equivalence at ${t.veq.map((x) => mL(x) + " mL").join(", ")}`,
+      ...t.keyRows.map((r) => `${r.name}: ${mL(r.v)} mL, pH ${fmtPH(r.pH)}`),
+      ...t.ends.map((r) => `Indicators for ${r.name.toLowerCase()}: ${r.good.map((i) => i.name).join(", ") || "none"}`),
+    ],
   });
-  if (!rebuild) return;
+  lastResult.title = titrationTitle();
 }
 
-function titrationBlock(host, acidAnalyte) {
+const titrationTitle = () => {
+  const t = titState;
+  return `Titration of ${+(t.analyte.V * 1000).toPrecision(6)} mL of ${t.analyte.C} M ${t.name} with ${t.titrant.C} M ${t.analyte.kind.endsWith("acid") ? "strong base" : "strong acid"}, at ${(t.v * 1000).toFixed(2)} mL of titrant`;
+};
+
+function titrationBlock(host) {
   const t = titState;
   const wrap = document.createElement("div");
+  const best = t.steepest.good[0];
   wrap.innerHTML = `<h3 class="ct-h2">Titration curve</h3>
-    <div class="ph-chart" id="tit-chart"></div>
-    <ul class="ph-legend"><li><i style="border-top-color: var(--nitrogen)"></i>pH</li><li><i style="border-top-color: var(--oxygen); border-top-style: dashed"></i>Equivalence point</li>${t.analyte.pKas ? '<li>Hollow circle: half-equivalence</li>' : ""}</ul>
+    <div class="ph-chart ph-chart--drag" id="tit-chart"></div>
+    <ul class="ph-legend"><li><i style="border-top-color: var(--nitrogen)"></i>pH</li><li><i style="border-top-color: var(--oxygen); border-top-style: dashed"></i>Equivalence point</li>${t.analyte.pKas ? "<li>Hollow circle: half-equivalence</li>" : ""}${best ? `<li>Shaded band: where ${esc(best.name.replace(/^[A-Z]/, (c) => c.toLowerCase()))} changes between ${best.from} and ${best.to}</li>` : ""}</ul>
     <div class="ct-field" style="margin-top: 0.75rem">
       <label class="ct-label" for="tit-slider">Volume of titrant added</label>
-      <input class="ph-slider" type="range" id="tit-slider" min="0" max="${t.vmax * 1000}" step="${(t.vmax * 1000) / 800}" value="0" />
+      <input class="ph-slider" type="range" id="tit-slider" min="0" max="${t.vmax * 1000}" step="any" value="${t.v * 1000}" />
     </div>
     <h3 class="ct-h2" style="margin-top: 1.5rem">Key points</h3>
-    <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th scope="col">Point</th><th scope="col" class="num">Titrant (mL)</th><th scope="col" class="num">pH</th></tr></thead>
-    <tbody>${t.keyRows.map((r) => `<tr><th scope="row">${r.name}</th><td class="num">${(r.v * 1000).toFixed(2)}</td><td class="num">${fmtPH(r.pH)}</td></tr>`).join("")}</tbody></table></div>
-    <h3 class="ct-h2" style="margin-top: 1.5rem">Indicators for the last equivalence point</h3>
-    <p class="ct-sub" style="margin: 0">${
-      t.good.length
-        ? t.good.map((i) => `${esc(i.name)} (pH ${i.lo} to ${i.hi}, ${i.from} to ${i.to})`).join("; ") + "."
-        : `No common indicator changes inside pH ${t.a.toFixed(2)} to ${t.b.toFixed(2)}. Use a pH meter.`
-    }</p>`;
+    <p class="ct-hint" style="margin: 0 0 0.5rem">Choose one to move the marker there.</p>
+    <div class="ct-table-wrap"><table class="ct-table ph-keys"><thead><tr><th scope="col">Point</th><th scope="col" class="num">Titrant (mL)</th><th scope="col" class="num">pH</th></tr></thead>
+    <tbody>${t.keyRows.map((r, i) => `<tr><th scope="row"><button type="button" class="ct-link" data-key="${i}">${r.name}</button></th><td class="num">${(r.v * 1000).toFixed(2)}</td><td class="num">${fmtPH(r.pH)}</td></tr>`).join("")}</tbody></table></div>
+    <h3 class="ct-h2" style="margin-top: 1.5rem">Indicators</h3>
+    ${t.ends
+      .map((r) => {
+        const where = t.ends.length > 1 ? `<strong>${r.name}, pH ${r.pH.toFixed(2)}:</strong> ` : "";
+        const what = !r.sharp
+          ? "the pH changes too slowly here for any indicator to show it."
+          : r.good.length
+            ? r.good.map((i) => `${esc(i.name)} (pH ${i.lo} to ${i.hi}, ${i.from} to ${i.to})`).join("; ") + "."
+            : `no common indicator changes inside pH ${r.lo.toFixed(2)} to ${r.hi.toFixed(2)}. Use a pH meter.`;
+        return `<p class="ct-sub" style="margin: 0 0 0.5rem">${where}${where ? what : what[0].toUpperCase() + what.slice(1)}</p>`;
+      })
+      .join("")}`;
   host.appendChild(wrap);
   const chart = $("#tit-chart", wrap);
   const slider = $("#tit-slider", wrap);
   const at = (v) => titrationSystem(t.analyte, t.titrant, v, pKw).pH;
-  const mLtick = (x) => (x * 1000 === Math.round(x * 1000) ? String(Math.round(x * 1000)) : (x * 1000).toFixed(1));
-  let marker = 0;
-  const draw = () => {
-    const vmaxmL = t.vmax * 1000;
+  const vmaxmL = t.vmax * 1000;
+  let geo;
+  const draw = (first) => {
     const step = niceStep(vmaxmL / 6);
     const xticks = [];
-    for (let x = 0; x <= vmaxmL + 1e-9; x += step) xticks.push(x);
-    const geo = plot(chart, {
+    for (let x = 0; x <= vmaxmL + 1e-9; x += step) xticks.push(+x.toPrecision(10));
+    const point = (r, more) => ({ x: r.v * 1000, y: r.pH, label: `${r.name}: ${(r.v * 1000).toFixed(2)} mL, pH ${fmtPH(r.pH)}`, ...more });
+    geo = plot(chart, {
+      key: "tit", first,
       xmin: 0, xmax: vmaxmL, ymin: t.ymin, ymax: t.ymax,
       xticks, yticks: range(t.ymin, t.ymax, t.ymax - t.ymin > 12 ? 2 : 1),
       xlabel: "Titrant added (mL)", ylabel: "pH",
       series: [{ name: "pH", color: "var(--nitrogen)", dash: "", pts: t.curve.points.map((p) => [p.V * 1000, p.pH]) }],
-      vlines: t.veq.map((v) => ({ x: v * 1000, label: "" })),
-      points: [
-        ...t.keyRows.filter((r) => r.half).map((r) => ({ x: r.v * 1000, y: r.pH, label: `${r.name}: ${(r.v * 1000).toFixed(2)} mL, pH ${fmtPH(r.pH)}` })),
-        ...t.keyRows.filter((r) => r.eq).map((r) => ({ x: r.v * 1000, y: r.pH, fill: "var(--oxygen)", stroke: "var(--surface)", r: 5, label: `${r.name}: ${(r.v * 1000).toFixed(2)} mL, pH ${fmtPH(r.pH)}` })),
-      ],
-      marks: [{ x: marker, label: `${marker.toFixed(2)} mL` }],
+      vlines: t.veq.map((v) => ({ x: v * 1000 })),
+      band: best ? { lo: best.lo, hi: best.hi, label: best.name.replace(/ \(.*\)/, "") } : null,
+      points: [...t.keyRows.filter((r) => r.half).map((r) => point(r)), ...t.keyRows.filter((r) => r.eq).map((r) => point(r, { fill: "var(--oxygen)", stroke: "var(--surface)", r: 5 }))],
+      mark: { x: t.v * 1000, label: `${(t.v * 1000).toFixed(2)} mL` },
       yAt: (x) => at(x / 1000),
       readout: (x) => `${x.toFixed(2)} mL<br>pH ${fmtPH(at(x / 1000))}`,
-      onPick: (x) => set(x),
+      onPick: (x) => {
+        stopTravel();
+        set(x);
+      },
       aria: `Titration curve of ${t.name}: pH against titrant volume`,
     });
-    void geo;
-    void mLtick;
   };
   const set = (mL) => {
-    marker = Math.max(0, Math.min(t.vmax * 1000, mL));
-    slider.value = marker;
-    const pH = at(marker / 1000);
-    $("#result-ph").textContent = fmtPH(pH);
-    $("#result-poh").textContent = fmtPH(pKw - pH);
-    $("#result-h").innerHTML = sci(Math.pow(10, -pH), 3).html + " M";
-    $("#result-oh").innerHTML = sci(Math.pow(10, -(pKw - pH)), 3).html + " M";
-    $("#scale-indicator").style.left = `${Math.max(0, Math.min(14, pH)) / 14 * 100}%`;
-    const el = $("#tit-at");
-    if (el) el.textContent = `${marker.toFixed(2)} mL`;
-    const typeEl = $("#solution-type");
-    const mid = pKw / 2;
-    const type = Math.abs(pH - mid) < 0.05 ? "neutral" : pH < mid ? "acidic" : "basic";
-    typeEl.className = `solution-type ${type}`;
-    typeEl.textContent = type === "neutral" ? `Neutral solution (pH ≈ ${mid.toFixed(2)})` : type === "acidic" ? `Acidic solution (pH below ${mid.toFixed(2)})` : `Basic solution (pH above ${mid.toFixed(2)})`;
-    draw();
+    const x = Math.max(0, Math.min(vmaxmL, mL));
+    t.v = x / 1000;
+    slider.value = x;
+    const pH = at(t.v);
+    slider.setAttribute("aria-valuetext", `${x.toFixed(2)} millilitres, pH ${fmtPH(pH)}`);
+    geo.setMark(x, `${x.toFixed(2)} mL`);
+    $("#tit-at").textContent = `${x.toFixed(2)} mL`;
+    lastResult.title = titrationTitle();
+    paintPH(pH, false);
   };
-  slider.addEventListener("input", () => set(+slider.value));
-  draw();
-  observe(chart, draw);
+  let stopTravel = () => {};
+  slider.addEventListener("input", () => {
+    stopTravel();
+    set(+slider.value);
+  });
+  // Arrow keys move by a round step that suits the axis.
+  slider.addEventListener("keydown", (e) => {
+    const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    stopTravel();
+    const step = niceStep(vmaxmL / 200);
+    set(Math.round(t.v * 1000 / step + dir) * step);
+  });
+  $$("button[data-key]", wrap).forEach((b) =>
+    b.addEventListener("click", () => {
+      stopTravel();
+      stopTravel = tween(t.v * 1000, t.keyRows[+b.dataset.key].v * 1000, set, { duration: 700 });
+    }),
+  );
+  draw(true);
+  observe(chart, () => draw(false));
 }
 
 function niceStep(raw) {
@@ -908,10 +1151,7 @@ function range(a, b, step) {
   return out;
 }
 
-$("#tit-calc").addEventListener("click", () => {
-  calcTitration();
-  commitState();
-});
+$("#tit-calc").addEventListener("click", () => ask(calcTitration));
 
 // ---- Reference tables ---------------------------------------------------------------------------
 
@@ -965,15 +1205,14 @@ function commitState() {
   writeParams(Object.fromEntries(stateParams()));
 }
 
-function runActive(commit) {
+function runActive() {
   if (activePane === "convert") calculate();
   else if (activePane === "acid") calcAcid();
   else if (activePane === "buffer") calcBuffer();
   else calcTitration();
-  if (commit) commitState();
 }
 
-const live = debounce(() => runActive(false), 350);
+const live = debounce(() => runActive(), 350);
 for (const pane of PANES) {
   const host = $(`#pane-${pane}`);
   host.addEventListener("input", (e) => {
@@ -990,18 +1229,13 @@ tempEl.addEventListener("input", () => {
 for (const id of ["acid-kind", "acid-name", "tit-kind", "tit-name"]) $("#" + id).addEventListener("change", () => live());
 for (const pane of ["acid", "titration"]) {
   $(`#pane-${pane}`).addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && e.target.matches("input")) {
-      runActive(true);
-    }
+    if (e.key === "Enter" && e.target.matches("input:not([type=range])")) ask(pane === "acid" ? calcAcid : calcTitration);
   });
 }
-$("#acid-calc").addEventListener("click", () => {
-  calcAcid();
-  commitState();
-});
+$("#acid-calc").addEventListener("click", () => ask(calcAcid));
 for (const id of ["buf-acid", "buf-base", "buf-vol", "buf-add", "buf-target", "buf-total", "buf-dvol"]) {
   $("#" + id).addEventListener("keydown", (e) => {
-    if (e.key === "Enter") runActive(true);
+    if (e.key === "Enter") ask(calcBuffer);
   });
 }
 
@@ -1024,22 +1258,23 @@ function restoreFromUrl() {
   }
   updatePairLabels();
   updateTitrantLabel();
-  return Object.keys(p).some((k) => k !== "tab" && k !== "temp");
+  return true;
 }
 
 // Backwards-compatible globals
 window.calculate = calculate;
 window.setpH = setpH;
 window.clearAll = clearAll;
-window.copyResults = () => lastResult && copyText(lastResult.text, "Copied the results");
+window.copyResults = () => lastResult && copyText(resultText(), "Copied the results");
 
 // ---- Start ------------------------------------------------------------------------------------
 
 updateTemp();
-setConvertMode("ph");
+setConvertMode("ph", false);
 setBufferMode("find");
 updatePairLabels();
 renderSubstances();
 drawIndicatorRanges();
-if (restoreFromUrl()) runActive(false);
+restoreFromUrl();
+runActive();
 refreshIcons();

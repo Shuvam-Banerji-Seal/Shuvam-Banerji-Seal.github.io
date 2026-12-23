@@ -93,6 +93,10 @@
         flex-wrap: wrap;
         gap: 0.375rem;
       }
+      .pt-legend-key {
+        gap: 0.5rem 1.25rem;
+        font-size: 0.875rem;
+      }
       .pt-legend-cats button {
         display: inline-flex;
         align-items: center;
@@ -158,8 +162,19 @@
         max-width: 28rem;
         accent-color: var(--nitrogen);
       }
+      .pt-temp-num {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        font-weight: 600;
+      }
+      .pt-temp-num input {
+        width: 5.5rem;
+        min-height: 40px;
+        font-variant-numeric: tabular-nums;
+      }
       .pt-temp output {
-        min-width: 11rem;
+        min-width: 5rem;
         font-variant-numeric: tabular-nums;
         font-weight: 600;
       }
@@ -200,12 +215,25 @@
         cursor: pointer;
         transition: opacity 0.15s ease;
       }
+      /* New colours sweep across the table, one column after another. */
+      @media (prefers-reduced-motion: no-preference) {
+        html:not([data-motion="off"]) .element {
+          transition:
+            opacity 0.15s ease,
+            background-color 0.25s ease;
+        }
+        html:not([data-motion="off"]) .recolour .element {
+          transition:
+            opacity 0.15s ease,
+            background-color 0.35s ease calc(var(--c) * 18ms);
+        }
+      }
       .element[data-cat="unknown"],
       .element.nodata {
         background: var(--surface-2);
       }
-      .element.nodata {
-        opacity: 0.55;
+      .element.nodata:not(.dim) {
+        color: var(--graphite);
       }
       .element.ramp {
         background: color-mix(in oklab, var(--surface-2), var(--nitrogen) calc(var(--t, 0) * var(--ramp-max)));
@@ -279,6 +307,16 @@
         align-items: stretch;
         min-width: 0;
         padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+      }
+      .pt-readout-main {
+        flex: 1;
+        display: flex;
+        gap: 1rem;
+        min-width: 0;
+      }
+      #pt-open {
+        flex: none;
+        align-self: center;
       }
       .pt-readout-sym {
         flex: none;
@@ -395,8 +433,26 @@
       .element-symbol-large[data-cat="unknown"] {
         background: var(--surface-2);
       }
+      #element-details,
+      .ct-stack > section:first-child {
+        scroll-margin-top: 76px;
+      }
+      #detail-name:focus {
+        outline: none;
+      }
+      .pt-orb i {
+        font-style: normal;
+      }
+      .pt-chart .hit {
+        cursor: pointer;
+      }
+      .pt-chart .near {
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 2;
+      }
       .pt-detail-title {
-        flex: 1 1 14rem;
+        flex: 1 1 13rem;
         min-width: 0;
       }
       .pt-detail-title h2 {
@@ -413,6 +469,9 @@
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
+      }
+      .pt-detail-actions .ct-btn {
+        padding-inline: 0.8125rem;
       }
       .pt-config {
         margin-top: 1.5rem;
@@ -589,6 +648,14 @@
         .element .s {
           font-size: 1.0625rem;
         }
+        .pt-temp input[type="range"] {
+          flex-basis: 100%;
+          max-width: none;
+          min-height: 40px;
+        }
+        .pt-legend-cats button {
+          min-height: 40px;
+        }
         .element-symbol-large {
           width: 5rem;
           height: 5rem;
@@ -657,7 +724,7 @@
                 </select>
               </div>
               <div class="ct-field">
-                <label class="ct-label" for="state-filter">State at 25 &deg;C</label>
+                <label class="ct-label" for="state-filter" id="state-label">State at 25 &deg;C</label>
                 <select class="ct-select" id="state-filter">
                   <option value="">All states</option>
                   <option value="solid">Solid</option>
@@ -682,8 +749,8 @@
                 <div class="periodic-table" id="periodic-table" role="group" aria-label="Periodic table of the elements"></div>
               </div>
               <p class="pt-hint">
-                Click an element for details. Shift-click, or press C on a focused element, to add it to the comparison.
-                Arrow keys move between elements.
+                Click an element to select it, and again for the full details. Shift-click, or press C on a focused
+                element, to add it to the comparison. Arrow keys move between elements.
                 On a narrow screen, scroll the table sideways or switch to the list.
               </p>
             </div>
@@ -695,17 +762,17 @@
             </div>
           </section>
 
-          <section class="panel ct-panel pt-trend" id="trend-card" hidden aria-labelledby="trend-heading">
+          <section class="panel ct-panel ct-result pt-trend" id="trend-card" hidden aria-labelledby="trend-heading">
             <h2 class="ct-h" id="trend-heading">Trend</h2>
             <p class="ct-sub" id="trend-sub"></p>
             <div class="pt-chart" id="trend-chart"></div>
           </section>
 
-          <section class="panel ct-panel" id="element-details" hidden aria-labelledby="detail-name">
+          <section class="panel ct-panel ct-result" id="element-details" hidden aria-labelledby="detail-name">
             <div class="pt-detail-head">
               <div class="element-symbol-large" id="detail-symbol" aria-hidden="true">-</div>
               <div class="pt-detail-title element-info-main">
-                <h2 id="detail-name">-</h2>
+                <h2 id="detail-name" tabindex="-1">-</h2>
                 <p id="detail-number">-</p>
               </div>
               <div class="pt-detail-actions">
@@ -714,6 +781,7 @@
                 <button type="button" class="ct-btn" id="detail-compare" aria-pressed="false">Add to comparison</button>
                 <a class="ct-btn" id="detail-mw" href="mol-weight.html">Molar mass</a>
                 <button type="button" class="ct-btn" id="detail-link">Copy link</button>
+                <button type="button" class="ct-btn" id="detail-back">Back to the table</button>
               </div>
             </div>
             <p id="detail-summary" class="element-summary" style="max-width: 68ch; margin: 0 0 1.5rem">-</p>
@@ -749,7 +817,7 @@
             </div>
           </section>
 
-          <section class="panel ct-panel" id="comparison-card" hidden aria-labelledby="cmp-heading">
+          <section class="panel ct-panel ct-result" id="comparison-card" hidden aria-labelledby="cmp-heading">
             <div class="ct-actions" style="justify-content: space-between; margin-bottom: 0.75rem">
               <h2 class="ct-h" id="cmp-heading" style="margin: 0">Comparison</h2>
               <div class="ct-actions">

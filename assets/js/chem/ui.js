@@ -1,6 +1,7 @@
 /**
  * ui.js: small helpers shared by the chemistry tool pages.
  */
+import { moving } from "../motion-kit.js";
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -65,6 +66,19 @@ export function toast(message, kind = "ok") {
   toastEl.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+}
+
+/**
+ * After the user asks for a result: scroll just far enough that its first
+ * `peek` pixels are on screen. Does nothing when they already are.
+ */
+export function bring(el, peek = 320) {
+  const view = window.visualViewport?.height ?? innerHeight;
+  const r = el.getBoundingClientRect();
+  const nav = 72; // sticky navbar
+  const over = r.top + Math.min(r.height, peek, view - nav) - view;
+  const by = r.top < nav ? r.top - nav : over > 0 ? Math.min(over + 16, r.top - nav) : 0;
+  if (Math.abs(by) > 1) window.scrollBy({ top: by, behavior: moving() ? "smooth" : "auto" });
 }
 
 /** Copy text to the clipboard, with a fallback for non-secure contexts. */

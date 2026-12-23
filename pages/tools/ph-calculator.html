@@ -202,7 +202,16 @@
         border: 2px solid var(--ink);
         border-radius: 2px;
         background: var(--surface);
-        transition: left 0.25s ease;
+      }
+      /* Where the pH was before acid or base was added */
+      .scale-from {
+        position: absolute;
+        top: -4px;
+        width: 2px;
+        height: 22px;
+        margin-left: -1px;
+        background: var(--ink);
+        opacity: 0.6;
       }
       .scale-ticks {
         display: flex;
@@ -246,6 +255,17 @@
       .ph-chart text.lbl {
         fill: var(--ink);
         font-weight: 600;
+      }
+      .ph-chart .band {
+        fill: var(--nitrogen-wash);
+      }
+      .ph-chart--drag .hit {
+        cursor: ew-resize;
+      }
+      .ph-keys button {
+        min-height: 24px;
+        font-weight: 600;
+        text-align: left;
       }
       .ph-chart .axis {
         stroke: var(--rule-strong);
@@ -349,6 +369,26 @@
         }
         .ph-tile dd {
           font-size: 1.1875rem;
+        }
+        .ph-hide-sm {
+          display: none;
+        }
+        .ph-keys button {
+          min-height: 40px;
+        }
+        #tit-slider {
+          min-height: 40px;
+        }
+        #indicator-table td:nth-child(2) {
+          white-space: nowrap;
+        }
+        #indicator-table th {
+          white-space: normal;
+        }
+        #indicator-table th,
+        #indicator-table td {
+          padding-inline: 0.25rem;
+          font-size: 0.875rem;
         }
         #indicator-table th:nth-child(4),
         #indicator-table td:nth-child(4) {
@@ -519,6 +559,7 @@
                 </div>
               </div>
               <div class="ct-status" id="buf-status" role="status" aria-live="polite"></div>
+              <div class="ct-fixes" id="buf-pairs" hidden></div>
               <div class="ct-actions ph-actions">
                 <button type="button" class="ct-btn ct-btn--primary" id="buf-calc">Calculate</button>
               </div>
@@ -557,7 +598,7 @@
             </div>
           </section>
 
-          <section class="panel ct-panel" id="results-card" style="display: none" aria-labelledby="results-heading">
+          <section class="panel ct-panel ct-result" id="results-card" style="display: none" aria-labelledby="results-heading">
             <div class="ph-results-head results-header">
               <h2 class="ct-h" id="results-heading">Results</h2>
               <div class="ct-actions">
@@ -565,6 +606,8 @@
                 <button type="button" class="ct-btn ct-btn--small" id="link-btn">Copy link</button>
               </div>
             </div>
+            <p class="ct-example" id="ph-example" hidden>Example: vinegar, about pH 2.9. Enter your own value above to replace it.</p>
+            <p class="ct-sr" id="result-live" role="status" aria-live="polite"></p>
             <p class="ct-muted" id="result-title" style="margin: 0 0 1rem"></p>
             <dl class="ph-tiles results-grid">
               <div class="ph-tile main result-item"><dt class="result-label">pH</dt><dd class="result-value" id="result-ph">-</dd></div>
@@ -575,6 +618,7 @@
             <p class="solution-type" id="solution-type"></p>
             <div class="ph-scale">
               <div class="scale-bar" role="img" aria-label="pH scale from 0 to 14">
+                <div class="scale-from" id="scale-from" title="pH before the addition" hidden></div>
                 <div class="scale-indicator" id="scale-indicator"></div>
               </div>
               <div class="scale-ticks" aria-hidden="true"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12</span><span>14</span></div>
