@@ -219,6 +219,32 @@
         max-width: 46ch;
         color: var(--graphite);
       }
+      .wc-empty .wc-controls {
+        margin: 0;
+      }
+      /* On a narrow screen the text needs more height than the picture has. */
+      @media (max-width: 640px) {
+        .wc-stage.is-empty {
+          width: 100%;
+          aspect-ratio: auto;
+        }
+        .wc-stage.is-empty .wc-empty {
+          position: relative;
+          min-height: 52vw;
+        }
+      }
+      .wc-stage.is-recording {
+        outline: 3px solid var(--oxygen);
+        outline-offset: 2px;
+      }
+      /* The strings are drawn light, for a camera picture behind them. */
+      .wc-stage.no-camera {
+        background: color-mix(in srgb, var(--nitrogen) 16%, black);
+      }
+      .wc-stage.guitar-view {
+        cursor: pointer;
+        touch-action: none;
+      }
       .wc-hud {
         position: absolute;
         top: 0.75rem;
@@ -323,6 +349,10 @@
         border-color: var(--nitrogen);
         color: var(--nitrogen);
       }
+      .wc-btn[hidden] {
+        display: none;
+      }
+      .wc-btn.recording[aria-pressed="true"],
       .wc-btn.recording {
         border-color: var(--oxygen);
         color: var(--oxygen-text);
@@ -394,6 +424,54 @@
         font-size: 0.875rem;
         color: var(--ink);
         overflow-wrap: anywhere;
+      }
+      /* Ready for a call: one row per test */
+      .wc-call {
+        list-style: none;
+        margin: 0.75rem 0 0;
+        padding: 0;
+        border-top: 1px solid var(--rule);
+      }
+      .wc-call li {
+        display: grid;
+        grid-template-columns: 8rem 7.5rem minmax(0, 1fr) auto;
+        gap: 0.25rem 1rem;
+        align-items: center;
+        min-height: 3rem;
+        padding: 0.4rem 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 0.9375rem;
+      }
+      .wc-call-name {
+        font-weight: 600;
+      }
+      .wc-call-verdict {
+        font-weight: 400;
+        color: var(--graphite);
+      }
+      .wc-call [data-state="good"] .wc-call-verdict {
+        font-weight: 600;
+        color: var(--nitrogen);
+      }
+      .wc-call [data-state="warn"] .wc-call-verdict {
+        font-weight: 600;
+        color: var(--oxygen-text);
+      }
+      .wc-call-text {
+        color: var(--graphite);
+        line-height: 1.5;
+      }
+      .wc-heard {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .wc-heard[hidden] {
+        display: none;
+      }
+      .wc-call-sum {
+        margin: 0;
+        color: var(--ink);
       }
       .wc-probe {
         width: 100%;
@@ -533,6 +611,38 @@
         align-items: center;
         margin: 1rem 0;
       }
+      .chord-diagram {
+        flex: none;
+        width: 118px;
+        height: 122px;
+      }
+      .chord-diagram .grid {
+        stroke: var(--rule-strong);
+      }
+      .chord-diagram .nut {
+        stroke: var(--ink);
+        stroke-width: 3;
+      }
+      .chord-diagram .dot {
+        fill: var(--nitrogen);
+        stroke: var(--nitrogen);
+        stroke-width: 1.5;
+      }
+      .chord-diagram .dot.open {
+        fill: none;
+        stroke: var(--graphite);
+      }
+      .chord-diagram text {
+        fill: var(--graphite);
+        font: 500 11px var(--font-body);
+        text-anchor: middle;
+      }
+      .chord-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }
       .guitar-label {
         font-size: 0.9375rem;
         color: var(--graphite);
@@ -666,11 +776,25 @@
         .wc-report > div {
           grid-template-columns: minmax(6.5rem, 8rem) minmax(0, 1fr);
         }
+        .wc-call li {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+        .wc-call-text,
+        .wc-heard {
+          grid-column: 1 / -1;
+        }
+        .snap-meta a,
+        .snap-meta button {
+          min-height: 40px;
+          display: inline-flex;
+          align-items: center;
+        }
         .wc-modes {
           width: 100%;
         }
         .wc-mode-btn {
           flex: 1;
+          min-height: 40px;
         }
       }
     </style>
@@ -715,7 +839,7 @@
           </div>
         </div>
 
-        <div class="wc-stage mirrored" id="stage">
+        <div class="wc-stage mirrored is-empty" id="stage">
           <video id="cam" autoplay playsinline muted></video>
           <canvas class="overlay" id="overlay"></canvas>
           <div class="wc-hud" id="hud" aria-hidden="true"></div>
@@ -727,9 +851,14 @@
               and frame rate. Your browser asks for permission first. The
               video stays on this device.
             </p>
-            <button class="wc-btn primary" id="stage-start-btn" type="button">
-              <i data-lucide="video" aria-hidden="true"></i> Start camera
-            </button>
+            <div class="wc-controls">
+              <button class="wc-btn primary" id="stage-start-btn" type="button">
+                <i data-lucide="video" aria-hidden="true"></i> Start camera
+              </button>
+              <button class="wc-btn" id="stage-nocam-btn" type="button" hidden>
+                Play without the camera
+              </button>
+            </div>
           </div>
         </div>
 
@@ -821,6 +950,60 @@
             <kbd>F</kbd> fullscreen. Snapshots are saved as the picture you
             see, including the mirror setting.
           </p>
+
+          <section class="wc-section" aria-labelledby="wc-caps-h">
+            <h2 id="wc-caps-h">Snapshots and recordings</h2>
+            <p class="wc-hint" id="snaps-empty">
+              Nothing captured yet. Snapshots and recordings stay in this tab
+              until you save or remove them.
+            </p>
+            <div class="snaps" id="snaps"></div>
+          </section>
+
+          <section class="wc-section" aria-labelledby="wc-call-h">
+            <h2 id="wc-call-h">Ready for a call?</h2>
+            <p class="wc-call-sum" id="wc-call-sum" role="status">
+              One press tests the camera and the microphone and plays a short
+              tone.
+            </p>
+            <div class="wc-controls">
+              <button class="wc-btn" id="wc-call-btn" type="button">
+                <i data-lucide="list-checks" aria-hidden="true"></i> Check
+                everything
+              </button>
+            </div>
+            <ul class="wc-call" id="wc-call">
+              <li data-check="picture" data-state="wait">
+                <span class="wc-call-name">Picture size</span>
+                <span class="wc-call-verdict">Not checked</span>
+                <span class="wc-call-text">Start the camera.</span>
+              </li>
+              <li data-check="motion" data-state="wait">
+                <span class="wc-call-name">Smoothness</span>
+                <span class="wc-call-verdict">Not checked</span>
+                <span class="wc-call-text">Start the camera.</span>
+              </li>
+              <li data-check="light" data-state="wait">
+                <span class="wc-call-name">Light</span>
+                <span class="wc-call-verdict">Not checked</span>
+                <span class="wc-call-text">Start the camera.</span>
+              </li>
+              <li data-check="mic" data-state="wait">
+                <span class="wc-call-name">Microphone</span>
+                <span class="wc-call-verdict">Not checked</span>
+                <span class="wc-call-text">Start the microphone test and say something.</span>
+              </li>
+              <li data-check="sound" data-state="wait">
+                <span class="wc-call-name">Speakers</span>
+                <span class="wc-call-verdict">Not checked</span>
+                <span class="wc-call-text">Play a test tone.</span>
+                <span class="wc-heard" id="wc-heard" hidden>
+                  <button class="wc-btn" id="wc-heard-yes" type="button">I heard it</button>
+                  <button class="wc-btn" id="wc-heard-no" type="button">I did not</button>
+                </span>
+              </li>
+            </ul>
+          </section>
 
           <section class="wc-section" aria-labelledby="wc-report-h">
             <h2 id="wc-report-h">Camera report</h2>
@@ -941,8 +1124,8 @@
             </p>
             <div class="wc-controls">
               <button class="wc-btn" id="mic-rec-btn" type="button" disabled>
-                <i data-lucide="disc-3" aria-hidden="true"></i> Record 5
-                seconds and play back
+                <i data-lucide="disc-3" aria-hidden="true"></i>
+                <span id="mic-rec-label">Record 5 seconds and play back</span>
               </button>
               <audio id="mic-audio" controls hidden></audio>
             </div>
@@ -978,15 +1161,6 @@
               left and right are not swapped. Keep the volume low first.
             </p>
           </section>
-
-          <section class="wc-section" aria-labelledby="wc-caps-h">
-            <h2 id="wc-caps-h">Snapshots and recordings</h2>
-            <p class="wc-hint" id="snaps-empty">
-              Nothing captured yet. Snapshots and recordings stay in this tab
-              until you save or remove them.
-            </p>
-            <div class="snaps" id="snaps"></div>
-          </section>
         </div>
 
         <!-- guitar controls -->
@@ -997,6 +1171,8 @@
           style="display: none"
         >
           <div class="guitar-bar">
+            <svg class="chord-diagram" id="chord-diagram" viewBox="0 0 118 122" role="img" aria-label="Chord diagram"></svg>
+            <div class="chord-buttons" role="group" aria-labelledby="chord-label">
             <span class="guitar-label" id="chord-label">Chord</span>
             <button class="chord-btn" data-chord="Em" type="button">Em</button>
             <button class="chord-btn active" data-chord="G" type="button">
@@ -1010,6 +1186,7 @@
             <button class="chord-btn" data-chord="Em7" type="button">
               Em7
             </button>
+            </div>
             <label class="guitar-slider" for="guitar-vol">
               Volume
               <input
@@ -1195,8 +1372,9 @@
             the top and hold, or raise two to five fingers. Hold index and
             little finger up for half a second for rock mode. Choose a
             strumming hand to play with both hands: one strums while the other
-            picks chords and bends. No camera model? Keys 1 to 8 pick a chord,
-            Up and Down strum and R toggles rock mode.
+            picks chords and bends. Without the camera, drag a finger or the
+            mouse across the strings, or use the keyboard: 1 to 8 pick a
+            chord, Up and Down strum and R toggles rock mode.
           </p>
         </div>
 

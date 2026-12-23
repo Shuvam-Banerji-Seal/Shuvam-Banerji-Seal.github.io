@@ -3,9 +3,11 @@
 // resolution, measured frame rate, dropped frames, resolution probe), an
 // exposure check, camera controls the driver exposes, snapshots, video
 // recording, a microphone level test and a left/right speaker test. The
-// optional air-guitar mode (air-guitar.js) uses MediaPipe hand tracking.
+// "Ready for a call?" list sums the tests up as they run. The optional
+// air-guitar mode (air-guitar.js) uses MediaPipe hand tracking.
 
 import "./air-guitar.js";
+import { EASE, burst, enter, flash, moving, roll } from "./motion-kit.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -88,6 +90,63 @@ function stamp() {
     .replace("T", "-");
 }
 
+/* ───────────────────────── Ready for a call? ───────────────────────── */
+
+const CALL_LABEL = { wait: "Not checked", good: "Good", warn: "Look at this" };
+
+/** One verdict per test, filled in while the tests below run. */
+class CallCheck {
+  constructor() {
+    this.rows = new Map();
+    for (const li of document.querySelectorAll("#wc-call [data-check]")) {
+      this.rows.set(li.dataset.check, {
+        li,
+        verdict: li.querySelector(".wc-call-verdict"),
+        text: li.querySelector(".wc-call-text"),
+        state: "wait",
+        next: "wait",
+        streak: 0,
+      });
+    }
+    this.celebrated = false;
+  }
+
+  /** `need`: readings in a row before a changed verdict counts, so it does not flicker. */
+  set(id, state, text, need = 1) {
+    const row = this.rows.get(id);
+    if (!row) return;
+    if (state !== row.state) {
+      row.streak = state === row.next ? row.streak + 1 : 1;
+      row.next = state;
+      if (row.streak < need) return;
+      row.state = state;
+      row.li.dataset.state = state;
+      roll(row.verdict, CALL_LABEL[state]);
+      flash(row.li, { colour: "var(--surface-2)" });
+      this.sum();
+    } else {
+      row.next = state;
+      row.streak = 0;
+    }
+    if (row.text.textContent !== text) row.text.textContent = text;
+  }
+
+  sum() {
+    const rows = [...this.rows.values()];
+    const warn = rows.filter((r) => r.state === "warn");
+    const good = rows.filter((r) => r.state === "good");
+    const names = warn.map((r) => r.li.querySelector(".wc-call-name").textContent.toLowerCase());
+    let text = `${good.length} of ${rows.length} checked and fine.`;
+    if (warn.length) text = `Look at: ${names.join(", ")}. ${good.length} of ${rows.length} are fine.`;
+    else if (good.length === rows.length) text = "All five are fine. You are ready for a call.";
+    $("wc-call-sum").textContent = text;
+    if (good.length === rows.length && !this.celebrated) {
+      this.celebrated = true;
+      burst($("wc-call-sum"));
+    }
+  }
+}
+
 /* ───────────────────────── Camera ───────────────────────── */
 
 class WebcamTester {
@@ -145,6 +204,8 @@ class WebcamTester {
     $("freeze-btn").addEventListener("click", () => this.toggleFreeze());
     $("fs-btn").addEventListener("click", () => this.fullscreen());
     $("probe-btn").addEventListener("click", () => this.probe());
+    $("wc-call-btn").addEventListener("click", () => this.checkForCall());
+    $("stage-nocam-btn").addEventListener("click", () => this.playWithoutCamera());
     $("copy-report-btn").addEventListener("click", () => this.copyReport());
     for (const id of ["device-select", "res-select", "fps-select"]) {
       $(id).addEventListener("change", () => {
@@ -279,7 +340,8 @@ class WebcamTester {
       );
       track.addEventListener("unmute", () => this.toast("Camera is back."));
 
-      $("stage-empty").hidden = true;
+      this.setEmpty(false);
+      enter(this.video, { y: 0, scale: 0.97 });
       this.starting = false;
       await this.populateDevices();
       this.readTrackStats();
@@ -301,12 +363,41 @@ class WebcamTester {
     }
   }
 
+  /** Camera, then microphone, then a tone, so one press covers a call. */
+  async checkForCall() {
+    const btn = $("wc-call-btn");
+    btn.disabled = true;
+    try {
+      if (!this.stream) await this.start();
+      if (!mic.stream) await mic.start();
+      await speakers.tone(0, "both sides");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /** The air guitar can be played with a finger or the mouse alone. */
+  playWithoutCamera() {
+    this.clearError();
+    this.setEmpty(false);
+    this.stage.classList.add("no-camera");
+    window.AirGuitar?.show();
+    window.AirGuitar?.say("Drag across the strings to strum, or press one string. Chords are along the top.");
+  }
+
+  /** The panel that covers the stage while there is no picture. */
+  setEmpty(on) {
+    $("stage-empty").hidden = !on;
+    this.stage.classList.toggle("is-empty", on);
+    this.stage.classList.remove("no-camera");
+  }
+
   /** Stop the camera. `reason` is shown to the user (unplugged, etc.). */
   stop(reason) {
     this.startToken += 1;
     this.starting = false;
     this.stopStream();
-    $("stage-empty").hidden = false;
+    this.setEmpty(true);
     $("stage-empty-title").textContent = reason
       ? "The camera stopped"
       : "The camera is off";
@@ -436,7 +527,8 @@ class WebcamTester {
     box.textContent = "";
     box.append(el("strong", { text: title }), document.createElement("br"), body);
     box.classList.add("show");
-    $("stage-empty").hidden = false;
+    calls.set("picture", "warn", `${title} ${body}`);
+    this.setEmpty(true);
     $("stage-empty-title").textContent = title.replace(/\.$/, "");
     $("stage-empty-text").textContent = body;
     this.setState("Camera off");
@@ -538,6 +630,12 @@ class WebcamTester {
     } else {
       $("stat-caps").textContent = "Not reported by this browser";
     }
+    if (s.width) {
+      const lines = Math.min(s.width, s.height);
+      if (lines >= 720) calls.set("picture", "good", `${res}. Sharp enough for any call.`);
+      else if (lines >= 480) calls.set("picture", "good", `${res}. Fine in a small window; choose 720p for a sharper picture.`);
+      else calls.set("picture", "warn", `${res} is small and will look soft. Choose a larger size above.`);
+    }
     this.setState(
       `Live, ${res}${this.fpsValue ? `, ${this.fpsValue} fps` : ""}${this.recorder ? ", recording" : ""}`,
     );
@@ -563,6 +661,17 @@ class WebcamTester {
       if (now - this.fpsLast >= 1000) {
         this.fpsValue = Math.round((this.fpsFrames * 1000) / (now - this.fpsLast));
         $("stat-fps").textContent = `${this.fpsValue} fps (measured)`;
+        if (!document.hidden && !this.frozen && !this.guitarMode) {
+          const slow = this.fpsValue < 15;
+          calls.set(
+            "motion",
+            slow ? "warn" : "good",
+            slow
+              ? `${this.fpsValue} frames a second looks choppy. More light or a smaller size usually helps.`
+              : `${this.fpsValue} frames a second${this.fpsValue < 24 ? ". Good enough for a call" : ""}.`,
+            2,
+          );
+        }
         this.updateDropped();
         this.fpsFrames = 0;
         this.fpsLast = now;
@@ -669,6 +778,7 @@ class WebcamTester {
       summary = "Large areas are pure black.";
       hint = "Shadow detail is lost. Add a soft light on the dark side.";
     }
+    calls.set("light", hint ? "warn" : "good", hint ? `${summary} ${hint}` : summary, 3);
     $("img-summary").textContent = summary;
     $("img-detail").textContent = `Average brightness ${Math.round(mean * 100)}%. Clipped shadows ${lowPct.toFixed(1)}%, clipped highlights ${highPct.toFixed(1)}%. ${hint}`.trim();
   }
@@ -890,6 +1000,7 @@ class WebcamTester {
   // ── captures ──────────────────────────────────────────────────────────
   addCapture(node, url) {
     $("snaps").prepend(node);
+    $("snaps").hidden = false;
     this.captures.unshift({ node, url });
     while (this.captures.length > MAX_CAPTURES) {
       const old = this.captures.pop();
@@ -897,6 +1008,31 @@ class WebcamTester {
       URL.revokeObjectURL(old.url);
     }
     $("snaps-empty").hidden = true;
+    this.flyFromStage(node);
+  }
+
+  /** The new capture travels from the live picture to its place in the list. */
+  flyFromStage(node) {
+    if (!moving()) return;
+    const media = node.firstElementChild;
+    const run = () => {
+      const a = this.stage.getBoundingClientRect();
+      const b = media.getBoundingClientRect();
+      if (!b.width || !b.height) return;
+      media.animate(
+        [
+          {
+            transformOrigin: "0 0",
+            transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`,
+            opacity: 0.9,
+          },
+          { transformOrigin: "0 0", transform: "none", opacity: 1 },
+        ],
+        { duration: 480, easing: EASE },
+      );
+    };
+    if (media.decode) media.decode().then(run, () => {});
+    else enter(node);
   }
 
   removeCapture(node) {
@@ -1032,6 +1168,9 @@ class WebcamTester {
     $("record-btn").setAttribute("aria-pressed", "true");
     $("record-btn-label").textContent = "Stop recording";
     $("live-dot").classList.add("rec");
+    this.stage.classList.add("is-recording");
+    setIcon($("record-btn"), "square");
+    enter($("record-btn").querySelector("svg, i"), { y: 0, scale: 0.3 });
     this.setState("Recording");
     this.hudTimer = window.setInterval(() => {
       this.renderHud();
@@ -1064,6 +1203,8 @@ class WebcamTester {
     $("record-btn").setAttribute("aria-pressed", "false");
     $("record-btn-label").textContent = "Record video";
     $("live-dot").classList.remove("rec");
+    this.stage.classList.remove("is-recording");
+    setIcon($("record-btn"), "circle");
     if (this.stream) this.readTrackStats();
     else this.setState("Camera off");
     this.renderHud();
@@ -1074,6 +1215,17 @@ class WebcamTester {
     const ext = type.includes("mp4") ? "mp4" : "webm";
     const name = `webcam-${stamp()}.${ext}`;
     const player = el("video", { src: url, controls: "", preload: "metadata", playsinline: "" });
+    // MediaRecorder leaves the length out of a webm, which breaks the seek
+    // bar. Jumping far ahead makes the browser work the length out.
+    player.addEventListener(
+      "loadedmetadata",
+      () => {
+        if (Number.isFinite(player.duration)) return;
+        player.addEventListener("durationchange", () => (player.currentTime = 0), { once: true });
+        player.currentTime = 1e7;
+      },
+      { once: true },
+    );
     const save = el("a", { href: url, download: name, text: "Save" });
     const remove = el("button", { type: "button", text: "Remove" });
     const item = el(
@@ -1250,7 +1402,9 @@ class MicTester {
         NotReadableError: "The microphone is busy in another app.",
         OverconstrainedError: "That microphone is not available. Choose another one.",
       };
-      this.message(msgs[e.name] || `Microphone error: ${e.message || e.name}`);
+      const why = msgs[e.name] || `Microphone error: ${e.message || e.name}`;
+      this.message(why);
+      calls.set("mic", "warn", why);
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -1266,6 +1420,9 @@ class MicTester {
     });
     this.startedAt = performance.now();
     this.lastLoud = this.startedAt;
+    this.heardMs = 0;
+    this.clipMs = 0;
+    this.lastDraw = this.startedAt;
     this.peak = -80;
     $("mic-btn-label").textContent = "Stop microphone test";
     $("mic-btn").setAttribute("aria-pressed", "true");
@@ -1313,14 +1470,20 @@ class MicTester {
       const rms = Math.sqrt(sum / data.length);
       const db = Math.max(-80, 20 * Math.log10(rms || 1e-5));
       const pkDb = Math.max(-80, 20 * Math.log10(pk || 1e-5));
-      // Fast attack, slow release, like a real meter.
-      this.level = db > this.level ? db : this.level - 0.6;
       const now = performance.now();
+      const dt = Math.min(250, now - this.lastDraw);
+      this.lastDraw = now;
+      // Fast attack, slow release (36 dB a second), like a real meter.
+      this.level = db > this.level ? db : Math.max(db, this.level - dt * 0.036);
       if (pkDb >= this.peak || now - this.peakAt > 1500) {
         this.peak = pkDb;
         this.peakAt = now;
       }
       if (db > -55) this.lastLoud = now;
+      // The tone from the speaker test must not count as the user's voice.
+      if (db > -45 && now > speakers.quietAt) this.heardMs += dt;
+      // Clipping counts when it lasts: one click is not a wrong input gain.
+      this.clipMs = pkDb > -1 ? this.clipMs + dt : Math.max(0, this.clipMs - dt * 0.1);
       const pct = ((Math.max(this.level, -80) + 80) / 80) * 100;
       const fill = $("mic-fill");
       fill.style.width = `${pct}%`;
@@ -1333,6 +1496,9 @@ class MicTester {
         const meter = $("mic-meter");
         meter.setAttribute("aria-valuenow", String(Math.round(this.level)));
         meter.setAttribute("aria-valuetext", `${Math.round(this.level)} decibels`);
+        if (this.clipMs > 150) calls.set("mic", "warn", "Too loud, the sound is clipping. Move back or lower the input gain.");
+        else if (this.heardMs > 250) calls.set("mic", "good", `Heard you, with peaks at ${Math.min(0, this.peak).toFixed(0)} dB.`, 2);
+        else if (now - this.startedAt > 4000) calls.set("mic", "warn", "Nothing heard yet. Say something, or check the mute switch and the chosen microphone.");
         if (pkDb > -1) {
           this.message("The signal is clipping. Move back from the microphone or lower its input gain.");
         } else if (now - this.lastLoud > 3000 && now - this.startedAt > 3000) {
@@ -1369,7 +1535,20 @@ class MicTester {
     $("mic-rec-btn").disabled = true;
     this.message("Recording for 5 seconds. Speak normally.");
     rec.start();
-    window.setTimeout(() => rec.state !== "inactive" && rec.stop(), 5000);
+    const label = $("mic-rec-label");
+    const idle = label.textContent;
+    let left = 5;
+    roll(label, `Recording, ${left} s left`);
+    const timer = window.setInterval(() => {
+      left -= 1;
+      if (left > 0 && rec.state !== "inactive") {
+        roll(label, `Recording, ${left} s left`);
+        return;
+      }
+      window.clearInterval(timer);
+      label.textContent = idle;
+      if (rec.state !== "inactive") rec.stop();
+    }, 1000);
   }
 }
 
@@ -1378,7 +1557,7 @@ class MicTester {
 class SpeakerTester {
   constructor() {
     this.ctx = null;
-    this.timer = null;
+    this.quietAt = 0; // when the last test sound has died away
   }
 
   bind() {
@@ -1387,6 +1566,14 @@ class SpeakerTester {
     $("spk-both-btn").addEventListener("click", () => this.tone(0, "both sides"));
     $("spk-sweep-btn").addEventListener("click", () => this.sweep());
     $("speaker-select").addEventListener("change", () => this.route());
+    $("wc-heard-yes").addEventListener("click", () => {
+      calls.set("sound", "good", "You heard the test tone.");
+      this.ask(false);
+    });
+    $("wc-heard-no").addEventListener("click", () => {
+      calls.set("sound", "warn", "Check the volume, the output device below and any headphones, then play the tone again.");
+      this.ask(false);
+    });
   }
 
   message(text) {
@@ -1421,9 +1608,19 @@ class SpeakerTester {
     }
   }
 
+  /** Only the user can say whether the tone was heard. */
+  ask(on) {
+    const box = $("wc-heard");
+    if (box.hidden === !on) return;
+    box.hidden = !on;
+    if (on) enter(box, { y: 0, x: 10 });
+  }
+
   async tone(pan, side) {
     const ctx = await this.ensure();
     if (!ctx) return;
+    this.quietAt = performance.now() + 1700;
+    this.ask(true);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
@@ -1482,6 +1679,7 @@ class SpeakerTester {
 
 /* ───────────────────────── Boot ───────────────────────── */
 
+const calls = new CallCheck();
 const webcam = new WebcamTester();
 const mic = new MicTester();
 const speakers = new SpeakerTester();
@@ -1504,6 +1702,8 @@ async function selectMode(btn, focus = false) {
   webcam.guitarMode = guitar;
   $("tester-controls").style.display = guitar ? "none" : "";
   $("guitar-controls").style.display = guitar ? "" : "none";
+  $("stage-nocam-btn").hidden = !guitar;
+  if (!guitar && !webcam.stream) webcam.setEmpty(true);
   if (guitar) {
     if (webcam.recorder) webcam.stopRecording();
     if (!webcam.stream) await webcam.start();

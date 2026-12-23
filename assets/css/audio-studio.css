@@ -833,6 +833,27 @@
   margin-top: 6px;
 }
 
+.restore-box {
+  max-width: 46ch;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.restore-box[hidden] {
+  display: none;
+}
+
+.restore-box p {
+  margin: 0;
+  font: 500 14px/1.5 var(--font-body);
+  color: var(--ink);
+}
+
+.track-item.rec-item {
+  cursor: default;
+}
+
 .ghost-btn {
   display: inline-flex;
   align-items: center;
@@ -970,6 +991,7 @@
 
 .toolbar-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
@@ -2075,5 +2097,41 @@
   .dock-mobile .track-panel,
   .dock-mobile .dock-panel[data-panel="tracks"] {
     min-height: 560px;
+  }
+}
+
+/* Fingers need bigger targets than a mouse. */
+@media (max-width: 640px) {
+  .studio-container .transport-btn,
+  .studio-container .icon-btn,
+  .studio-container .toolbar-btn,
+  .studio-container .dock-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .studio-container .input-select,
+  .studio-container .viz-tab,
+  .studio-container .dock-tab,
+  .studio-container .clip-led {
+    min-height: 40px;
+  }
+
+  .studio-container .track-btn {
+    min-width: 29px;
+    min-height: 28px;
+  }
+
+  .studio-container .toolbar-btn.wide {
+    width: auto;
+    padding-inline: 10px;
+  }
+
+  .toolbar-btn.wide svg {
+    flex: none;
+  }
+
+  .edit-toolbar .toolbar-sep {
+    display: none;
   }
 }

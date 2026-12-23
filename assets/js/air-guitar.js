@@ -26,7 +26,8 @@
 //  • four voices, reverb, drive, capo, pick-position brightness, dead
 //    "chk" on muted strings, 24 chords, chord progressions that follow the
 //    metronome, strum timing feedback, WAV recording and MIDI export
-//  • keyboard fallback: 1-8 pick a chord, Up and Down strum, R rock mode
+//  • no camera needed: drag a finger or the mouse across the strings, press
+//    the chord pad, or use the keyboard (1-8, Up and Down, R)
 
 import {
   OneEuro,
@@ -36,13 +37,16 @@ import {
   STRING_NAMES,
   TIPS,
   buildMidi,
+  chordDiagram,
   chordNotes,
   classifyPose,
+  crossedStrings,
   midiToFreq,
   padCell,
   rhythmOffsetMs,
   visualX,
 } from "./air-guitar-core.js";
+import { tween } from "./motion-kit.js";
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = (m) => NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
@@ -80,7 +84,7 @@ const DEFAULTS = {
 };
 
 // Camera and tracking add about this much delay between a strum and its
-// detection; the timing readout subtracts it.
+// detection; the timing readout subtracts it (keys and touch have none).
 const LATENCY_MS = 90;
 const PAD_H = 0.12; // chord pad height as a share of the frame
 const PAD_DWELL_MS = 350;
@@ -274,12 +278,114 @@ class AirGuitar {
     this.chordFlash = performance.now();
     this.prewarm();
     this.syncChordUI();
+    this.drawDiagram();
     if (!quiet) this.save();
   }
 
   refreshNotes() {
     this.notes = chordNotes(this.chord, { capo: this.settings.capo, rock: this.rock });
     this.prewarm();
+    this.drawDiagram();
+  }
+
+  // Finger positions of the chord. The fingers move from the last chord's
+  // places to the new ones, which is the change a player has to make.
+  drawDiagram() {
+    const svg = $("chord-diagram");
+    const shape = chordDiagram(this.chord, { rock: this.rock });
+    if (!svg || !shape) return;
+    const X = (i) => 14 + i * 16;
+    const TOP = 26;
+    const ROW = 18;
+    const node = (tag, attrs, text) => {
+      const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      if (text) n.textContent = text;
+      svg.append(n);
+      return n;
+    };
+    if (!this.diagram) {
+      const lines = [];
+      for (let i = 0; i < 6; i++) lines.push(`M${X(i)} ${TOP}V${TOP + ROW * 5}`);
+      for (let r = 1; r <= 5; r++) lines.push(`M${X(0)} ${TOP + ROW * r}H${X(5)}`);
+      node("path", { class: "grid", d: lines.join("") });
+      this.diagram = {
+        nut: node("path", { class: "nut", d: `M${X(0) - 1} ${TOP}H${X(5) + 1}` }),
+        base: node("text", { x: 107, y: TOP + ROW / 2 + 4 }),
+        muted: STRING_NAMES.map((_, i) => node("text", { x: X(i), y: 18 }, "x")),
+        dots: STRING_NAMES.map((_, i) => node("circle", { class: "dot", cx: X(i), cy: 14, r: 0 })),
+        at: STRING_NAMES.map(() => [14, 0]), // [cy, r] on screen
+      };
+    }
+    const D = this.diagram;
+    D.nut.style.visibility = shape.base === 1 ? "" : "hidden";
+    D.base.textContent = shape.base === 1 ? "" : `fr ${shape.base}`;
+    const from = D.at.map((p) => p.slice());
+    const to = shape.rows.map((r) => (r === null ? [14, 0] : r === 0 ? [14, 4] : [TOP + (r - 0.5) * ROW, 6.5]));
+    shape.rows.forEach((r, i) => {
+      D.muted[i].style.visibility = r === null ? "" : "hidden";
+      D.dots[i].classList.toggle("open", r === 0);
+    });
+    D.stop?.();
+    D.stop = tween(0, 1, (k) => {
+      D.dots.forEach((dot, i) => {
+        D.at[i] = [from[i][0] + (to[i][0] - from[i][0]) * k, from[i][1] + (to[i][1] - from[i][1]) * k];
+        dot.setAttribute("cy", D.at[i][0]);
+        dot.setAttribute("r", Math.max(0, D.at[i][1]));
+      });
+    }, { duration: 260 });
+    const said = shape.frets.map((f) => (f === null ? "not played" : f === 0 ? "open" : `fret ${f}`)).join(", ");
+    svg.setAttribute("aria-label", `${this.chord}${this.rock ? " power chord" : ""}, from the low E string: ${said}`);
+  }
+
+  // ── finger or mouse on the stage ──────────────────────────────────────
+  // Press a chord on the strip, press one string, or drag across them.
+  bindPointer() {
+    const stage = $("stage");
+    if (!stage) return;
+    let last = null; // {id, y, t}
+    const place = (e) => {
+      const r = stage.getBoundingClientRect();
+      return { x: (e.clientX - r.left) / r.width, y: ((e.clientY - r.top) / r.height) * (this.canvas?.height || r.height), h: this.canvas?.height || r.height };
+    };
+    const hit = (si, velocity, dir, vx, delay = 0) => {
+      this.lastPluckByString.set(si, performance.now());
+      this.pluck(si, velocity, dir, { vx: clamp(vx, 0, 1), delay, direct: true });
+    };
+    stage.addEventListener("pointerdown", (e) => {
+      if (!this.visible || e.button !== 0 || e.target.closest(".wc-empty, button")) return;
+      if (this.audioCtx?.state === "suspended") this.audioCtx.resume().catch(() => {});
+      const p = place(e);
+      if (p.y < p.h * PAD_H) {
+        const name = PAD_CHORDS[padCell(p.x, PAD_CHORDS.length)];
+        if (name) {
+          this.setChord(name);
+          this.say(`Chord ${name}`);
+        }
+        return;
+      }
+      stage.setPointerCapture(e.pointerId);
+      last = { id: e.pointerId, y: p.y, t: e.timeStamp };
+      const gap = this.stringYs[1] - this.stringYs[0];
+      const near = this.stringYs.findIndex((y) => Math.abs(y - p.y) < gap * 0.35);
+      if (near >= 0) hit(near, 0.7, "pick", p.x);
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (!last || last.id !== e.pointerId) return;
+      const p = place(e);
+      const speed = Math.abs(p.y - last.y) / p.h / Math.max(1, e.timeStamp - last.t); // frames per ms
+      const dir = p.y > last.y ? "down" : "up";
+      const now = performance.now();
+      crossedStrings(this.stringYs, last.y, p.y)
+        .filter((si) => now - (this.lastPluckByString.get(si) || 0) > 60)
+        .forEach((si, i) => hit(si, clamp(0.35 + speed * 180, 0.35, 1), dir, p.x, i * 0.006));
+      last = { id: e.pointerId, y: p.y, t: e.timeStamp };
+    });
+    const end = (e) => {
+      if (last?.id === e.pointerId) last = null;
+    };
+    stage.addEventListener("pointerup", end);
+    stage.addEventListener("pointercancel", end);
   }
 
   setCapo(n) {
@@ -418,7 +524,10 @@ class AirGuitar {
   // Karplus–Strong string, integrated into a buffer.
   ksBuffer(freq, seconds, damping, soften = 0) {
     const sr = this.audioCtx.sampleRate;
-    const N = Math.max(2, Math.round(sr / freq));
+    // Averaging each sample with the next one shortens the loop by half a
+    // sample, so N samples ring at sr / (N - 0.5). The rest of the error
+    // from a whole-number N is taken out by the playback rate.
+    const N = Math.max(2, Math.round(sr / freq + 0.5));
     const len = Math.floor(sr * seconds);
     const buf = this.audioCtx.createBuffer(1, len, sr);
     const out = buf.getChannelData(0);
@@ -441,6 +550,7 @@ class AirGuitar {
     }
     const fade = Math.min(2000, len);
     for (let i = 0; i < fade; i++) out[len - 1 - i] *= i / fade;
+    buf._rate = (freq * (N - 0.5)) / sr;
     return buf;
   }
 
@@ -506,7 +616,7 @@ class AirGuitar {
     const kind = this.palmMute ? "mute" : dir === "up" ? "up" : "down";
     const src = ctx.createBufferSource();
     src.buffer = this.getBuf(kind, midi);
-    src.playbackRate.value = 0.995 + Math.random() * 0.01; // human detune
+    src.playbackRate.value = src.buffer._rate * (0.995 + Math.random() * 0.01); // in tune, then a human detune
     const g = ctx.createGain();
     const vol = Math.min(1, 0.3 + velocity * 0.7) * 0.55;
     g.gain.value = this.palmMute ? vol * 0.75 : vol;
@@ -529,7 +639,7 @@ class AirGuitar {
 
     this.pluckFx.push({ stringIdx, t0: performance.now(), dir, muted: this.palmMute });
     this.logNote(when, midi, velocity);
-    this.noteStrumTiming(when);
+    this.noteStrumTiming(when, opts.direct ? 0 : LATENCY_MS);
     if (navigator.vibrate) navigator.vibrate(8);
   }
 
@@ -548,11 +658,11 @@ class AirGuitar {
   }
 
   // Strum all six strings with a few ms between them, like a real stroke.
-  strum(dir = "down", velocity = 0.8, vx = 0.5) {
+  strum(dir = "down", velocity = 0.8, vx = 0.5, direct = false) {
     const order = dir === "up" ? [5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5];
     order.forEach((si, i) => {
       this.lastPluckByString.set(si, performance.now());
-      this.pluck(si, velocity * (dir === "up" ? 0.85 : 1), dir, { delay: i * 0.012, vx });
+      this.pluck(si, velocity * (dir === "up" ? 0.85 : 1), dir, { delay: i * 0.012, vx, direct });
     });
   }
 
@@ -729,13 +839,13 @@ class AirGuitar {
   }
 
   // Compare the first pluck of each strum with the metronome grid.
-  noteStrumTiming(when) {
+  noteStrumTiming(when, latency) {
     if (!this.metroOn || !this.audioCtx) return;
     if (when - this._lastStrumT < 0.18) return; // same strum
     this._lastStrumT = when;
     const period = 60 / (this.metroBpm || 90);
     // plucks scheduled with a delay are not late: compare with when we saw them
-    const off = rhythmOffsetMs(this.audioCtx.currentTime - LATENCY_MS / 1000, this.metroBeat0, period);
+    const off = rhythmOffsetMs(this.audioCtx.currentTime - latency / 1000, this.metroBeat0, period);
     const r = this.rhythm;
     r.n++;
     if (Math.abs(off) <= 110) r.hit++;
@@ -1719,12 +1829,13 @@ document.addEventListener("keydown", (e) => {
     guitar.say(`Chord ${guitar.chord}`);
   } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
-    guitar.strum(e.key === "ArrowDown" ? "down" : "up");
+    guitar.strum(e.key === "ArrowDown" ? "down" : "up", 0.8, 0.5, true);
   } else if (e.key.toLowerCase() === "r") {
     guitar.toggleRock();
     guitar.say(guitar.rock ? "Rock mode on." : "Rock mode off.");
   }
 });
 
+guitar.bindPointer();
 guitar.syncControls();
 guitar.setChord(guitar.chord, { quiet: true });

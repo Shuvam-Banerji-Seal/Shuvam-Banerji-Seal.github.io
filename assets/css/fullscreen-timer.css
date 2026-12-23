@@ -68,6 +68,99 @@ body.ft-locked {
   gap: 0.5rem;
 }
 
+/* ── Last run: planned against real time ────────────────────── */
+.ft-run {
+  margin-bottom: 2.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ft-run[hidden] {
+  display: none;
+}
+
+.ft-run-head .ft-block-title {
+  margin-bottom: 0.2rem;
+}
+
+.ft-run-note {
+  margin: 0 0 0.75rem;
+  color: var(--graphite);
+}
+
+.ft-run-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.ft-run-table th,
+.ft-run-table td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  text-align: left;
+  font-weight: 400;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: break-word;
+}
+
+.ft-run-table thead th {
+  color: var(--graphite);
+  font-weight: 500;
+}
+
+.ft-run-table tbody th {
+  font-weight: 500;
+}
+
+.ft-run-table .ft-run-num {
+  width: 6.5rem;
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ft-run-table .is-over {
+  color: var(--oxygen-text);
+}
+
+.ft-run-chart {
+  width: 34%;
+}
+
+.ft-run-track {
+  position: relative;
+  height: 10px;
+  background: var(--surface-2);
+}
+
+.ft-run-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--nitrogen);
+}
+
+.ft-run-track i.is-over {
+  background: var(--ft-overtime);
+}
+
+/* The tick on each bar is the planned length. */
+.ft-run-track b {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -2px;
+  background: var(--ink);
+}
+
+.ft-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
 /* ── Setup (flat: two columns, no outer panel) ──────────────── */
 .ft-grid {
   display: grid;
@@ -276,6 +369,13 @@ body.ft-locked {
 .ft-add-row .btn {
   flex: none;
   white-space: nowrap;
+}
+
+.ft-add-row .btn svg {
+  display: inline-block;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
 }
 
 .ft-save {
@@ -756,6 +856,38 @@ body.ft-locked {
 @media (max-width: 640px) {
   .ft-save {
     flex-basis: 100%;
+  }
+
+  .ft-run-chart {
+    display: none;
+  }
+
+  .ft-run-table {
+    table-layout: fixed;
+  }
+
+  .ft-run-table .ft-run-num {
+    width: 4.25rem;
+  }
+
+  .ft-run-table thead th {
+    font-size: 0.8125rem;
+  }
+
+  .ft-preset,
+  .ft-preset-del,
+  .ft-icon-btn,
+  .ft-seg-row input {
+    min-height: 2.5rem;
+  }
+
+  .ft-icon-btn,
+  .ft-preset-del {
+    min-width: 2.5rem;
+  }
+
+  .ft-link {
+    min-height: 2.5rem;
   }
 
   .ft-seg-head {

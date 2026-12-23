@@ -84,6 +84,25 @@ export function chordNotes(name, { capo = 0, rock = false } = {}) {
   return shape.map((f, i) => (f === null ? null : OPEN_MIDI[i] + f + capo));
 }
 
+// What a chord diagram shows: the first fret drawn and, per string (low to
+// high), the row its finger sits in. 0 = open string, null = not played.
+export function chordDiagram(name, { rock = false } = {}) {
+  const shape = rock ? powerShape(name) : CHORD_SHAPES[name];
+  if (!shape) return null;
+  const held = shape.filter((f) => f > 0);
+  const base = held.length && Math.max(...held) > 5 ? Math.min(...held) : 1;
+  return { base, frets: shape, rows: shape.map((f) => (f ? f - base + 1 : f)) };
+}
+
+// Strings crossed when a finger moves from y0 to y1, in the order they are hit.
+export function crossedStrings(ys, y0, y1) {
+  const hit = [];
+  ys.forEach((y, i) => {
+    if ((y0 < y && y1 >= y) || (y0 > y && y1 <= y)) hit.push(i);
+  });
+  return y1 < y0 ? hit.reverse() : hit;
+}
+
 // ── One Euro filter (Casiez et al. 2012) ────────────────────────────────
 // Smooths jitter at rest and opens up when the hand moves fast, so
 // strums are not delayed. Time is in seconds.

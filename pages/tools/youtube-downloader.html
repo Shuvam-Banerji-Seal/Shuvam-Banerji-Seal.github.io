@@ -582,6 +582,29 @@
         font-size: 0.9375rem;
         line-height: 1.55;
       }
+      .yt-cmd .yt-part {
+        border-radius: var(--r-s);
+      }
+      .yt-parts {
+        display: grid;
+        grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+        gap: 6px 20px;
+        margin: 4px 0 12px;
+        font-size: 0.9375rem;
+        line-height: 1.5;
+      }
+      .yt-parts dt {
+        min-width: 0;
+        font: 400 0.8125rem/1.7 var(--font-mono);
+        overflow-wrap: anywhere;
+      }
+      .yt-parts dd {
+        margin: 0;
+        color: var(--graphite);
+      }
+      .yt-parts-box {
+        margin-top: 16px;
+      }
       .yt-notes {
         margin: 8px 0 0;
         padding-left: 1.25rem;
@@ -621,6 +644,16 @@
         min-height: 48px;
         cursor: pointer;
         font: 650 1.0625rem/1.3 var(--font-body);
+      }
+      .yt-details summary::after {
+        content: "Show";
+        margin-left: auto;
+        padding-left: 12px;
+        color: var(--nitrogen);
+        font: 500 0.9375rem/1.3 var(--font-body);
+      }
+      .yt-details[open] summary::after {
+        content: "Hide";
       }
       .yt-details[open] summary {
         margin-bottom: 4px;
@@ -790,6 +823,13 @@
         }
         .yt-install .where {
           flex-basis: 100%;
+        }
+        .yt-parts {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+        .yt-parts dd {
+          margin-bottom: 10px;
         }
         .yt-dialog-body {
           padding: 16px;
@@ -1214,6 +1254,10 @@
             </div>
             <pre class="yt-cmd" id="cmd-output" aria-labelledby="cmd-title" data-empty><code id="cmd-code"></code></pre>
             <p class="yt-explain" id="cmd-summary"></p>
+            <details class="yt-details yt-parts-box" id="cmd-parts-box" hidden>
+              <summary>What each part does</summary>
+              <dl class="yt-parts" id="cmd-parts"></dl>
+            </details>
             <div class="yt-batch-tools" id="batch-file-tools" hidden>
               <p class="yt-hint">
                 The command reads the links from a file. Save the list as
@@ -1340,7 +1384,9 @@
 
     <div class="yt-toast" id="yt-toast" role="status" aria-live="polite"></div>
 
-    <script>
+    <script type="module">
+      import { enter, flash, roll, shake } from "../../assets/js/motion-kit.js";
+
       (function () {
         "use strict";
 
@@ -1844,7 +1890,9 @@
           $("video-source").textContent = "Details from " + s.info.source + ".";
           $("watch-link").href = canonicalVideo(id);
           $("cobalt-link").href = cobaltUrl(canonicalVideo(id));
+          const arriving = card.hidden;
           card.hidden = false;
+          if (arriving) enter(card, { y: 12 });
         }
 
         function cobaltUrl(videoUrl) {
@@ -1887,7 +1935,18 @@
           }
         });
         $("video-url").addEventListener("keydown", (e) => {
-          if (e.key === "Enter" && state.single.parsed) lookupSingle();
+          if (e.key !== "Enter") return;
+          if (state.single.parsed) lookupSingle();
+          else {
+            shake($("video-url"));
+            setStatus(
+              "single",
+              "error",
+              state.single.listParsed
+                ? "That is a playlist link. Open the Playlist tab for it."
+                : "There is no video link to look up yet.",
+            );
+          }
         });
         $("fetch-btn").addEventListener("click", lookupSingle);
         $("to-playlist-btn").addEventListener("click", () => {
@@ -1927,6 +1986,7 @@
         function renderBatch() {
           const rows = state.batch.rows;
           const ul = $("batch-rows");
+          const before = new Map([...ul.children].map((li) => [li.dataset.key, li.dataset.state]));
           ul.replaceChildren();
           ul.hidden = rows.length === 0;
           const ok = rows.filter((r) => r.status === "ok");
@@ -1976,8 +2036,17 @@
             }
             text.append(title, sub);
             li.append(text, st);
+            li.dataset.key = r.input;
+            li.dataset.state = r.info ? "found" : r.status;
             ul.appendChild(li);
           }
+          // New links arrive; a link whose title was just found is marked.
+          enter([...ul.children].filter((li) => !before.has(li.dataset.key)), { y: 8 });
+          flash(
+            [...ul.children].filter(
+              (li) => li.dataset.state === "found" && before.has(li.dataset.key) && before.get(li.dataset.key) !== "found",
+            ),
+          );
         }
 
         async function lookupBatch() {
@@ -2171,7 +2240,7 @@
           if (!pl.data) return;
           const total = pl.data.videos.length;
           const truncated = truncatedKnown !== undefined ? truncatedKnown : pl.data.count > total;
-          $("playlist-count").textContent = pl.selected.size + " of " + total;
+          roll($("playlist-count"), pl.selected.size + " of " + total);
           $("playlist-count-note").textContent =
             " videos selected." +
             (truncated
@@ -2200,6 +2269,7 @@
             pl.data = data;
             pl.selected = new Set(data.videos.map((_, i) => i));
             renderPlaylist();
+            enter($("playlist-list").children, { y: 8 });
             setStatus(
               "playlist",
               "success",
@@ -2445,13 +2515,76 @@
           return n;
         }
 
+        // What each part of the command does, in the words of yt-dlp's manual.
+        // Flags that take no value map to a string, the others to a function.
+        const PART_TEXT = {
+          "-x": "Keeps only the sound",
+          "--embed-metadata": "Writes the title, channel and date inside the file",
+          "--embed-thumbnail": "Uses the thumbnail as cover art",
+          "--write-thumbnail": "Saves the thumbnail as its own file",
+          "--write-subs": "Saves the subtitles the channel provides",
+          "--write-auto-subs": "Also saves automatic captions",
+          "--embed-subs": "Puts the subtitles inside the video file",
+          "--no-playlist": "Takes only this video, although the link names a playlist",
+          "-f": () => "Picks the best audio stream, or the best file that has sound if there is none",
+          "-S": (v) => {
+            const res = /^res:(\d+)/.exec(v);
+            const codecs = v.includes("h264") ? ", then H.264 video with AAC sound" : v.includes("vp9") ? ", then VP9 video with Opus sound" : "";
+            return (res ? "Prefers " + res[1] + "p, or the closest size below it" : "Prefers the largest picture") + codecs;
+          },
+          "--merge-output-format": (v) => "Joins picture and sound into one " + v + " file",
+          "--audio-format": (v) => "Converts the sound to " + v,
+          "--audio-quality": (v) => (v === "0" ? "Converts at the best quality" : "Converts at " + v.replace("K", " kbps")),
+          "--convert-thumbnails": (v) => "Turns the thumbnail into a " + v,
+          "--sub-langs": (v) => "Languages to take: " + v,
+          "--sleep-interval": (v) => "Waits at least " + v + " seconds between videos",
+          "--max-sleep-interval": (v) => "Waits at most " + v + " seconds",
+          "--download-archive": (v) => "Keeps a list in " + v + " and skips what is already in it",
+          "--playlist-items": (v) => "Takes only these numbers from the playlist: " + v,
+          "--cookies-from-browser": (v) => "Uses the YouTube sign-in from " + v + " on this computer",
+          "-P": (v) => "Saves into the folder " + v,
+          "-o": () => "Names the file. The parts in %( ) are filled in for each video",
+          "-a": (v) => "Reads the links from " + v,
+        };
+        /** Groups each flag with its value: [{ flag, value }]. */
+        function groupTokens(tokens) {
+          const out = [];
+          for (let i = 0; i < tokens.length; i++) {
+            const takesValue = typeof PART_TEXT[tokens[i]] === "function";
+            out.push({ flag: tokens[i], value: takesValue ? tokens[++i] : null });
+          }
+          return out;
+        }
+
+        let lastParts = null; // the parts on screen, to mark what changed
+        let quietParts = false; // no marking while someone types in a box
+
+        /** Writes the command as parts and marks the ones that changed. */
+        function showParts(parts) {
+          // A select fires input and change: the second must not wipe the mark.
+          if (lastParts && lastParts.join("\n") === parts.join("\n")) return;
+          const code = $("cmd-code");
+          const old = new Set(lastParts || []);
+          const changed = [];
+          code.replaceChildren();
+          parts.forEach((p, i) => {
+            const span = document.createElement("span");
+            span.className = "yt-part";
+            span.textContent = p;
+            if (i) code.append(" ");
+            code.append(span);
+            if (!old.has(p)) changed.push(span);
+          });
+          if (lastParts && !quietParts) flash(changed, { duration: 1200 });
+          lastParts = parts;
+        }
+
         let lastCommand = "";
         function renderCommand() {
           const o = readOpts();
           const tab = state.tab;
           const shell = o.shell;
           const out = $("cmd-output");
-          const code = $("cmd-code");
 
           let urlTokens = [];
           let placeholder = null;
@@ -2478,10 +2611,25 @@
             }
           }
           const template = $("opt-template").value;
-          const tokens = optionTokens(o, tab, template, items).map((a) => quoteArg(a, shell));
-          const text = ["yt-dlp"].concat(tokens, urlTokens.length ? urlTokens : [placeholder ? "<" + placeholder.toLowerCase() + ">" : ""]).join(" ");
-
-          code.textContent = text;
+          const groups = groupTokens(optionTokens(o, tab, template, items));
+          const parts = ["yt-dlp"].concat(
+            groups.map((g) => [g.flag].concat(g.value === null ? [] : g.value).map((a) => quoteArg(a, shell)).join(" ")),
+            urlTokens.length ? urlTokens.join(" ") : "<" + placeholder.toLowerCase() + ">",
+          );
+          const text = parts.join(" ");
+          showParts(parts);
+          $("cmd-parts-box").hidden = !urlTokens.length;
+          const dl = $("cmd-parts");
+          dl.replaceChildren();
+          for (const [i, g] of groups.entries()) {
+            const says = PART_TEXT[g.flag];
+            if (!says) continue;
+            const dt = document.createElement("dt");
+            dt.textContent = parts[i + 1];
+            const dd = document.createElement("dd");
+            dd.textContent = (typeof says === "function" ? says(g.value) : says) + ".";
+            dl.append(dt, dd);
+          }
           lastCommand = urlTokens.length ? text : "";
           if (urlTokens.length) out.removeAttribute("data-empty");
           else out.setAttribute("data-empty", "");
@@ -2502,11 +2650,13 @@
           }
         }
 
-        function onOptionsChange() {
+        function onOptionsChange(e) {
           applyVisibility();
           const o = readOpts();
           writeStore(KEY_OPTS, o);
+          quietParts = e.type === "input" && e.target.type === "text";
           renderCommand();
+          quietParts = false;
         }
         $("format-options").addEventListener("input", onOptionsChange);
         $("format-options").addEventListener("change", onOptionsChange);
@@ -2624,6 +2774,7 @@
             }
             img.src = previewUrl;
             row.ph.replaceWith(img);
+            enter(img, { y: 0, scale: 0.9 });
             const dim = res.w ? res.w + " x " + res.h + " pixels" : row.t.w + " x " + row.t.h + " pixels";
             if (res.state === "ok") {
               row.info.textContent = dim;

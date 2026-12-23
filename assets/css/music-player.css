@@ -531,7 +531,12 @@ button {
   opacity: 1;
 }
 
-.row-btn:hover {
+.row-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.row-btn:hover:not(:disabled) {
   color: var(--ink);
   background: var(--surface);
 }
@@ -609,13 +614,32 @@ button {
   min-width: 0;
 }
 
+/* A button: pressing the title finds the playing song in the list. */
 .now-playing-title {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
   font-weight: 600;
   font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
   color: var(--music-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.now-playing-title:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.now-playing-title:disabled {
+  cursor: default;
 }
 
 .now-playing-artist {
@@ -1011,6 +1035,10 @@ button {
     height: 40px;
   }
 
+  .mini-btn {
+    min-height: 40px;
+  }
+
   .row-btn[data-act="queue"] {
     display: none;
   }
@@ -1271,6 +1299,18 @@ button {
   font-size: 21px;
   letter-spacing: 0;
   color: var(--music-text);
+}
+
+.eq-note {
+  min-height: 1.5em;
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--music-text-secondary);
+}
+
+.play-next-btn {
+  margin-bottom: 16px;
 }
 
 .eq-presets-container {

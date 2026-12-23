@@ -96,6 +96,38 @@
         color: var(--graphite);
         font-size: 0.9375rem;
       }
+      /* Two devices and the link forming between them. A file crosses it. */
+      .beam-bond {
+        flex: none;
+        width: 132px;
+        height: 24px;
+        overflow: visible;
+      }
+      .beam-bond .atom {
+        fill: var(--surface);
+        stroke: var(--rule-strong);
+        stroke-width: 2;
+      }
+      .beam-bond .atom.on {
+        fill: var(--nitrogen);
+        stroke: var(--nitrogen);
+      }
+      .beam-bond .gap {
+        stroke: var(--rule-strong);
+        stroke-width: 2;
+        stroke-dasharray: 2 5;
+      }
+      .beam-bond .link {
+        stroke: var(--nitrogen);
+        stroke-width: 3;
+        stroke-dasharray: 100 200;
+        stroke-dashoffset: 100;
+      }
+      .beam-bond .packet {
+        fill: var(--oxygen);
+        stroke: var(--paper);
+        stroke-width: 2;
+      }
       .conn-badge {
         display: inline-flex;
         align-items: center;
@@ -520,6 +552,13 @@
         <div class="beam-alert" id="beam-warn" role="alert" hidden></div>
 
         <div class="beam-status">
+          <svg class="beam-bond" viewBox="0 0 132 24" fill="none" aria-hidden="true">
+            <path class="gap" d="M12 12H120" />
+            <path class="link" id="bond-link" pathLength="100" d="M12 12H120" />
+            <circle class="atom" id="bond-me" cx="12" cy="12" r="8" />
+            <circle class="atom" id="bond-them" cx="120" cy="12" r="8" />
+            <circle class="packet" id="bond-packet" cx="12" cy="12" r="6" hidden />
+          </svg>
           <span class="conn-badge" id="conn-badge" role="status"
             ><span class="dot" aria-hidden="true"></span
             ><span id="conn-text">disconnected</span></span
@@ -589,8 +628,14 @@
                   placeholder="Your connection code appears here."
                 ></textarea>
                 <div class="btn-row">
+                  <button type="button" class="btn" id="copy-link-btn" disabled>
+                    Copy link
+                  </button>
                   <button type="button" class="btn" id="copy-code-btn" disabled>
                     Copy code
+                  </button>
+                  <button type="button" class="btn" id="share-btn" disabled hidden>
+                    Share
                   </button>
                 </div>
               </li>
@@ -674,7 +719,10 @@
 
           <div class="activity-head" id="activity-head" hidden>
             <h3>Activity</h3>
-            <button type="button" class="btn" id="clear-btn">Clear finished</button>
+            <div class="btn-row" style="margin-top: 0">
+              <button type="button" class="btn" id="save-all-btn" hidden>Save all</button>
+              <button type="button" class="btn" id="clear-btn">Clear finished</button>
+            </div>
           </div>
           <ul class="xfer-list" id="xfer-list" aria-label="Transfers and messages"></ul>
         </section>
@@ -705,7 +753,8 @@
                 A connection code holds the network addresses of the device that
                 made it, including local ones, and a key fingerprint. Send it
                 only to the person you want to connect to, over a channel you
-                trust.
+                trust. The link holds the same code after its # sign, a part
+                that browsers do not send to this site.
               </dd>
             </div>
             <div class="row">
@@ -766,7 +815,9 @@
       </div>
     </footer>
 
-    <script>
+    <script type="module">
+      import { burst, enter, flash, flip, roll, shake, swap, tween } from "../../assets/js/motion-kit.js";
+
       // ══════════════════════════════════════════════════════════════════
       // Beam: serverless P2P file transfer over a WebRTC data channel.
       // Signalling is manual: each side copies a compressed SDP to the other.
@@ -914,9 +965,42 @@
           open: "connected, peer to peer",
           failed: "connection failed",
         };
-        function setConn(state, text) {
+        // How far the link has got, in percent of the way across.
+        const BOND = { idle: 0, connecting: 75, open: 100, failed: 0 };
+        const bond = { at: 0, stop: null, packet: 0, stopPacket: null };
+        function drawBond(to) {
+          bond.stop?.();
+          bond.stop = tween(
+            bond.at,
+            to,
+            (v) => {
+              bond.at = v;
+              $("bond-link").style.strokeDashoffset = String(100 - v);
+            },
+            { duration: 600 },
+          );
+          $("bond-me").classList.toggle("on", to > 0);
+          $("bond-them").classList.toggle("on", to >= 100);
+        }
+        // The file being moved, drawn between the two devices.
+        function drawPacket(f, sending) {
+          const dot = $("bond-packet");
+          bond.stopPacket?.();
+          if (f == null) {
+            dot.setAttribute("hidden", "");
+            bond.packet = 0;
+            return;
+          }
+          dot.removeAttribute("hidden");
+          bond.stopPacket = tween(bond.packet, f, (v) => {
+            bond.packet = v;
+            dot.setAttribute("cx", String(12 + 108 * (sending ? v : 1 - v)));
+          }, { duration: 240 });
+        }
+        function setConn(state, text, reach) {
           $("conn-badge").className = "conn-badge " + state;
           $("conn-text").textContent = text || BADGE_TEXT[state];
+          drawBond(reach ?? BOND[state]);
         }
 
         // ── code compression: JSON, deflate, base64url ─────────────────
@@ -944,6 +1028,8 @@
           let str = String(input || "")
             .replace(/^[\s"'`<>]+|[\s"'`<>]+$/g, "")
             .replace(/\s+/g, "");
+          const linked = /#c=([^&#]+)/.exec(str); // a whole link was pasted
+          if (linked) str = linked[1];
           if (!str) throw new Error("Paste a code first.");
           const isZ = str.endsWith(".z");
           if (isZ) str = str.slice(0, -2);
@@ -1084,10 +1170,18 @@
             "The two devices could not find a path to each other. Beam has no relay server, so some networks block it. Try the same Wi-Fi or a phone hotspot, switch off any VPN, then press Start over.",
           );
         }
+        function codeReady(on) {
+          for (const id of ["copy-code-btn", "copy-link-btn", "share-btn"]) $(id).disabled = !on;
+          if (on) enter($("local-code"), { y: 8 });
+        }
+        // The code travels in the fragment, which is never sent to a server.
+        function inviteLink() {
+          return location.origin + location.pathname + "#c=" + $("local-code").value;
+        }
         function resetFields() {
           $("local-code").value = "";
           $("remote-code").value = "";
-          $("copy-code-btn").disabled = true;
+          codeReady(false);
           $("accept-btn").disabled = true;
           $("create-btn").disabled = false;
           $("create-btn").textContent = "Create connection code";
@@ -1102,7 +1196,11 @@
           closePeer();
           resetFields();
           setConn("idle");
+          drawPacket(null);
+          document.title = TITLE;
+          const wasOpen = $("connect-panel").hidden;
           updateUI();
+          if (wasOpen) enter($("connect-panel"));
           if (msg) toast(msg);
         }
 
@@ -1117,16 +1215,19 @@
           hostTab.tabIndex = host ? 0 : -1;
           joinTab.tabIndex = host ? -1 : 0;
           $("connect-flow").setAttribute("aria-labelledby", host ? "host-toggle-btn" : "join-toggle-btn");
-          $("flow").append(host ? $("blk-local") : $("blk-remote"), host ? $("blk-remote") : $("blk-local"));
+          const steps = host ? [$("blk-local"), $("blk-remote")] : [$("blk-remote"), $("blk-local")];
+          flip(steps, () => $("flow").append(...steps));
 
           $("local-title").textContent = host ? "Create a connection code" : "Send your reply code back";
           $("local-hint").textContent = host
-            ? "Press the button, then copy the code and send it to the other device by chat or email."
+            ? "Press the button, then send the link to the other device by chat or email. Opening it fills in the code there. The code alone works too."
             : "Copy this reply code and send it back to the other device. When they paste it and press Connect, this page connects by itself.";
           $("local-code").placeholder = host
             ? "Your connection code appears here."
             : "Your reply code appears here after step 1.";
           $("create-btn").parentElement.hidden = !host;
+          $("copy-link-btn").hidden = !host;
+          $("share-btn").textContent = host ? "Share link" : "Share code";
           $("remote-title").textContent = host ? "Paste their reply code" : "Paste the code you received";
           $("remote-hint").textContent = host
             ? "The other device sends back a reply code. Paste it here, then connect."
@@ -1160,7 +1261,7 @@
           sigInfo("");
           closePeer();
           $("local-code").value = "";
-          $("copy-code-btn").disabled = true;
+          codeReady(false);
           const restore = busy($("create-btn"), "Finding network addresses...");
           try {
             const pc = newPeer();
@@ -1174,10 +1275,10 @@
             const sdp = pc.localDescription.sdp;
             if (!reportGather(sdp, complete)) return;
             $("local-code").value = await encodeCode({ t: "o", v: 2, n: S.offerId, sdp });
-            $("copy-code-btn").disabled = false;
-            setConn("connecting", "waiting for the reply code");
+            codeReady(true);
+            setConn("connecting", "waiting for the reply code", 35);
             $("accept-btn").disabled = $("remote-code").value.trim().length < 20;
-            $("copy-code-btn").focus();
+            $("copy-link-btn").focus();
           } catch (e) {
             sigError("Could not create a code: " + (e.message || e));
           } finally {
@@ -1194,6 +1295,7 @@
             incoming = await decodeCode($("remote-code").value);
           } catch (e) {
             sigError(e.message);
+            shake($("remote-code"));
             return;
           }
           const restore = busy($("accept-btn"), "Working...");
@@ -1220,8 +1322,8 @@
               if (!reportGather(sdp, complete)) return;
               S.answered = true;
               $("local-code").value = await encodeCode({ t: "a", v: 2, n: incoming.n, sdp });
-              $("copy-code-btn").disabled = false;
-              setConn("connecting", "waiting for the other device");
+              codeReady(true);
+              setConn("connecting", "waiting for the other device", 60);
               armHint();
               $("copy-code-btn").focus();
               keepDisabled = true;
@@ -1274,7 +1376,7 @@
             const h = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
             let n = 0n;
             for (let i = 0; i < 8; i++) n = (n << 8n) | BigInt(h[i]);
-            out.textContent = (n % 10n ** 16n).toString().padStart(16, "0").match(/.{4}/g).join(" ");
+            roll(out, (n % 10n ** 16n).toString().padStart(16, "0").match(/.{4}/g).join(" "));
           } catch (e) {
             out.textContent = "Not available here. Open this page over https to get a verification code.";
           }
@@ -1315,17 +1417,38 @@
           try {
             S.dc.send(JSON.stringify({ type: "hello", v: 2 }));
           } catch (e) {}
-          updateUI();
           $("route-line").textContent = "";
-          showVerify();
+          swap(updateUI).then(() => {
+            if (S.connected) $("xfer-title").focus();
+            showVerify();
+          });
           refreshRoute();
           clearInterval(S.statsTimer);
           S.statsTimer = setInterval(refreshRoute, 5000);
-          $("xfer-title").focus();
           toast("Connected. Compare the verification code with the other person.");
         }
 
         // ── rows in the activity list ──────────────────────────────────
+        function addRow(li) {
+          flip(() => $("xfer-list").children, () => {
+            $("xfer-list").prepend(li);
+            updateUI();
+          });
+        }
+        // Received files that live only in this tab until they are saved.
+        const unsaved = () => [...$("xfer-list").children].filter((li) => li._url && !li._saved);
+        function syncSaveAll() {
+          const n = unsaved().length;
+          $("save-all-btn").hidden = n < 2;
+          $("save-all-btn").textContent = "Save all " + n;
+        }
+        function markSaved(li) {
+          li._saved = true;
+          const a = li.querySelector("a[download]");
+          a.textContent = "Save again";
+          a.classList.remove("btn-primary");
+          syncSaveAll();
+        }
         function createRow(name, size) {
           const li = el("li", "xfer-item");
           const meta = el("div", "meta");
@@ -1343,8 +1466,7 @@
           meta.append(nameEl, state, bar);
           const actions = el("div", "actions");
           li.append(meta, actions);
-          $("xfer-list").prepend(li);
-          updateUI();
+          addRow(li);
           let finished = false;
           let lastPct = -1;
           const row = {
@@ -1370,6 +1492,7 @@
               li.classList.add("done", "ended");
               row.progress(1);
               state.textContent = text;
+              flash(li, { colour: "var(--surface-2)" });
             },
             fail(text) {
               if (finished) return;
@@ -1414,11 +1537,11 @@
             actions.append(a);
           }
           li.append(meta, actions);
-          $("xfer-list").prepend(li);
-          updateUI();
+          addRow(li);
         }
 
         // ── live progress, speed and ETA ───────────────────────────────
+        const TITLE = document.title;
         const active = new Set();
         let ticker = 0;
         let wake = null;
@@ -1447,6 +1570,9 @@
             clearInterval(ticker);
             ticker = 0;
             wakeOff();
+            drawPacket(null);
+            // Someone working in another tab sees that it is finished.
+            document.title = document.hidden && S.connected ? "Done. " + TITLE : TITLE;
           }
         }
         function tick() {
@@ -1462,6 +1588,8 @@
             const f = t.total ? b / t.total : 1;
             const left = t.ema > 1 ? (t.total - b) / t.ema : null;
             t.row.progress(f);
+            drawPacket(f, t.verb === "Sending");
+            document.title = Math.round(f * 100) + "% " + t.verb.toLowerCase() + ", Beam";
             t.row.status(
               [t.verb, fmtSize(t.total), Math.round(f * 100) + "%", fmtSpeed(t.ema), left != null && f < 1 ? fmtEta(left) + " left" : ""]
                 .filter(Boolean)
@@ -1470,13 +1598,15 @@
           }
         }
         window.addEventListener("beforeunload", (e) => {
-          if (active.size) {
+          if (active.size || unsaved().length) {
             e.preventDefault();
             e.returnValue = "";
           }
         });
         document.addEventListener("visibilitychange", () => {
-          if (!document.hidden && active.size) wakeOn();
+          if (document.hidden) return;
+          if (active.size) wakeOn();
+          else document.title = TITLE;
         });
 
         // ── sending ────────────────────────────────────────────────────
@@ -1581,6 +1711,7 @@
           job.row.actions();
           job.row.done("Delivered · " + fmtSize(job.file.size));
           S.tx.delete(job.id);
+          if (!S.tx.size && !S.queue.length) burst(job.row.li.querySelector(".bar"));
         }
         async function sendJob(job) {
           const { file, row, id } = job;
@@ -1802,7 +1933,9 @@
               const a = el("a", "btn btn-primary", "Save");
               a.href = url;
               a.download = rx.name;
+              a.addEventListener("click", () => markSaved(rx.row.li));
               rx.row.actions(a);
+              syncSaveAll();
               rx.row.done("Received · " + fmtSize(rx.size));
             }
             if (rx.id) sendFrame({ type: "ack", id: rx.id });
@@ -1893,6 +2026,28 @@
           }
         });
 
+        $("copy-link-btn").addEventListener("click", async () => {
+          if (!$("local-code").value) return;
+          const btn = $("copy-link-btn");
+          const ok = await copyText(inviteLink());
+          toast(ok ? "Link copied. Send it to the other device." : "Could not copy the link. Use Copy code instead.");
+          if (ok) {
+            btn.textContent = "Copied";
+            setTimeout(() => (btn.textContent = "Copy link"), 1400);
+          }
+        });
+        if (typeof navigator.share === "function") {
+          $("share-btn").hidden = false;
+          $("share-btn").addEventListener("click", async () => {
+            if (!$("local-code").value) return;
+            try {
+              await navigator.share(S.role === "host" ? { title: "Beam", url: inviteLink() } : { text: $("local-code").value });
+            } catch (e) {
+              if (e && e.name !== "AbortError") toast("Sharing did not work here. Use the copy button.");
+            }
+          });
+        }
+
         if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
           $("paste-btn").hidden = false;
           $("paste-btn").addEventListener("click", async () => {
@@ -1913,7 +2068,10 @@
           $("accept-btn").disabled = v.length < 20 || !!(S.answered && S.pc);
           sigError("");
           sigInfo("");
-          if (v.length < 20) return;
+          if (v.length < 20) {
+            if (v) sigInfo("That is too short to be a Beam code. Copy the whole code or the link.");
+            return;
+          }
           try {
             const c = await decodeCode(v);
             if (seq !== inspectSeq) return;
@@ -1984,17 +2142,48 @@
             sendText();
           }
         });
-        $("clear-btn").addEventListener("click", () => {
-          document.querySelectorAll("#xfer-list .xfer-item.ended").forEach((li) => {
-            if (li._url) URL.revokeObjectURL(li._url);
-            li.remove();
-          });
-          updateUI();
+        $("save-all-btn").addEventListener("click", async () => {
+          // One at a time: browsers drop downloads that start together.
+          for (const li of unsaved().reverse()) {
+            li.querySelector("a[download]").click();
+            markSaved(li);
+            await new Promise((r) => setTimeout(r, 300));
+          }
         });
+        $("clear-btn").addEventListener("click", () => {
+          const kept = unsaved().length;
+          flip(() => $("xfer-list").children, () => {
+            document.querySelectorAll("#xfer-list .xfer-item.ended").forEach((li) => {
+              if (li._url && !li._saved) return;
+              if (li._url) URL.revokeObjectURL(li._url);
+              li.remove();
+            });
+            updateUI();
+          });
+          if (kept) toast(kept === 1 ? "Kept 1 received file that is not saved yet." : "Kept " + kept + " received files that are not saved yet.");
+        });
+
+        // A link from the other device: ...#c=<connection code>
+        function openInvite() {
+          const m = /^#c=(.+)$/.exec(location.hash);
+          if (!m) return;
+          history.replaceState(null, "", location.pathname + location.search); // keep the code out of the history
+          if (S.connected) {
+            toast("This page is already connected. Disconnect first, then open the link again.");
+            return;
+          }
+          chooseRole("guest");
+          $("remote-code").value = m[1];
+          $("remote-code").dispatchEvent(new Event("input"));
+          $("accept-btn").focus();
+          flash($("remote-code"));
+        }
+        window.addEventListener("hashchange", openInvite);
 
         // ── start ──────────────────────────────────────────────────────
         applyRole("host");
         updateUI();
+        if (HAS_RTC) openInvite();
         if (!HAS_RTC) {
           warn("This browser does not support WebRTC, so Beam cannot connect. Try a current Chrome, Edge, Firefox or Safari.");
           $("create-btn").disabled = true;

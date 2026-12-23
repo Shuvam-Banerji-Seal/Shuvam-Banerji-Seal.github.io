@@ -7,7 +7,11 @@
    - countdown | stopwatch, laps, +/- minute adjust while running
    - saved presets, a resumable session (survives a reload), wake lock
    - fullscreen, keyboard map, screen-reader announcements
+   - a "last run" table (planned against real time) after each run
+   - sequences can be shared as a link: ?s=Talk,15:00&s=Q%26A,05:00&auto=1&loop=1
    ================================================================ */
+
+import { enter, flash, flip, roll, shake, tween } from "./motion-kit.js";
 
 const STORAGE_KEY = "ft:v1";
 const PRESETS_KEY = "ft:presets";
@@ -17,6 +21,11 @@ const MAX_SEGMENTS = 24;
 const MAX_USER_PRESETS = 12;
 const SESSION_MAX_AGE_MS = 12 * 3600 * 1000;
 const WARN_CHOICES = [10, 30, 60, 120, 300];
+const MAX_RUN_ROWS = 60;
+/* A pass through a segment shorter than this is a skip, not time spent. */
+const MIN_RUN_SECONDS = 1;
+/* The wall clock running this far ahead of the page clock means the computer slept. */
+const SLEEP_GAP_MS = 2000;
 /* Screen readers hear the remaining time at these marks only. */
 const ANNOUNCE_MARKS = [300, 60, 30, 10];
 
@@ -164,6 +173,62 @@ export function computeDisplay(mode, segmentSeconds, elapsed, warnAt = 10) {
     overtime: true,
     warning: false,
   };
+}
+
+/**
+ * Where an auto-advancing sequence stands `elapsed` seconds after segment
+ * `index` started. Overshoot is carried into the next segment, so a late
+ * timer tick never makes the sequence drift. `passed` lists what finished.
+ */
+export function settleSequence(lengths, index, elapsed, loop) {
+  const passed = [];
+  let i = index;
+  let t = elapsed;
+  const cycle = lengths.reduce((a, b) => a + b, 0);
+  while (t >= lengths[i]) {
+    if (i === lengths.length - 1 && !loop) break;
+    if (passed.length >= MAX_RUN_ROWS && i === 0) t %= cycle; // many cycles late
+    if (t < lengths[i]) break;
+    t -= lengths[i];
+    passed.push(i);
+    i = (i + 1) % lengths.length;
+  }
+  return { index: i, elapsed: t, passed };
+}
+
+/** Signed difference between real and planned time: "+0:12", "-1:05", "0:00". */
+export function formatDelta(seconds) {
+  const s = Math.round(seconds);
+  const a = Math.abs(s);
+  const text = `${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`;
+  return s > 0 ? `+${text}` : s < 0 ? `-${text}` : text;
+}
+
+/** A shareable query string for a sequence, and back. */
+export function sequenceToQuery(segments, opts = {}) {
+  const parts = segments.map(
+    (s) => `s=${encodeURIComponent(s.label.trim() || "Untitled")},${formatClock(s.seconds)}`,
+  );
+  if (opts.autoAdvance) parts.push("auto=1");
+  if (opts.autoAdvance && opts.loop) parts.push("loop=1");
+  return parts.join("&");
+}
+
+export function sequenceFromQuery(query) {
+  const params = new URLSearchParams(query);
+  const segments = params
+    .getAll("s")
+    .slice(0, MAX_SEGMENTS)
+    .map((raw) => {
+      const at = raw.lastIndexOf(",");
+      const seconds = parseTime(at < 0 ? raw : raw.slice(at + 1));
+      if (!seconds) return null;
+      return { label: (at < 0 ? "" : raw.slice(0, at)).trim().slice(0, 60) || "Untitled", seconds };
+    })
+    .filter(Boolean);
+  if (!segments.length) return null;
+  const loop = params.get("loop") === "1";
+  return { segments, autoAdvance: loop || params.get("auto") === "1", loop };
 }
 
 /** Wall-clock time of day, locale style ("14:35" or "2:35 PM"). */
@@ -349,6 +414,47 @@ function cleanSegments(list) {
     .slice(0, MAX_SEGMENTS);
 }
 
+/**
+ * A steady tick that keeps its pace in a hidden tab. Browsers slow a page's
+ * own timers to one a second, later one a minute, but not a worker's.
+ */
+class Ticker {
+  constructor(onTick, ms) {
+    this.onTick = onTick;
+    this.ms = ms;
+    this.worker = null;
+    this.timer = null;
+  }
+
+  start() {
+    if (this.worker || this.timer) return;
+    try {
+      const url = URL.createObjectURL(
+        new Blob([`setInterval(() => postMessage(0), ${this.ms});`], {
+          type: "text/javascript",
+        }),
+      );
+      this.worker = new Worker(url);
+      URL.revokeObjectURL(url);
+      this.worker.onmessage = () => this.onTick();
+      this.worker.onerror = () => {
+        this.stop();
+        this.timer = window.setInterval(this.onTick, this.ms);
+      };
+    } catch (error) {
+      this.worker = null;
+      this.timer = window.setInterval(this.onTick, this.ms);
+    }
+  }
+
+  stop() {
+    this.worker?.terminate();
+    this.worker = null;
+    window.clearInterval(this.timer);
+    this.timer = null;
+  }
+}
+
 /* ---------------------------------------------------------------- */
 /* Engine                                                            */
 /* ---------------------------------------------------------------- */
@@ -378,6 +484,13 @@ class FullscreenTimer {
       resumeText: $("ft-resume-text"),
       resumeBtn: $("ft-resume-btn"),
       discardBtn: $("ft-discard-btn"),
+      copyLink: $("ft-copy-link"),
+      run: $("ft-run"),
+      runNote: $("ft-run-note"),
+      runBody: $("ft-run-body"),
+      runUse: $("ft-run-use"),
+      runCopy: $("ft-run-copy"),
+      runClose: $("ft-run-close"),
       stage: $("ft-stage"),
       segName: $("ft-seg-name"),
       segIndex: $("ft-seg-index"),
@@ -424,8 +537,15 @@ class FullscreenTimer {
     this.buzzed = new Set();
     this.announced = new Set();
     this.lastTickSecond = null;
+    this.runLog = []; // {index, label, planned, took} for each segment left
     this.rafId = null;
-    this.watchdogId = null;
+    this.ticker = new Ticker(() => this.onTick(), 200);
+    this.tickCount = 0;
+    this.lastWall = null; // [Date.now(), performance.now()] at the last tick
+    this.rollNext = false; // the next clock change is a jump, not a second
+    this.bar = { target: 0, from: 0, mix: 1, stop: null };
+    this.segKeys = new WeakMap(); // segment object -> row key, for flip()
+    this.nextKey = 1;
     this.hideChromeId = null;
     this.flashId = null;
     this.announceId = null;
@@ -445,6 +565,7 @@ class FullscreenTimer {
     this.onKeyUp = this.onKeyUp.bind(this);
     this.onPointerMove = this.onPointerMove.bind(this);
 
+    this.loadFromLink();
     this.buildPresets();
     this.renderSegments();
     this.syncOptions();
@@ -482,7 +603,23 @@ class FullscreenTimer {
     };
   }
 
+  /** A sequence in the address replaces the saved one on screen only. */
+  loadFromLink() {
+    const shared = sequenceFromQuery(window.location.search);
+    if (!shared) return;
+    this.fromLink = true;
+    this.segments = shared.segments;
+    this.opts.autoAdvance = shared.autoAdvance;
+    this.opts.loop = shared.loop;
+    this.setStatus("Sequence loaded from the link. Your own saved sequence is kept until you change something.");
+  }
+
   saveConfig() {
+    if (this.fromLink) {
+      // From here on it is this visitor's sequence: a reload must not undo edits.
+      this.fromLink = false;
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
     writeJson(STORAGE_KEY, {
       segments: this.segments,
       sound: this.opts.sound,
@@ -563,7 +700,7 @@ class FullscreenTimer {
       if (this.opts.autoAdvance) note = " (auto-advance on)";
       if (this.opts.loop) note = " (auto-advance and repeat on)";
     }
-    this.renderSegments();
+    this.changeRows();
     this.renderSummary();
     this.saveConfig();
     this.setStatus(`Preset loaded: ${preset.name}${note}`);
@@ -573,6 +710,7 @@ class FullscreenTimer {
     const clean = name.trim().slice(0, 40);
     if (!clean) {
       this.setStatus("Type a name for the preset first.");
+      shake(this.el.presetName);
       this.el.presetName.focus();
       return;
     }
@@ -595,6 +733,7 @@ class FullscreenTimer {
     this.userPresets.push(entry);
     this.saveUserPresets();
     this.buildPresets();
+    enter(this.el.presets.lastElementChild, { y: 8 });
     this.el.presetName.value = "";
     this.setStatus(`Saved preset: ${clean}`);
   }
@@ -609,12 +748,21 @@ class FullscreenTimer {
 
   /* ── setup rendering ────────────────────────────────────────── */
 
+  /** Redraw the rows and let each one travel to its new place. */
+  changeRows() {
+    flip(() => this.el.segList.children, () => this.renderSegments(), {
+      key: (row) => row.dataset.key,
+    });
+  }
+
   renderSegments() {
     this.el.segList.textContent = "";
     this.segments.forEach((segment, i) => {
       const row = document.createElement("div");
       row.className = `ft-seg-row${i === this.index ? " is-selected" : ""}`;
       row.dataset.index = String(i);
+      if (!this.segKeys.has(segment)) this.segKeys.set(segment, String(this.nextKey++));
+      row.dataset.key = this.segKeys.get(segment);
 
       const chip = document.createElement("span");
       chip.className = "ft-seg-chip";
@@ -765,7 +913,7 @@ class FullscreenTimer {
     const [moved] = this.segments.splice(i, 1);
     this.segments.splice(target, 0, moved);
     this.index = target;
-    this.renderSegments();
+    this.changeRows();
     this.renderSummary();
     this.saveConfig();
     this.focusRowButton(target, `Move segment ${target + 1} ${delta < 0 ? "up" : "down"}`);
@@ -786,7 +934,7 @@ class FullscreenTimer {
     const source = this.segments[i];
     this.segments.splice(i + 1, 0, { ...source });
     this.index = i + 1;
-    this.renderSegments();
+    this.changeRows();
     this.renderSummary();
     this.saveConfig();
     this.setStatus(`Duplicated segment ${i + 1}`);
@@ -796,7 +944,7 @@ class FullscreenTimer {
     if (this.segments.length === 1) return;
     this.segments.splice(i, 1);
     this.index = Math.min(this.index, this.segments.length - 1);
-    this.renderSegments();
+    this.changeRows();
     this.renderSummary();
     this.saveConfig();
     this.setStatus(`Deleted segment ${i + 1}`);
@@ -812,7 +960,7 @@ class FullscreenTimer {
       seconds: 300,
     });
     this.index = this.segments.length - 1;
-    this.renderSegments();
+    this.changeRows();
     this.renderSummary();
     this.saveConfig();
     const lastRow = this.el.segList.querySelector(
@@ -834,23 +982,23 @@ class FullscreenTimer {
       (segment) =>
         `${segment.label || "Untitled"} ${formatClock(segment.seconds)}`,
     );
-    this.el.summary.textContent = "";
-    const line = document.createElement("div");
-    line.textContent = parts.join("  →  ");
-    const total = document.createElement("div");
-    total.className = "ft-summary-total";
-    const strong = document.createElement("strong");
-    strong.textContent = `Total ${formatClock(this.totalSeconds())}`;
     const tail = this.totalSeconds() > 0 && this.opts.loop && this.opts.autoAdvance
       ? ", repeats"
       : "";
-    total.append(
-      strong,
-      document.createTextNode(
-        ` · ${count} segment${count === 1 ? "" : "s"}${tail}`,
-      ),
-    );
-    this.el.summary.append(line, total);
+    if (!this.summaryParts) {
+      const line = document.createElement("div");
+      const total = document.createElement("div");
+      total.className = "ft-summary-total";
+      const strong = document.createElement("strong");
+      const rest = document.createElement("span");
+      total.append(strong, rest);
+      this.el.summary.replaceChildren(line, total);
+      this.summaryParts = { line, strong, rest };
+    }
+    const { line, strong, rest } = this.summaryParts;
+    line.textContent = parts.join("  →  ");
+    roll(strong, `Total ${formatClock(this.totalSeconds())}`);
+    rest.textContent = ` · ${count} segment${count === 1 ? "" : "s"}${tail}`;
   }
 
   syncOptions() {
@@ -929,6 +1077,14 @@ class FullscreenTimer {
           ? "Playing test beeps."
           : "Playing test beeps. The buzzer option is off, so the timer will stay silent.",
       );
+    });
+
+    this.el.copyLink.addEventListener("click", () => this.copyLink());
+    this.el.runUse.addEventListener("click", () => this.useRunTimes());
+    this.el.runCopy.addEventListener("click", () => this.copyRun());
+    this.el.runClose.addEventListener("click", () => {
+      this.el.run.hidden = true;
+      this.el.start.focus();
     });
 
     this.el.resumeBtn.addEventListener("click", () => this.resumeSession());
@@ -1099,7 +1255,9 @@ class FullscreenTimer {
   elapsedSeconds(now = performance.now()) {
     const base = this.elapsedBefore;
     if (this.phase !== "running") return base;
-    return base + (now - this.startedAt) / 1000;
+    // A frame's timestamp can be a little older than startedAt; without the
+    // floor, that frame would show one second more than the segment has.
+    return base + Math.max(0, now - this.startedAt) / 1000;
   }
 
   currentSegment() {
@@ -1120,6 +1278,8 @@ class FullscreenTimer {
     this.announced.clear();
     this.adjust = [];
     this.laps = [];
+    this.runLog = [];
+    this.el.run.hidden = true;
     this.renderLaps();
     this.elapsedBefore = 0;
     this.startedAt = performance.now();
@@ -1143,7 +1303,10 @@ class FullscreenTimer {
     this.setBackgroundInert(true);
     this.lastStageSignature = "";
     this.lastEndsText = "";
+    this.bar.stop?.();
+    this.bar.mix = 1;
     this.el.playpause.focus({ preventScroll: true });
+    enter([this.el.segName, this.el.clock], { y: 18, stagger: 60 });
   }
 
   setBackgroundInert(on) {
@@ -1190,6 +1353,7 @@ class FullscreenTimer {
 
   resetSegment() {
     if (this.phase === "idle") return;
+    this.jump();
     this.elapsedBefore = 0;
     this.startedAt = performance.now();
     this.buzzed.delete(this.index);
@@ -1210,17 +1374,44 @@ class FullscreenTimer {
     }
   }
 
-  /** Jump to a segment by index. */
-  goTo(target, { manual = false } = {}) {
+  /** The clock and the bar are about to jump: show the way there. */
+  jump() {
+    this.rollNext = true;
+    const { bar } = this;
+    bar.stop?.();
+    bar.from = this.shownProgress();
+    bar.stop = tween(0, 1, (mix) => {
+      bar.mix = mix;
+      this.paintBar();
+    }, { duration: 450 });
+  }
+
+  /** Note how long the segment being left really took. */
+  logRun(index, took) {
+    if (took < MIN_RUN_SECONDS) return;
+    this.runLog.push({
+      index,
+      label: this.segments[index].label || "Untitled",
+      planned: this.segSeconds(index),
+      took,
+    });
+    if (this.runLog.length > MAX_RUN_ROWS) this.runLog.shift();
+  }
+
+  /** Move to a segment by index, `carry` seconds into it. */
+  goTo(target, { manual = false, carry = 0, now = performance.now() } = {}) {
     if (target < 0 || target >= this.segments.length) return false;
+    const direction = Math.sign(target - this.index) || 1;
+    this.jump();
     this.index = target;
-    this.elapsedBefore = 0;
-    this.startedAt = performance.now();
+    this.elapsedBefore = carry;
+    this.startedAt = now;
     this.buzzed.delete(this.index);
     this.dropAnnounced(this.index);
     this.lastTickSecond = null;
     if (manual && this.opts.sound) this.audio.chime();
-    this.renderStage();
+    this.renderStage(now);
+    enter([this.el.segName, this.el.segIndex], { x: 36 * direction, y: 0, stagger: 50 });
     if (this.phase === "running") this.showChrome();
     this.saveSession();
     return true;
@@ -1228,7 +1419,13 @@ class FullscreenTimer {
 
   advance(direction, { manual = false } = {}) {
     if (this.phase === "idle") return;
-    if (!this.goTo(this.index + direction, { manual })) return;
+    const target = this.index + direction;
+    if (target < 0 || target >= this.segments.length) {
+      this.announce(direction > 0 ? "This is the last segment" : "This is the first segment");
+      return;
+    }
+    this.logRun(this.index, this.elapsedSeconds());
+    this.goTo(target, { manual });
     const segment = this.currentSegment();
     this.announce(
       `${direction > 0 ? "Next" : "Previous"} segment: ${segment.label} ${formatClock(this.segSeconds())}`,
@@ -1246,6 +1443,7 @@ class FullscreenTimer {
     this.dropAnnounced(this.index);
     this.lastClockText = "";
     this.lastEndsText = "";
+    this.jump();
     this.renderStage();
     this.announce(
       `${delta > 0 ? "Added" : "Removed"} ${spokenDuration(Math.abs(next - before))}. Segment is now ${formatClock(next)}.`,
@@ -1268,6 +1466,7 @@ class FullscreenTimer {
     };
     this.laps.push(lap);
     this.renderLaps();
+    enter(this.el.lapList.firstElementChild, { y: -10 });
     this.announce(`Lap ${lap.n}, ${lap.label} ${formatClock(lap.at)}`);
     this.saveSession();
   }
@@ -1329,7 +1528,12 @@ class FullscreenTimer {
     const segment = this.currentSegment();
     const last = this.index >= this.segments.length - 1;
     if (this.opts.autoAdvance && (!last || this.opts.loop)) {
-      this.goTo(last ? 0 : this.index + 1);
+      // The tick that notices zero may be late (hidden tab, sleep): the time
+      // past zero belongs to the next segment, or the ones after it.
+      const lengths = this.segments.map((_, i) => this.segSeconds(i));
+      const next = settleSequence(lengths, this.index, this.elapsedSeconds(now), this.opts.loop);
+      for (const i of next.passed) this.logRun(i, lengths[i]);
+      this.goTo(next.index, { carry: next.elapsed, now });
       this.announce(
         `${segment.label} finished. ${this.currentSegment().label} started, ${formatClock(this.segSeconds())}`,
       );
@@ -1345,6 +1549,7 @@ class FullscreenTimer {
     this.lastClockText = "";
     this.lastEndsText = "";
     this.syncModeButton();
+    this.jump();
     this.renderStage();
     this.saveConfig();
     this.saveSession();
@@ -1430,6 +1635,7 @@ class FullscreenTimer {
   exitStage() {
     if (this.phase === "idle") return;
     const lapCount = this.laps.length;
+    this.logRun(this.index, this.elapsedSeconds());
     this.stopLoops();
     this.releaseWakeLock();
     window.clearTimeout(this.flashId);
@@ -1450,6 +1656,7 @@ class FullscreenTimer {
     this.syncTransport();
     this.renderSegments();
     this.renderResume();
+    this.renderRun();
     this.setStatus(
       lapCount
         ? `Timer stopped. ${lapCount} lap${lapCount === 1 ? "" : "s"} recorded.`
@@ -1462,6 +1669,107 @@ class FullscreenTimer {
         ? prior
         : this.el.start;
     back.focus({ preventScroll: true });
+  }
+
+  /* ── last run: planned against real time ────────────────────── */
+
+  renderRun() {
+    const log = this.runLog;
+    this.el.run.hidden = log.length === 0;
+    if (!log.length) return;
+    const took = log.reduce((sum, r) => sum + r.took, 0);
+    const planned = log.reduce((sum, r) => sum + r.planned, 0);
+    const diff = Math.round(took) - Math.round(planned);
+    this.el.runNote.textContent = `You used ${formatClock(Math.round(took))} of ${formatClock(planned)} planned${
+      diff === 0 ? ", exactly on time" : `, ${spokenDuration(Math.abs(diff))} ${diff > 0 ? "over" : "under"}`
+    }.`;
+    // Bars share one scale, so their lengths can be compared between rows.
+    const scale = Math.max(...log.map((r) => Math.max(r.planned, r.took)));
+    const bars = [];
+    this.el.runBody.replaceChildren(
+      ...log.map((r) => {
+        const tr = document.createElement("tr");
+        const cell = (text, cls = "") => {
+          const td = document.createElement("td");
+          td.textContent = text;
+          td.className = cls;
+          return td;
+        };
+        const over = Math.round(r.took) > r.planned;
+        const chart = cell("", "ft-run-chart");
+        const track = document.createElement("div");
+        track.className = "ft-run-track";
+        track.setAttribute("aria-hidden", "true");
+        const fill = document.createElement("i");
+        fill.className = over ? "is-over" : "";
+        const mark = document.createElement("b");
+        mark.style.left = `${(r.planned / scale) * 100}%`;
+        track.append(fill, mark);
+        chart.append(track);
+        bars.push([fill, (r.took / scale) * 100]);
+        const name = document.createElement("th");
+        name.scope = "row";
+        name.textContent = r.label;
+        tr.append(
+          name,
+          chart,
+          cell(formatClock(r.planned), "ft-run-num"),
+          cell(formatClock(Math.round(r.took)), "ft-run-num"),
+          cell(formatDelta(Math.round(r.took) - r.planned), `ft-run-num${over ? " is-over" : ""}`),
+        );
+        return tr;
+      }),
+    );
+    tween(0, 1, (k) => {
+      for (const [fill, width] of bars) fill.style.width = `${width * k}%`;
+    }, { duration: 700 });
+    // Pausing over a repeat makes "the" real time of a segment ambiguous.
+    this.el.runUse.hidden = new Set(log.map((r) => r.index)).size !== log.length;
+  }
+
+  /** Copy the real times into the sequence, so the plan matches a rehearsal. */
+  useRunTimes() {
+    const rows = [];
+    for (const r of this.runLog) {
+      const segment = this.segments[r.index];
+      if (!segment) continue;
+      segment.seconds = Math.min(Math.max(Math.round(r.took), 1), MAX_SECONDS);
+      rows.push(r.index);
+    }
+    this.renderSegments();
+    this.renderSummary();
+    this.saveConfig();
+    flash(rows.map((i) => this.el.segList.children[i]?.querySelector(".ft-seg-time")));
+    this.setStatus("The sequence now uses the times from your last run.");
+  }
+
+  async copyRun() {
+    const lines = this.runLog.map((r) =>
+      [r.label, formatClock(r.planned), formatClock(Math.round(r.took)), formatDelta(Math.round(r.took) - r.planned)].join("\t"),
+    );
+    await this.copyText(["Segment\tPlanned\tTook\tDifference", ...lines].join("\n"), this.el.runCopy, "Run times copied.");
+  }
+
+  async copyLink() {
+    const url = `${window.location.origin}${window.location.pathname}?${sequenceToQuery(this.segments, this.opts)}`;
+    await this.copyText(url, this.el.copyLink, "Link copied. It opens this page with the same sequence.");
+  }
+
+  async copyText(text, button, done) {
+    const label = button.querySelector("span") || button;
+    button.dataset.label ||= label.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.setStatus(done);
+      label.textContent = "Copied";
+    } catch (error) {
+      this.setStatus("Copying is not allowed here.");
+      label.textContent = "Copy failed";
+    }
+    window.clearTimeout(this.copyId);
+    this.copyId = window.setTimeout(() => {
+      label.textContent = button.dataset.label;
+    }, 1800);
   }
 
   /* ── session persistence ────────────────────────────────────── */
@@ -1482,6 +1790,7 @@ class FullscreenTimer {
       adjust: this.adjust,
       laps: this.laps,
       buzzed: [...this.buzzed],
+      run: this.runLog,
     });
   }
 
@@ -1502,9 +1811,35 @@ class FullscreenTimer {
       ? segments.map((_, i) => (Number.isFinite(raw.adjust[i]) ? raw.adjust[i] : 0))
       : [];
     const running = raw.phase === "running";
-    const elapsed =
+    const mode = raw.mode === "stopwatch" ? "stopwatch" : "countdown";
+    const run = Array.isArray(raw.run)
+      ? raw.run
+          .filter(
+            (r) =>
+              r &&
+              Number.isInteger(r.index) &&
+              segments[r.index] &&
+              Number.isFinite(r.planned) &&
+              Number.isFinite(r.took) &&
+              typeof r.label === "string",
+          )
+          .map((r) => ({ index: r.index, label: r.label.slice(0, 60), planned: r.planned, took: r.took }))
+          .slice(-MAX_RUN_ROWS)
+      : [];
+    let at = index;
+    let elapsed =
       (Number.isFinite(raw.elapsed) ? Math.max(raw.elapsed, 0) : 0) +
       (running ? (Date.now() - raw.savedAt) / 1000 : 0);
+    if (running && mode === "countdown" && this.opts.autoAdvance) {
+      // The sequence kept going while the page was closed.
+      const lengths = segments.map((s, i) => Math.max(1, s.seconds + (adjust[i] || 0)));
+      const next = settleSequence(lengths, index, elapsed, this.opts.loop);
+      for (const i of next.passed) {
+        run.push({ index: i, label: segments[i].label || "Untitled", planned: lengths[i], took: lengths[i] });
+      }
+      at = next.index;
+      elapsed = next.elapsed;
+    }
     const laps = Array.isArray(raw.laps)
       ? raw.laps
           .filter(
@@ -1526,12 +1861,13 @@ class FullscreenTimer {
       : [];
     return {
       segments,
-      index,
+      index: at,
       adjust,
       running,
       elapsed,
       laps,
-      mode: raw.mode === "stopwatch" ? "stopwatch" : "countdown",
+      mode,
+      run: run.slice(-MAX_RUN_ROWS),
       buzzed: Array.isArray(raw.buzzed) ? raw.buzzed.filter(Number.isInteger) : [],
     };
   }
@@ -1566,6 +1902,8 @@ class FullscreenTimer {
     this.segments = session.segments;
     this.adjust = session.adjust;
     this.laps = session.laps;
+    this.runLog = session.run;
+    this.el.run.hidden = true;
     this.mode = session.mode;
     this.index = session.index;
     this.buzzed = new Set(session.buzzed);
@@ -1603,16 +1941,8 @@ class FullscreenTimer {
     if (this.rafId === null) {
       this.rafId = window.requestAnimationFrame(this.loopFrame);
     }
-    if (this.watchdogId === null) {
-      // Background tabs throttle rAF; this keeps the time-up alarm honest.
-      this.watchdogId = window.setInterval(() => {
-        if (this.phase === "running") {
-          this.checkTimeUp(performance.now());
-          // Cheap insurance: keep the saved session fresh for reloads.
-          this.saveSession();
-        }
-      }, 1000);
-    }
+    this.lastWall = null;
+    this.ticker.start();
   }
 
   stopLoops() {
@@ -1620,11 +1950,34 @@ class FullscreenTimer {
       window.cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    if (this.watchdogId !== null) {
-      window.clearInterval(this.watchdogId);
-      this.watchdogId = null;
-    }
+    this.ticker.stop();
     window.clearTimeout(this.hideChromeId);
+  }
+
+  /** Five times a second, also while the tab is hidden and frames stop. */
+  onTick() {
+    if (this.phase !== "running") return;
+    this.catchUpAfterSleep();
+    const now = performance.now();
+    this.checkTimeUp(now);
+    if (document.hidden) this.renderStage(now); // the tab title keeps counting
+    this.tickCount += 1;
+    // Cheap insurance: keep the saved session fresh for reloads.
+    if (this.tickCount % 5 === 0) this.saveSession();
+  }
+
+  /**
+   * performance.now() stands still while some computers sleep. The talk or
+   * exam does not, so add the time the wall clock says has passed.
+   */
+  catchUpAfterSleep() {
+    const wall = Date.now();
+    const page = performance.now();
+    if (this.lastWall) {
+      const gap = wall - this.lastWall[0] - (page - this.lastWall[1]);
+      if (gap > SLEEP_GAP_MS) this.startedAt -= gap;
+    }
+    this.lastWall = [wall, page];
   }
 
   loopFrame(now) {
@@ -1710,7 +2063,8 @@ class FullscreenTimer {
     } else {
       progress = Math.min(elapsed / Math.max(length, 1), 1);
     }
-    this.el.progress.style.width = `${(progress * 100).toFixed(2)}%`;
+    this.bar.target = progress;
+    this.paintBar();
     const percent = Math.round(progress * 100);
     if (percent !== this.lastProgressPercent) {
       this.lastProgressPercent = percent;
@@ -1725,6 +2079,16 @@ class FullscreenTimer {
     } else if (this.phase === "paused") {
       document.title = `Paused ${display.text} | Fullscreen timer`;
     }
+  }
+
+  /** Bar position on screen: the true one, or on its way there after a jump. */
+  shownProgress() {
+    const { target, from, mix } = this.bar;
+    return from + (target - from) * mix;
+  }
+
+  paintBar() {
+    this.el.progress.style.width = `${(this.shownProgress() * 100).toFixed(2)}%`;
   }
 
   /** "Ends at 14:35" style line, rewritten only when its text changes. */
@@ -1760,7 +2124,10 @@ class FullscreenTimer {
     const signature = `${display.text}|${display.overtime}|${display.warning}`;
     if (signature === this.lastClockText) return;
     this.lastClockText = signature;
-    this.el.clock.textContent = display.text;
+    // Plain text each second; a jump (next segment, one minute more) rolls.
+    if (this.rollNext) roll(this.el.clock, display.text);
+    else this.el.clock.textContent = display.text;
+    this.rollNext = false;
     this.el.clock.classList.toggle("is-overtime", display.overtime);
     this.el.clock.classList.toggle(
       "is-warning",

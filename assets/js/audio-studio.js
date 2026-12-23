@@ -15,6 +15,7 @@
 import { FxChain, defaultFx, sanitizeFx, EQ_FREQS, EQ_PRESETS, FX_ORDER } from "./audio-studio-fx.js";
 import { viewMethods, registerStatic, $ } from "./audio-studio-view.js";
 import { ioMethods } from "./audio-studio-io.js";
+import { flash, flip } from "./motion-kit.js";
 
 const FX_KEY = "sbs-audio-studio-fx-v1";
 const PREF_KEY = "sbs-audio-studio-prefs-v1";
@@ -199,6 +200,7 @@ class AudioStudio {
       this.drawEQCurve();
       this.commit("Start");
       this.populateInputDevices();
+      this.offerSavedProject();
       if (!navigator.mediaDevices?.getUserMedia) {
         const rec = $("record-btn");
         if (rec) rec.title = "Recording needs HTTPS or localhost";
@@ -338,6 +340,12 @@ class AudioStudio {
     click("undo-btn", () => this.undo());
     click("redo-btn", () => this.redo());
     click("select-all-btn", () => this.selectAll());
+    click("mark-in-btn", () => this.setSelectionEdge("start"));
+    click("mark-out-btn", () => this.setSelectionEdge("end"));
+    click("silence-btn", () => this.silenceSelection());
+    click("align-btn", () => this.alignToPlayhead());
+    click("restore-btn", () => this.openSavedProject());
+    click("restore-discard-btn", () => this.discardSavedProject());
     click("trim-btn", () => this.trimToSelection());
     click("fade-in-btn", () => this.applyFade("in"));
     click("fade-out-btn", () => this.applyFade("out"));
@@ -449,7 +457,10 @@ class AudioStudio {
     }
 
     window.addEventListener("resize", () => this.relayout());
-    window.addEventListener("pagehide", () => this.dispose());
+    window.addEventListener("pagehide", () => {
+      if (this._saveProjectTimer) this.saveProject();
+      this.dispose();
+    });
     window.addEventListener("pageshow", (e) => {
       if (e.persisted) this.startFrameLoop();
     });
@@ -609,13 +620,14 @@ class AudioStudio {
     for (const t of this.tracks) t.gainNode.gain.setTargetAtTime(this.effectiveGain(t), now, 0.01);
   }
 
-  addTrackFromBuffer(buffer, name, label) {
+  addTrackFromBuffer(buffer, name, label, { reveal = true } = {}) {
     const id = this.nextTrackId++;
     const track = new AudioTrack(id, name, buffer, this.ctx, this.bus);
     this.tracks.push(track);
     this.selectedTrackId = id;
     this.applyTrackGains();
-    this.afterEdit(label);
+    this.afterEdit(label, { travel: true });
+    if (reveal) this.playLaneFx({ id, type: "reveal" });
     return track;
   }
 
@@ -639,7 +651,7 @@ class AudioStudio {
     this.tracks.splice(this.tracks.indexOf(src) + 1, 0, track);
     this.selectedTrackId = nid;
     this.applyTrackGains();
-    this.afterEdit(`Duplicate ${src.name}`);
+    this.afterEdit(`Duplicate ${src.name}`, { travel: true });
     this.notify(`Duplicated ${src.name}`, "success");
   }
 
@@ -650,7 +662,7 @@ class AudioStudio {
     gone.dispose();
     if (this.selectedTrackId === id) this.selectedTrackId = this.tracks[Math.min(idx, this.tracks.length - 1)]?.id ?? null;
     this.applyTrackGains();
-    this.afterEdit(`Remove ${gone.name}`);
+    this.afterEdit(`Remove ${gone.name}`, { travel: true });
     this.notify(`Removed ${gone.name}. Ctrl+Z brings it back.`, "info");
   }
 
@@ -676,7 +688,7 @@ class AudioStudio {
     if (from < 0 || from === toIndex) return;
     const [moved] = this.tracks.splice(from, 1);
     this.tracks.splice(toIndex, 0, moved);
-    this.afterEdit(`Move ${moved.name}`, { restart: false });
+    this.afterEdit(`Move ${moved.name}`, { restart: false, travel: true });
   }
 
   cycleTrackHeight(id) {
@@ -694,6 +706,7 @@ class AudioStudio {
     this.applyTrackGains();
     this.syncTrackButtons();
     this.updateExportSummary();
+    this.saveProjectSoon();
   }
 
   toggleSolo(id) {
@@ -703,6 +716,7 @@ class AudioStudio {
     this.applyTrackGains();
     this.syncTrackButtons();
     this.updateExportSummary();
+    this.saveProjectSoon();
   }
 
   syncTrackButtons() {
@@ -724,6 +738,7 @@ class AudioStudio {
     t.volume = clamp(parseFloat(val) / 100, 0, 1.5);
     t.gainNode.gain.setTargetAtTime(this.effectiveGain(t), this.ctx.currentTime, 0.01);
     this.syncTrackControls(t);
+    this.saveProjectSoon();
   }
 
   setTrackPan(id, val) {
@@ -732,6 +747,7 @@ class AudioStudio {
     t.pan = clamp(parseFloat(val) / 100, -1, 1);
     t.panNode.pan.setTargetAtTime(t.pan, this.ctx.currentTime, 0.01);
     this.syncTrackControls(t);
+    this.saveProjectSoon();
   }
 
   // ═══════════════════════════════════════════
@@ -1049,6 +1065,7 @@ class AudioStudio {
     if (this.isRecording) {
       this.drawLiveWaveform();
       if (this.inputAnalyser) {
+        this.growRecordingLane();
         const { peak } = this._levels(this.inputAnalyser, this._inLevelBuf || (this._inLevelBuf = new Float32Array(this.inputAnalyser.fftSize)));
         const fill = $("rec-meter-fill");
         const db = peak > 0 ? 20 * Math.log10(peak) : -120;
@@ -1129,6 +1146,12 @@ class AudioStudio {
   onTimelinePointerDown(e) {
     if (this.totalDuration === 0 || e.button !== 0) return;
     if (e.target.closest(".track-list, .ruler-corner, .marker-label")) return;
+    if (e.altKey && e.pointerType === "mouse") {
+      const row = e.target.closest(".track-canvas-row");
+      const track = this.tracks.find((t) => String(t.id) === row?.dataset.trackId);
+      if (track) this.dragTrackInTime(e, track);
+      return;
+    }
     const startX = e.clientX;
     const touch = e.pointerType !== "mouse";
     let moved = false;
@@ -1195,6 +1218,33 @@ class AudioStudio {
     window.addEventListener("pointercancel", up);
   }
 
+  // Alt+drag: the sound follows the pointer and the edit happens on release.
+  dragTrackInTime(e, track) {
+    e.preventDefault();
+    this.selectTrack(track.id);
+    const startX = e.clientX;
+    const lead = this.leadSeconds(track);
+    const shiftAt = (ev) => {
+      const start = Math.max(0, this._snapTime(lead + (ev.clientX - startX) / this.pps));
+      return start - lead;
+    };
+    const move = (ev) => {
+      track._fx = { type: "shift", dt: 0, k: 1, drag: shiftAt(ev) };
+      this.drawLane(track);
+    };
+    const up = (ev) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      track._fx = null;
+      if (ev.type === "pointerup" && Math.abs(ev.clientX - startX) > 3) this.shiftTrack(track, shiftAt(ev), { motion: false });
+      this.drawLane(track);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  }
+
   selectAll() {
     if (this.totalDuration === 0) return;
     this.selection = { start: 0, end: this.totalDuration };
@@ -1213,6 +1263,7 @@ class AudioStudio {
     this.selection = s;
     this.hasSelection = s.end - s.start > 0.01;
     this.updateSelection();
+    if (this.hasSelection) flash($("status-selection"));
   }
 
   // ═══════════════════════════════════════════
@@ -1281,7 +1332,7 @@ class AudioStudio {
     track.buffer = out;
     this.pos = (at + clip.length) / sr;
     this.hasSelection = false;
-    this.afterEdit("Paste");
+    this.afterEdit("Paste", { fx: { id: track.id, type: "insert", at: at / sr, len: clip.length / sr } });
   }
 
   deleteSelection() {
@@ -1304,7 +1355,8 @@ class AudioStudio {
     track.buffer = out;
     this.pos = s / track.buffer.sampleRate;
     this.hasSelection = false;
-    this.afterEdit("Delete selection");
+    const sr = track.buffer.sampleRate;
+    this.afterEdit("Delete selection", { fx: { id: track.id, type: "gap", at: s / sr, len: (e - s) / sr } });
   }
 
   trimToSelection() {
@@ -1320,7 +1372,77 @@ class AudioStudio {
     track.buffer = out;
     this.pos = 0;
     this.hasSelection = false;
-    this.afterEdit("Trim to selection");
+    this.afterEdit("Trim to selection", { fx: { id: track.id, type: "gap", at: 0, len: s / out.sampleRate } });
+  }
+
+  // Quieten the selection without moving anything after it (a cough, a click).
+  silenceSelection() {
+    const track = this.selectedTrack;
+    if (!this.hasSelection || !track) {
+      this.notify("Select the part to silence first", "info");
+      return;
+    }
+    const range = this._range(track);
+    if (range[1] - range[0] < 2) {
+      this.notify("The selection does not touch this track", "info");
+      return;
+    }
+    const from = track.buffer;
+    track.buffer = this._editCopy(
+      track,
+      (d, a, b) => {
+        // 3 ms ramps at both ends, so the cut does not click
+        const ramp = Math.min(Math.round(0.003 * from.sampleRate), Math.floor((b - a) / 2));
+        for (let i = 0; i < ramp; i++) {
+          d[a + i] *= 1 - (i + 1) / ramp;
+          d[b - 1 - i] *= 1 - (i + 1) / ramp;
+        }
+        d.fill(0, a + ramp, b - ramp);
+      },
+      range,
+    );
+    this.afterEdit("Silence selection", { fx: { id: track.id, type: "morph", from } });
+    this.notify(`Silenced ${((range[1] - range[0]) / from.sampleRate).toFixed(2)} s. The timing is unchanged.`, "success");
+  }
+
+  // Seconds before the first audible sample (above about -60 dBFS).
+  leadSeconds(track) {
+    const b = track.buffer;
+    let first = b.length;
+    for (let ch = 0; ch < b.numberOfChannels; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < first; i++) if (d[i] > 0.001 || d[i] < -0.001) first = i;
+    }
+    return first === b.length ? 0 : first / b.sampleRate;
+  }
+
+  // Move a track's sound in time: silence is added before it, or taken away.
+  // Sound is never cut: it cannot start before zero.
+  shiftTrack(track, seconds, { motion = true } = {}) {
+    const b = track.buffer;
+    const sr = b.sampleRate;
+    const n = Math.max(Math.round(seconds * sr), -Math.round(this.leadSeconds(track) * sr));
+    if (n === 0) return false;
+    const out = this.newBuffer(b.numberOfChannels, b.length + n, sr);
+    for (let ch = 0; ch < out.numberOfChannels; ch++) {
+      const src = b.getChannelData(ch);
+      if (n > 0) out.getChannelData(ch).set(src, n);
+      else out.getChannelData(ch).set(src.subarray(-n));
+    }
+    track.buffer = out;
+    this.afterEdit(`Move ${track.name} in time`, { fx: { id: track.id, type: "shift", dt: n / sr }, quietFx: !motion });
+    this.notify(`${track.name} ${n > 0 ? "starts later" : "starts earlier"} by ${(Math.abs(n) / sr).toFixed(2)} s`, "success");
+    return true;
+  }
+
+  alignToPlayhead() {
+    const track = this.selectedTrack;
+    if (!track) {
+      this.notify("Select a track first", "info");
+      return;
+    }
+    const p = this.position;
+    if (!this.shiftTrack(track, p - this.leadSeconds(track))) this.notify(`${track.name} already starts at the playhead`, "info");
   }
 
   // Copy of the track's buffer with fn(channelData, start, end) applied
@@ -1346,6 +1468,7 @@ class AudioStudio {
     }
     const n = e - s;
     if (n < 2) return;
+    const from = track.buffer;
     track.buffer = this._editCopy(
       track,
       (d, a, b) => {
@@ -1353,7 +1476,7 @@ class AudioStudio {
       },
       [s, e],
     );
-    this.afterEdit(`Fade ${dir}`);
+    this.afterEdit(`Fade ${dir}`, { fx: { id: track.id, type: "morph", from } });
     this.notify(`Fade ${dir} over ${(n / sr).toFixed(2)} s`, "success");
   }
 
@@ -1379,6 +1502,7 @@ class AudioStudio {
       this.notify(`Already peaks at ${targetDb} dBFS`, "info");
       return;
     }
+    const from = track.buffer;
     track.buffer = this._editCopy(
       track,
       (d, a, b) => {
@@ -1386,7 +1510,7 @@ class AudioStudio {
       },
       [s, e],
     );
-    this.afterEdit("Normalise");
+    this.afterEdit("Normalise", { fx: { id: track.id, type: "morph", from } });
     this.notify(`Normalised ${this.hasSelection ? "the selection" : "the track"}: ${change > 0 ? "+" : ""}${change.toFixed(1)} dB, peak now ${targetDb} dBFS`, "success");
   }
 
@@ -1394,6 +1518,7 @@ class AudioStudio {
     const track = this.selectedTrack;
     if (!track) return;
     const range = this._range(track);
+    const from = track.buffer;
     track.buffer = this._editCopy(
       track,
       (d, a, b) => {
@@ -1405,7 +1530,7 @@ class AudioStudio {
       },
       range,
     );
-    this.afterEdit("Reverse");
+    this.afterEdit("Reverse", { fx: { id: track.id, type: "morph", from } });
     this.notify(`Reversed ${this.hasSelection ? "the selection" : "the track"}`, "success");
   }
 
@@ -1459,7 +1584,7 @@ class AudioStudio {
     }
     track.buffer = out;
     this.hasSelection = false;
-    this.afterEdit("Strip silence");
+    this.afterEdit("Strip silence", { fx: { id: track.id, type: "reveal" } });
     this.notify(`Removed ${((b.length - keep) / sr).toFixed(1)} s of silence`, "success");
   }
 
@@ -1511,9 +1636,9 @@ class AudioStudio {
     };
   }
 
-  commit(label) {
+  commit(label, fx = null) {
     this.history = this.history.slice(0, this.historyIndex + 1);
-    this.history.push(this.snapshot(label));
+    this.history.push({ ...this.snapshot(label), fx });
     // bound memory: count each distinct buffer once, newest snapshots first
     let bytes = 0;
     const seen = new Set();
@@ -1529,14 +1654,28 @@ class AudioStudio {
         break;
       }
     }
-    if (keepFrom > 0) this.history = this.history.slice(keepFrom);
+    if (keepFrom > 0) {
+      this.history = this.history.slice(keepFrom);
+      this.history[0].fx = null; // it may hold a buffer that just left the history
+    }
     this.historyIndex = this.history.length - 1;
     this.updateUndoState();
+    this.saveProjectSoon();
   }
 
-  afterEdit(label, { restart = true } = {}) {
-    this.commit(label);
-    this.renderTracks();
+  // Lanes and headers move to their new rows when tracks come, go or swap.
+  travelTracks() {
+    const rows = () => [...($("track-list")?.children || []), ...($("track-canvas-container")?.children || [])];
+    flip(rows, () => this.renderTracks(), { key: (el) => `${el.className.split(" ")[0]}|${el.dataset.trackId}`, duration: 320 });
+  }
+
+  // fx: what the edit did to one lane, so the waveform can show it (see
+  // playLaneFx in audio-studio-view.js). travel: rows were added or moved.
+  afterEdit(label, { restart = true, fx = null, quietFx = false, travel = false } = {}) {
+    this.commit(label, fx);
+    if (travel) this.travelTracks();
+    else this.renderTracks();
+    if (fx && !quietFx) this.playLaneFx(fx);
     this.renderMixer();
     this.drawMarkers();
     this.updateTimeDisplay();
@@ -1562,17 +1701,29 @@ class AudioStudio {
 
   undo() {
     if (this.historyIndex <= 0) return;
-    const undone = this.history[this.historyIndex].label;
+    const undone = this.history[this.historyIndex];
     this.historyIndex--;
     this.restore(this.history[this.historyIndex]);
-    this.notify(`Undid: ${undone}`, "info");
+    this.playLaneFx(this.invertFx(undone));
+    this.notify(`Undid: ${undone.label}`, "info");
   }
 
   redo() {
     if (this.historyIndex >= this.history.length - 1) return;
     this.historyIndex++;
     this.restore(this.history[this.historyIndex]);
+    this.playLaneFx(this.history[this.historyIndex].fx);
     this.notify(`Redid: ${this.history[this.historyIndex].label}`, "info");
+  }
+
+  // The same change, backwards.
+  invertFx({ fx, tracks }) {
+    if (!fx) return null;
+    if (fx.type === "gap") return { ...fx, type: "insert" };
+    if (fx.type === "insert") return { ...fx, type: "gap" };
+    if (fx.type === "shift") return { ...fx, dt: -fx.dt };
+    if (fx.type === "morph") return { ...fx, from: tracks.find((t) => t.id === fx.id)?.buffer };
+    return fx;
   }
 
   // Rebuild the track list from a snapshot, reusing live tracks (and their
@@ -1601,7 +1752,7 @@ class AudioStudio {
     const total = this.totalDuration;
     if (this.hasSelection && Math.min(this.selection.start, this.selection.end) >= total) this.hasSelection = false;
     this.applyTrackGains();
-    this.renderTracks();
+    this.travelTracks();
     this.renderMixer();
     this.drawMarkers();
     this.updateTimeDisplay();
@@ -1610,6 +1761,7 @@ class AudioStudio {
     this.updateUndoState();
     this._refreshPlayback();
     this.updatePlayhead();
+    this.saveProjectSoon();
   }
 
   // ═══════════════════════════════════════════
@@ -1752,7 +1904,8 @@ class AudioStudio {
         if (onControl && tag !== "DIV") return;
         if (this.hasSelection) {
           e.preventDefault();
-          this.deleteSelection();
+          if (e.shiftKey) this.silenceSelection();
+          else this.deleteSelection();
         }
         break;
       case "Home":
@@ -1791,6 +1944,9 @@ class AudioStudio {
         break;
       case "m":
         this.addMarker();
+        break;
+      case "p":
+        this.alignToPlayhead();
         break;
       case "d":
         if (this.selectedTrackId != null) this.duplicateTrack(this.selectedTrackId);

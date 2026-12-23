@@ -5,6 +5,7 @@
    ================================================================ */
 
 import { eqResponseDb } from "./audio-studio-fx.js";
+import { enter, tween } from "./motion-kit.js";
 
 // The dock detaches panels that sit in an inactive tab, so getElementById
 // cannot find their controls. Static elements are registered once at start
@@ -198,7 +199,8 @@ export const viewMethods = {
   contentWidth() {
     const scroll = $("lanes-scroll");
     const vw = scroll ? scroll.clientWidth : 900;
-    return Math.max(Math.ceil(this.listW + this.totalDuration * this.pps) + 160, vw);
+    const end = Math.max(this.totalDuration, this._recEnd || 0);
+    return Math.max(Math.ceil(this.listW + end * this.pps) + 160, vw);
   },
 
   updateLanesWidth() {
@@ -338,6 +340,7 @@ export const viewMethods = {
       row.appendChild(track._canvas);
       canvasContainer.appendChild(row);
     });
+    this.appendRecordingLane();
 
     if (typeof lucide !== "undefined") lucide.createIcons();
     this.updateLanesWidth();
@@ -351,7 +354,7 @@ export const viewMethods = {
 
   updateEmptyState() {
     const empty = $("lanes-empty");
-    if (empty) empty.hidden = this.tracks.length > 0;
+    if (empty) empty.hidden = this.tracks.length > 0 || !!this.isRecording;
   },
 
   renderMixer() {
@@ -469,6 +472,16 @@ export const viewMethods = {
       }
       return;
     }
+    if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      e.stopPropagation();
+      this._focusTrackId = track.id;
+      const step = this.snapEnabled ? 60 / (this.bpm || 120) : 0.01;
+      this.selectTrack(track.id);
+      this._focusTrackId = track.id;
+      if (!this.shiftTrack(track, e.key === "ArrowLeft" ? -step : step)) this._focusTrackId = null;
+      return;
+    }
     switch (e.key) {
       case "ArrowUp":
         e.preventDefault();
@@ -499,24 +512,65 @@ export const viewMethods = {
 
   // ── waveform lanes ───────────────────────────────────────────────────
   drawTrackCanvases() {
+    for (const track of this.tracks) this.drawLane(track);
+    this.drawRecordingLane();
+  },
+
+  // Size a lane's canvas to its row; returns its context and size in CSS px.
+  laneContext(canvas) {
+    if (!canvas || !canvas.isConnected) return null;
     const dpr = window.devicePixelRatio || 1;
-    for (const track of this.tracks) {
-      const canvas = track._canvas;
-      if (!canvas || !canvas.isConnected) continue;
-      const parent = canvas.parentElement;
-      const w = parent.clientWidth;
-      const hgt = parent.clientHeight;
-      if (w === 0 || hgt === 0) continue;
-      const bw = Math.round(w * dpr);
-      const bh = Math.round(hgt * dpr);
-      if (canvas.width !== bw || canvas.height !== bh) {
-        canvas.width = bw;
-        canvas.height = bh;
-      }
-      const ctx = canvas.getContext("2d");
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      this.drawTrackWaveform(ctx, track, w, hgt);
+    const w = canvas.parentElement.clientWidth;
+    const hgt = canvas.parentElement.clientHeight;
+    if (w === 0 || hgt === 0) return null;
+    const bw = Math.round(w * dpr);
+    const bh = Math.round(hgt * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
     }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return [ctx, w, hgt];
+  },
+
+  drawLane(track) {
+    const lane = this.laneContext(track._canvas);
+    if (lane) this.drawTrackWaveform(lane[0], track, lane[1], lane[2]);
+  },
+
+  /**
+   * Show in a lane what an edit did. The audio has already changed; only the
+   * drawing catches up.
+   *   gap     `len` seconds were removed at `at`: the rest closes up
+   *   insert  `len` seconds were added at `at`: the rest makes room
+   *   shift   the whole sound moved by `dt` seconds
+   *   morph   same length, new samples: the old shape turns into the new one
+   *   reveal  a new waveform is drawn from left to right
+   */
+  playLaneFx(fx) {
+    const track = fx && this.tracks.find((t) => t.id === fx.id);
+    if (!track) return;
+    if (fx.type === "morph" && (!fx.from || fx.from.length !== track.buffer.length)) return;
+    track._stopFx?.();
+    const state = { ...fx, k: 0 };
+    track._fx = state;
+    track._stopFx = tween(
+      0,
+      1,
+      (k) => {
+        if (track._fx !== state) return;
+        state.k = k;
+        this.drawLane(track);
+      },
+      {
+        duration: { reveal: 700, morph: 420 }[fx.type] || 340,
+        done: () => {
+          if (track._fx === state) track._fx = null;
+          this.drawLane(track);
+        },
+      },
+    );
   },
 
   // One min/max column per pixel from the peak cache, so zooming out on long
@@ -534,23 +588,131 @@ export const viewMethods = {
     const entry = getPeaks(buf);
     const scrollT = this.scrollLeft / this.pps;
     const half = hgt / 2;
+
+    // While an edit is being shown, a column's time maps to another time in
+    // the new buffer (null: nothing there yet).
+    const fx = track._fx;
+    let map = (time) => time;
+    let end = buf.duration;
+    let limit = w;
+    let old = null;
+    if (fx?.type === "gap") {
+      const open = fx.len * (1 - fx.k);
+      map = (time) => (time < fx.at ? time : time < fx.at + open ? null : time - open);
+      end += open;
+    } else if (fx?.type === "insert") {
+      const open = fx.len * fx.k;
+      map = (time) => (time < fx.at + open ? time : time - open + fx.len);
+      end += open - fx.len;
+    } else if (fx?.type === "shift") {
+      const off = fx.drag ?? -fx.dt * (1 - fx.k);
+      map = (time) => (time - off < 0 ? null : time - off);
+      end += off;
+    } else if (fx?.type === "morph") old = getPeaks(fx.from);
+    else if (fx?.type === "reveal") limit = Math.min(w, end * this.pps - this.scrollLeft) * fx.k;
+
+    const range = (peaks, time) => {
+      const s0 = Math.floor(time * sr);
+      if (s0 >= buf.length) return null;
+      return peakRange(peaks, s0, Math.min(buf.length, Math.max(s0 + 1, Math.floor((time + 1 / this.pps) * sr))));
+    };
     ctx.fillStyle = this.trackColor(track);
-    for (let x = 0; x < w; x++) {
-      const t0 = scrollT + x / this.pps;
-      const s0 = Math.floor(t0 * sr);
-      if (s0 >= buf.length) break;
-      const s1 = Math.min(buf.length, Math.max(s0 + 1, Math.floor((t0 + 1 / this.pps) * sr)));
-      const [lo, hi] = peakRange(entry, s0, s1);
+    for (let x = 0; x < limit; x++) {
+      const time = map(scrollT + x / this.pps);
+      if (time === null) continue;
+      const now = range(entry, time);
+      if (!now) break;
+      let [lo, hi] = now;
+      if (old) {
+        const was = range(old, time);
+        lo = was[0] + (lo - was[0]) * fx.k;
+        hi = was[1] + (hi - was[1]) * fx.k;
+      }
       const yTop = half - hi * half * 0.96;
       const yBot = half - lo * half * 0.96;
       ctx.fillRect(x, yTop, 1, Math.max(1, yBot - yTop));
     }
     // end-of-track edge
-    const endX = buf.duration * this.pps - this.scrollLeft;
+    const endX = end * this.pps - this.scrollLeft;
     if (endX >= 0 && endX < w) {
       ctx.fillStyle = t.ruleStrong;
       ctx.fillRect(endX, 0, 1, hgt);
     }
+  },
+
+  // ── the take being recorded ──────────────────────────────────────────
+  // A lane of its own, drawn from the input level while the take grows.
+  appendRecordingLane() {
+    const list = $("track-list");
+    const lanes = $("track-canvas-container");
+    this._recLane = null;
+    if (!this.isRecording || !list || !lanes) return;
+    const style = { height: LANE_HEIGHTS.M + "px", "--track-color": "var(--oxygen)" };
+    const head = h("div", { class: "track-item rec-item", style }, h("div", { class: "track-color" }), h("div", { class: "track-main" }, h("div", { class: "track-name" }, "Recording"), h("div", { class: "track-meta" }, "becomes a track when you stop")));
+    this._recLane = h("canvas", { "aria-hidden": "true" });
+    list.appendChild(head);
+    lanes.appendChild(h("div", { class: "track-canvas-row", style: { height: LANE_HEIGHTS.M + "px" } }, this._recLane));
+    return head;
+  },
+
+  startRecordingLane() {
+    this._recPeaks = [];
+    this._recEnd = this._recStartPos || 0;
+    this.updateEmptyState();
+    const head = this.appendRecordingLane();
+    if (head) enter([head, this._recLane.parentElement], { y: 0, x: -24, stagger: 40 });
+    this.updateLanesWidth();
+    // A take that starts out of view would be invisible.
+    this.ensureVisible(this._recEnd);
+  },
+
+  // One more reading; called every frame while recording.
+  growRecordingLane() {
+    if (!this._recPeaks) return;
+    const { peak } = this._levels(this.inputAnalyser, this._inLevelBuf || (this._inLevelBuf = new Float32Array(this.inputAnalyser.fftSize)));
+    const t = (this._recStartPos || 0) + (performance.now() - this.recordingStartTime) / 1000;
+    this._recPeaks.push([t, Math.min(1, peak)]);
+    this._recEnd = t;
+    const inner = $("lanes-inner");
+    if (inner && this.timeToX(t) + 60 > inner.offsetWidth) this.updateLanesWidth();
+    if (!this.isPlaying) {
+      this.updatePlayhead(t);
+      this.updateTimeDisplay(t);
+      this.followPlayhead(t);
+    }
+    this.drawRecordingLane();
+  },
+
+  drawRecordingLane() {
+    const lane = this._recPeaks && this.laneContext(this._recLane);
+    if (!lane) return;
+    const [ctx, w, hgt] = lane;
+    ctx.clearRect(0, 0, w, hgt);
+    ctx.fillStyle = this.tok.ruleStrong;
+    ctx.globalAlpha = 0.6;
+    ctx.fillRect(0, Math.floor(hgt / 2), w, 1);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = this.tok.oxygen;
+    let x0 = (this._recStartPos || 0) * this.pps - this.scrollLeft;
+    for (const [t, peak] of this._recPeaks) {
+      const x1 = t * this.pps - this.scrollLeft;
+      if (x1 >= 0 && x0 <= w) {
+        const bar = Math.max(1, peak * hgt * 0.96);
+        ctx.fillRect(x0, (hgt - bar) / 2, Math.max(1, x1 - x0), bar);
+      }
+      x0 = x1;
+    }
+  },
+
+  stopRecordingLane() {
+    this._recPeaks = null;
+    this._recEnd = 0;
+    this._recLane = null;
+    $("track-list")?.querySelector(".rec-item")?.remove();
+    const lanes = $("track-canvas-container");
+    if (lanes && lanes.children.length > this.tracks.length) lanes.lastElementChild.remove();
+    this.updateEmptyState();
+    this.updateLanesWidth();
   },
 
   // ── ruler (only the visible window is built) ─────────────────────────
@@ -560,7 +722,7 @@ export const viewMethods = {
     if (!ruler || !ticks) return;
     ruler.style.width = this.contentWidth() + "px";
     ticks.replaceChildren();
-    if (this.totalDuration === 0) return;
+    if (this.totalDuration === 0 && !this.isRecording) return;
     const scroll = $("lanes-scroll");
     const vw = scroll ? scroll.clientWidth : 900;
     const t0 = Math.max(0, (this.scrollLeft - 80) / this.pps);
@@ -591,14 +753,14 @@ export const viewMethods = {
     const ph = $("playhead");
     if (!ph) return;
     const pos = p === undefined ? this.position : p;
-    ph.style.display = this.tracks.length ? "" : "none";
+    ph.style.display = this.tracks.length || this.isRecording ? "" : "none";
     ph.style.transform = `translateX(${this.timeToX(pos)}px)`;
   },
 
   // keep the playhead in view while playing (unless the user is scrolling)
   followPlayhead(p) {
     const scroll = $("lanes-scroll");
-    if (!scroll || !this.isPlaying || this._dragging) return;
+    if (!scroll || !(this.isPlaying || this.isRecording) || this._dragging) return;
     if (performance.now() - (this._userScrollAt || 0) < 1800) return;
     const x = this.timeToX(p);
     const left = scroll.scrollLeft + this.listW;

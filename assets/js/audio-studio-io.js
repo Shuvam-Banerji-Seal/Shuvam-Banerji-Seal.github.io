@@ -7,7 +7,9 @@
 import { encodeWAV, encodeAIFF, encodeFLAC, encodeMP3 } from "./audio-studio-codecs.js";
 import { FxChain, tailSeconds } from "./audio-studio-fx.js";
 import { $ } from "./audio-studio-view.js";
+import { burst, enter } from "./motion-kit.js";
 
+const MAX_KEPT_BYTES = 400 * 1024 * 1024;
 const AUDIO_EXT = /\.(wav|wave|flac|ogg|oga|opus|mp3|m4a|aac|aif|aiff|webm|mp4|caf)$/i;
 
 // Recorder: captures raw 32-bit float PCM, so a take is lossless and its
@@ -19,9 +21,11 @@ class SbsRec extends AudioWorkletProcessor {
     this.chans = (options.processorOptions && options.processorOptions.channels) || 1;
     this.parts = [];
     this.n = 0;
+    this.t0 = null;
     this.port.onmessage = (e) => { if (e.data === "flush") this.flush(true); };
   }
   process(inputs) {
+    if (this.t0 === null) this.t0 = currentTime; // when the first sample was taken
     const inp = inputs[0];
     const have = inp && inp.length ? inp.length : 0;
     const frames = have ? inp[0].length : 128;
@@ -45,7 +49,7 @@ class SbsRec extends AudioWorkletProcessor {
     const had = this.n;
     this.parts = [];
     this.n = 0;
-    if (had || final) this.port.postMessage({ chunk: out, final }, out.map((f) => f.buffer));
+    if (had || final) this.port.postMessage({ chunk: out, final, t0: this.t0 }, out.map((f) => f.buffer));
   }
 }
 registerProcessor("sbs-rec", SbsRec);
@@ -221,6 +225,9 @@ export const ioMethods = {
       const settings = stream.getAudioTracks()[0]?.getSettings?.() || {};
       const channels = settings.channelCount >= 2 ? 2 : 1;
       this._recStartPos = this.position;
+      this._recT0 = null;
+      this._recAnchor = null;
+      this._recLatency = this.roundTripLatency(settings);
       this._recChunks = [];
       this._recChannels = channels;
 
@@ -248,6 +255,7 @@ export const ioMethods = {
           this._recDone = new Promise((resolve) => {
             node.port.onmessage = (e) => {
               this._recChunks.push(e.data.chunk);
+              this._recT0 = e.data.t0;
               if (e.data.final) resolve();
             };
           });
@@ -273,10 +281,12 @@ export const ioMethods = {
       this.isRecording = true;
       this.recordingStartTime = performance.now();
       this._overdub = false;
+      this.startRecordingLane();
       if ($("overdub-toggle")?.checked && this.tracks.length && !this.isPlaying) {
         this._overdub = true;
         await this.play();
       }
+      if (this.isPlaying && !this._playLoop && this.rate === 1) this._recAnchor = { ctx: this._anchorCtx, pos: this._anchorPos };
       this.updateRecordUi(true);
       this.startFrameLoop();
       this.notify("Recording started", "info");
@@ -298,8 +308,12 @@ export const ioMethods = {
       btn.setAttribute("aria-label", on ? "Stop recording" : "Record");
     }
     const banner = $("rec-banner");
-    if (banner) banner.hidden = !on;
+    if (banner && banner.hidden === on) {
+      banner.hidden = !on;
+      if (on) enter(banner, { y: -10, duration: 260 });
+    }
     const empty = $("empty-record-btn");
+    if (on && document.activeElement === empty) $("rec-stop-btn")?.focus();
     if (empty) empty.disabled = on;
   },
 
@@ -326,11 +340,12 @@ export const ioMethods = {
       if (!buffer || buffer.length < 16) {
         this.notify("Nothing was recorded", "info");
       } else {
-        const placed = startPos > 0.02 ? this.padBuffer(buffer, startPos) : buffer;
+        const placed = this.placeTake(buffer, this.takeStart(startPos));
         const now = new Date();
         const stamp = [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
         const first = this.tracks.length === 0;
-        this.addTrackFromBuffer(placed, `Take ${stamp}`, "Record a take");
+        this.stopRecordingLane();
+        this.addTrackFromBuffer(placed, `Take ${stamp}`, "Record a take", { reveal: false });
         if (first) this.zoomToFit();
         this.notify(`Take added (${this.fmtDuration(buffer.duration)})`, "success");
       }
@@ -359,11 +374,33 @@ export const ioMethods = {
     return buf;
   },
 
-  // silence before a take that starts later than 0 s
-  padBuffer(buffer, seconds) {
-    const pad = Math.round(seconds * buffer.sampleRate);
+  // Delay between the studio playing a sample and hearing it back through the
+  // microphone, as far as the browser reports it.
+  roundTripLatency(settings) {
+    const s = (this.ctx.outputLatency || 0) + (this.ctx.baseLatency || 0) + (Number(settings.latency) || 0);
+    return Math.min(0.5, s);
+  },
+
+  // Project time of a take's first sample. When playing along, recording
+  // starts a little before the music does and what the player heard was
+  // already late, so both are taken out.
+  takeStart(startPos) {
+    const a = this._recAnchor;
+    if (!a || this._recT0 === null || this._recMode !== "pcm") return startPos > 0.02 ? startPos : 0;
+    return a.pos + (this._recT0 - a.ctx) - this._recLatency;
+  },
+
+  // Silence before a take that starts later than 0 s; samples from before 0 s
+  // are dropped.
+  placeTake(buffer, seconds) {
+    const pad = Math.max(Math.round(seconds * buffer.sampleRate), 16 - buffer.length);
+    if (pad === 0) return buffer;
     const out = this.ctx.createBuffer(buffer.numberOfChannels, buffer.length + pad, buffer.sampleRate);
-    for (let ch = 0; ch < buffer.numberOfChannels; ch++) out.getChannelData(ch).set(buffer.getChannelData(ch), pad);
+    for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+      const src = buffer.getChannelData(ch);
+      if (pad > 0) out.getChannelData(ch).set(src, pad);
+      else out.getChannelData(ch).set(src.subarray(-pad));
+    }
     return out;
   },
 
@@ -391,7 +428,170 @@ export const ioMethods = {
     this._recChunks = [];
     this.recordedChunks = [];
     this.updateRecordUi(false);
-    if (!this.isPlaying) this.startFrameLoop();
+    this.stopRecordingLane();
+    if (!this.isPlaying) {
+      this.afterTransport();
+      this.startFrameLoop();
+    }
+  },
+
+  // ── the project kept in this browser ─────────────────────────────────
+  // One project, in IndexedDB: a list of tracks plus the audio they use.
+  // Buffers never change after creation, so each one is written once.
+  projectDb() {
+    this._db ??= new Promise((resolve, reject) => {
+      const req = indexedDB.open("sbs-audio-studio", 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore("audio");
+        req.result.createObjectStore("project");
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return this._db;
+  },
+
+  setSaveNote(text) {
+    const el = $("status-saved");
+    if (el) el.textContent = text;
+  },
+
+  saveProjectSoon() {
+    if (!this._projectTouched && !this.tracks.length) return;
+    this._projectTouched = true; // from now on this project replaces the kept one
+    clearTimeout(this._saveProjectTimer);
+    this._saveProjectTimer = setTimeout(() => this.saveProject(), 250);
+  },
+
+  async saveProject() {
+    clearTimeout(this._saveProjectTimer);
+    this._saveProjectTimer = null;
+    this._audioIds ??= new WeakMap();
+    const audio = new Map();
+    let bytes = 0;
+    const tracks = this.tracks.map((t) => {
+      let key = this._audioIds.get(t.buffer);
+      if (!key) {
+        key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        this._audioIds.set(t.buffer, key);
+      }
+      if (!audio.has(key)) bytes += t.buffer.length * t.buffer.numberOfChannels * 4;
+      audio.set(key, t.buffer);
+      return { id: t.id, name: t.name, colorIdx: t.colorIdx, height: t.height, volume: t.volume, pan: t.pan, muted: t.muted, soloed: t.soloed, audio: key };
+    });
+    if (bytes > MAX_KEPT_BYTES) {
+      this.setSaveNote("too long to keep, export it");
+      return;
+    }
+    try {
+      const db = await this.projectDb();
+      const tx = db.transaction(["audio", "project"], "readwrite");
+      const store = tx.objectStore("audio");
+      // Look at what is there now: another tab may have replaced it.
+      const keysReq = store.getAllKeys();
+      keysReq.onsuccess = () => {
+        const have = new Set(keysReq.result);
+        for (const key of have) if (!audio.has(key)) store.delete(key);
+        for (const [key, b] of audio) {
+          if (have.has(key)) continue;
+          store.put({ rate: b.sampleRate, channels: Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)) }, key);
+        }
+      };
+      const project = tx.objectStore("project");
+      if (tracks.length) project.put({ savedAt: Date.now(), tracks, markers: this.markers, selectedId: this.selectedTrackId, seconds: this.totalDuration }, "last");
+      else project.delete("last");
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error);
+      });
+      this.setSaveNote(tracks.length ? "kept in this browser" : "new project");
+    } catch (e) {
+      console.warn("Project not kept:", e);
+      this.setSaveNote("not kept, export it");
+    }
+  },
+
+  async readSavedProject() {
+    const db = await this.projectDb();
+    const get = (store, key) =>
+      new Promise((resolve, reject) => {
+        const req = db.transaction(store).objectStore(store).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    const project = await get("project", "last");
+    return project?.tracks?.length ? { project, get } : null;
+  },
+
+  // Say so when there is something to go back to. Nothing opens by itself.
+  async offerSavedProject() {
+    const box = $("restore-box");
+    if (!box) return;
+    try {
+      const saved = await this.readSavedProject();
+      if (!saved || this.tracks.length) return;
+      const { tracks, seconds, savedAt } = saved.project;
+      const when = new Date(savedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+      $("restore-text").textContent = `Your last project is still in this browser: ${tracks.length} ${tracks.length === 1 ? "track" : "tracks"}, ${this.fmtDuration(seconds)}, from ${when}. Starting a new one replaces it.`;
+      box.hidden = false;
+      enter(box);
+    } catch (e) {
+      /* storage blocked: the studio works without it */
+    }
+  },
+
+  async openSavedProject() {
+    const btn = $("restore-btn");
+    if (btn) btn.disabled = true;
+    try {
+      const saved = await this.readSavedProject();
+      if (!saved) throw new Error("nothing saved");
+      const { project, get } = saved;
+      const audio = new Map();
+      this._audioIds ??= new WeakMap();
+      for (const t of project.tracks) {
+        if (audio.has(t.audio)) continue;
+        const a = await get("audio", t.audio);
+        if (!a?.channels?.length || !a.channels[0].length) throw new Error("audio missing");
+        const buffer = this.ctx.createBuffer(a.channels.length, a.channels[0].length, a.rate);
+        a.channels.forEach((data, c) => buffer.getChannelData(c).set(data));
+        this._audioIds.set(buffer, t.audio);
+        audio.set(t.audio, buffer);
+      }
+      const snap = {
+        selectedId: project.selectedId,
+        markers: Array.isArray(project.markers) ? project.markers : [],
+        tracks: project.tracks.map((t) => ({
+          id: t.id,
+          name: String(t.name).slice(0, 48),
+          colorIdx: t.colorIdx,
+          height: t.height,
+          buffer: audio.get(t.audio),
+          mix: { volume: t.volume, pan: t.pan, muted: t.muted, soloed: t.soloed },
+        })),
+      };
+      this.nextTrackId = Math.max(this.nextTrackId, ...snap.tracks.map((t) => t.id + 1));
+      this.restore(snap);
+      this.commit("Open the last project");
+      this.zoomToFit();
+      for (const t of this.tracks) this.playLaneFx({ id: t.id, type: "reveal" });
+      $("restore-box").hidden = true;
+      this.notify("Opened your last project", "success");
+    } catch (e) {
+      console.warn("Project could not be opened:", e);
+      this.showAlert("The last project could not be opened. Its audio is no longer in this browser.");
+      $("restore-box").hidden = true;
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async discardSavedProject() {
+    $("restore-box").hidden = true;
+    $("empty-import-btn")?.focus();
+    this._projectTouched = true;
+    await this.saveProject(); // an empty project clears the store
+    this.notify("The last project was deleted from this browser", "info");
   },
 
   // ── processing dialog ────────────────────────────────────────────────
@@ -565,6 +765,7 @@ export const ioMethods = {
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       const mb = blob.size / (1024 * 1024);
       this.notify(`Exported ${fileName} (${mb >= 1 ? mb.toFixed(1) + " MB" : Math.round(blob.size / 1024) + " KB"}, peak ${peakDb} dBFS).${note}`, "success");
+      burst($("export-btn"));
     } catch (e) {
       if (e && e.name === "AbortError") this.notify("Export cancelled", "info");
       else {

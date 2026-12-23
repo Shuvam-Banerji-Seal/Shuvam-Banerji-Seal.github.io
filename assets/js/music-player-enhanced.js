@@ -14,7 +14,10 @@
  * Everything is client-side. Storage keys (localStorage) are listed in KEY.
  */
 
+import { enter, flash, flip, roll, tween } from "./motion-kit.js";
+
 const ICONS = {
+  "arrow-up": "<path d='m5 12 7-7 7 7'/><path d='M12 19V5'/>",
   "music": "<path d='M9 18V5l12-2v13'/><circle cx='6' cy='18' r='3'/><circle cx='18' cy='16' r='3'/>",
   "music-2": "<circle cx='8' cy='18' r='4'/><path d='M12 18V2l7 4'/>",
   "house": "<path d='M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8'/><path d='M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>",
@@ -146,6 +149,7 @@ const app = {
   next: [], // "play next" queue, played before the rest of the list
   failures: 0,
   auto: false, // true while moving on by itself after a track ended
+  dir: 1, // which way the last track change went, for the slide in the player bar
   pendingSeek: 0,
   countedId: null,
   listenedSince: 0,
@@ -273,7 +277,7 @@ function trackSrc(track) {
   return track.file.split("/").map(encodeURIComponent).join("/");
 }
 
-/* ---------- Audio graph: source -> 10 filters -> analyser -> output ---------- */
+/* ---------- Audio graph: source -> preamp -> 10 filters -> analyser -> output ---------- */
 
 const EQ_BANDS = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const EQ_LABELS = ["31 Hz", "63 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz"];
@@ -290,11 +294,57 @@ const EQ_PRESETS = {
 };
 
 let audioCtx = null;
+let preamp = null;
 let analyser = null;
 let filters = [];
 let eqValues = store.get(KEY.eq, null);
 if (!Array.isArray(eqValues) || eqValues.length !== EQ_BANDS.length || eqValues.some((v) => !Number.isFinite(v)))
   eqValues = EQ_PRESETS.flat.slice();
+
+function makeEqFilters(ctx) {
+  return EQ_BANDS.map((freq, i) => {
+    const f = ctx.createBiquadFilter();
+    f.type = i === 0 ? "lowshelf" : i === EQ_BANDS.length - 1 ? "highshelf" : "peaking";
+    f.frequency.value = freq;
+    f.gain.value = eqValues[i] || 0;
+    f.Q.value = 1;
+    return f;
+  });
+}
+
+// Songs are mastered up to full scale, so any boost would clip. The preamp
+// turns the song down by the highest point of the summed equaliser curve.
+const PROBE_FREQS = Float32Array.from({ length: 240 }, (_, i) => 20 * 1000 ** (i / 239));
+let probe = null;
+function eqBoostDb() {
+  if (!eqValues.some((v) => v > 0)) return 0;
+  try {
+    // A small offline context has the same filters without starting any sound.
+    probe ??= makeEqFilters(new OfflineAudioContext(1, 1, 48000));
+  } catch (_) {
+    return Math.max(...eqValues);
+  }
+  const total = new Float32Array(PROBE_FREQS.length).fill(1);
+  const mag = new Float32Array(PROBE_FREQS.length);
+  const phase = new Float32Array(PROBE_FREQS.length);
+  probe.forEach((f, i) => {
+    f.gain.value = eqValues[i];
+    f.getFrequencyResponse(PROBE_FREQS, mag, phase);
+    for (let k = 0; k < total.length; k++) total[k] *= mag[k];
+  });
+  return Math.max(0, 20 * Math.log10(Math.max(...total)));
+}
+
+function updatePreamp() {
+  const db = eqBoostDb();
+  if (preamp) preamp.gain.setTargetAtTime(10 ** (-db / 20), audioCtx.currentTime, 0.02);
+  const note = $("#eq-note");
+  if (note)
+    note.textContent =
+      db >= 0.1
+        ? `The whole song is turned down by ${db.toFixed(1)} dB, so the boosted parts do not distort.`
+        : "Nothing is boosted, so the volume stays as it is.";
+}
 
 // Built on first play: browsers only allow an AudioContext after a gesture.
 function ensureAudioGraph() {
@@ -304,16 +354,12 @@ function ensureAudioGraph() {
     audioCtx = new AC();
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
-    filters = EQ_BANDS.map((freq, i) => {
-      const f = audioCtx.createBiquadFilter();
-      f.type = i === 0 ? "lowshelf" : i === EQ_BANDS.length - 1 ? "highshelf" : "peaking";
-      f.frequency.value = freq;
-      f.gain.value = eqValues[i] || 0;
-      f.Q.value = 1;
-      return f;
-    });
+    filters = makeEqFilters(audioCtx);
+    preamp = audioCtx.createGain();
+    preamp.gain.value = 10 ** (-eqBoostDb() / 20);
     const source = audioCtx.createMediaElementSource(audio);
-    let node = source;
+    source.connect(preamp);
+    let node = preamp;
     for (const f of filters) {
       node.connect(f);
       node = f;
@@ -323,6 +369,7 @@ function ensureAudioGraph() {
   } catch (err) {
     console.warn("[music] Web Audio unavailable; playing without equaliser and spectrum.", err);
     audioCtx = null;
+    preamp = null;
     analyser = null;
   }
   return audioCtx;
@@ -355,11 +402,13 @@ function startContext(tracks, index, title = app.view.title) {
   c.title = app.query.trim() && title === app.view.title ? `search results for "${app.query.trim()}"` : title;
   c.order = buildOrder(tracks.length, index);
   c.pos = prefs.shuffle ? 0 : index;
+  app.dir = 1;
   playTrack(c.tracks[c.order[c.pos]]);
 }
 
 function advance(dir, auto = false) {
   const c = app.ctx;
+  app.dir = dir;
   if (dir > 0 && app.next.length) {
     const t = app.next.shift();
     refreshQueueUi();
@@ -401,9 +450,9 @@ async function playTrack(track, { startAt = 0, autoplay = true } = {}) {
   app.current = track;
   app.countedId = null;
   app.listenedSince = 0;
-  updateNowPlaying();
+  updateNowPlaying(true);
   markActive();
-  if (app.view.kind === "queue") renderList();
+  if (app.view.kind === "queue") renderList("flip");
 
   audio.src = trackSrc(track);
   app.loadedId = track.id;
@@ -417,7 +466,9 @@ async function playTrack(track, { startAt = 0, autoplay = true } = {}) {
       { once: true },
     );
   audio.load();
+  const shownPct = parseFloat(els.fill.style.width) || 0;
   setProgressUi(startAt, NaN);
+  stopFill = tween(shownPct, 0, (v) => (els.fill.style.width = `${v}%`), { duration: 260 });
   if (!autoplay) return;
   try {
     await resumeAudio();
@@ -496,7 +547,7 @@ function setShuffle(on) {
   }
   savePrefs();
   updateModesUi();
-  if (app.view.kind === "queue") renderList();
+  if (app.view.kind === "queue") renderList("flip");
 }
 
 function cycleRepeat() {
@@ -572,12 +623,17 @@ function saveResume(force = false) {
 
 /* ---------- Player bar UI ---------- */
 
-function updateNowPlaying() {
+function updateNowPlaying(changed = false) {
   const t = app.current;
   els.title.textContent = t ? t.name : "No track selected";
   els.artist.textContent = t ? (t.folder && t.folder !== t.artist ? `${t.artist} · ${t.folder}` : t.artist) : "Select a song to play";
   els.artist.title = els.artist.textContent;
-  els.title.title = t ? t.name : "";
+  els.title.title = t ? `${t.name}. Press to show it in the list.` : "";
+  els.title.disabled = !t;
+  if (changed) {
+    enter([els.title, els.artist], { x: 28 * app.dir, y: 0, stagger: 40 });
+    enter(els.art, { y: 0, scale: 0.6 });
+  }
   document.title = t ? `${t.name} | Music player` : "Music player | Shuvam Banerji Seal";
   updateFavUi();
   updateMediaSession();
@@ -594,7 +650,10 @@ function setPlayingUi(playing) {
   if (playing) startVisualizer();
 }
 
+let stopFill = null;
 function setProgressUi(current, duration) {
+  stopFill?.();
+  stopFill = null;
   const has = Number.isFinite(duration) && duration > 0;
   els.cur.textContent = fmtTime(current);
   els.tot.textContent = has ? fmtTime(duration) : "0:00";
@@ -824,7 +883,7 @@ function toggleFavorite(track) {
   store.set(KEY.fav, app.favRaw);
   updateFavUi();
   updateCounts();
-  if (app.view.kind === "favorites") renderList();
+  if (app.view.kind === "favorites") renderList("flip");
   else
     $$(`.song-card[data-id="${CSS.escape(track.id)}"] [data-act="fav"]`).forEach((b) => {
       const on = favSet.has(track.id);
@@ -922,10 +981,22 @@ function setView(kind, key = "") {
   app.view = { kind, key, title: viewTitle(kind, key), tracks: [] };
   app.query = "";
   els.search.value = "";
-  renderList();
+  renderList("enter");
   syncNavState();
   closeSidebar();
   els.main.scrollTop = 0;
+}
+
+// Bring the playing song into view, in this list or else in the whole library.
+function showCurrent() {
+  if (!app.current) return;
+  const find = () => $(".song-card.playing", els.grid);
+  if (!find()) setView(app.byId.has(app.current.id) ? "all" : "queue");
+  const row = find();
+  if (!row) return;
+  row.scrollIntoView({ block: "center" });
+  $(".song-index", row).focus({ preventScroll: true });
+  flash(row, { duration: 1400 });
 }
 
 function baseTracks() {
@@ -963,7 +1034,8 @@ function rowHtml(t, i, q) {
   const label = esc(t.name);
   let actions;
   if (q === "next") {
-    actions = `<button type="button" class="row-btn" data-act="qremove" aria-label="Remove from queue: ${label}" title="Remove from queue">${icon("x")}</button>`;
+    actions = `<button type="button" class="row-btn" data-act="qup" aria-label="Move up in the queue: ${label}" title="Move up" ${i ? "" : "disabled"}>${icon("arrow-up")}</button>
+      <button type="button" class="row-btn" data-act="qremove" aria-label="Remove from queue: ${label}" title="Remove from queue">${icon("x")}</button>`;
   } else {
     actions = `
       <button type="button" class="row-btn" data-act="fav" aria-pressed="${fav}" aria-label="${fav ? "Remove from" : "Add to"} favorites: ${label}" title="Favorite">${icon("heart")}</button>
@@ -999,7 +1071,28 @@ function emptyHtml() {
   return `<div class="empty-state"><p>${msg || "No songs here."}</p></div>`;
 }
 
-function renderList() {
+// Write the rows. "flip": songs travel to their new place (sorting, queue
+// changes); "enter": another list arrives; nothing while someone types.
+function paintGrid(html, motion) {
+  const rows = () => $$(".song-card", els.grid);
+  const draw = () => {
+    els.grid.innerHTML = html;
+    const seen = new Map(); // a song can be queued more than once
+    for (const row of rows()) {
+      const n = (seen.get(row.dataset.id) || 0) + 1;
+      seen.set(row.dataset.id, n);
+      row.dataset.k = `${row.dataset.id}#${n}`;
+    }
+    markActive();
+  };
+  if (motion === "flip") flip(rows, draw, { key: (row) => row.dataset.k });
+  else {
+    draw();
+    if (motion === "enter") enter(rows().slice(0, 14), { y: 10, stagger: 20 });
+  }
+}
+
+function renderList(motion) {
   const grid = els.grid;
   const v = app.view;
   const queue = v.kind === "queue";
@@ -1009,7 +1102,7 @@ function renderList() {
   els.clearQueue.hidden = !queue || (!app.next.length && !upcoming().length);
 
   if (queue) {
-    renderQueue();
+    renderQueue(motion);
     return;
   }
 
@@ -1021,7 +1114,7 @@ function renderList() {
   }
   tracks = sortTracks(tracks);
   v.tracks = tracks;
-  grid.innerHTML = tracks.length ? tracks.map((t, i) => rowHtml(t, i)).join("") : emptyHtml();
+  paintGrid(tracks.length ? tracks.map((t, i) => rowHtml(t, i)).join("") : emptyHtml(), motion);
   els.sectionTitle.textContent = v.title;
   els.playAll.disabled = els.shuffleAll.disabled = !tracks.length;
   els.note.textContent = q
@@ -1029,7 +1122,6 @@ function renderList() {
     : tracks.length
       ? `${tracks.length.toLocaleString()} ${tracks.length === 1 ? "song" : "songs"}`
       : "";
-  markActive();
 }
 
 const upcoming = () => {
@@ -1037,7 +1129,7 @@ const upcoming = () => {
   return c.pos >= 0 ? c.order.slice(c.pos + 1).map((i) => c.tracks[i]) : [];
 };
 
-function renderQueue() {
+function renderQueue(motion) {
   const parts = [];
   const group = (title, label, rows) =>
     `<section class="queue-group" aria-label="${esc(label)}"><h3 class="queue-head">${esc(title)}</h3><div role="list">${rows}</div></section>`;
@@ -1056,13 +1148,15 @@ function renderQueue() {
       ),
     );
   }
-  els.grid.innerHTML = parts.length
-    ? parts.join("")
-    : `<div class="empty-state"><p>Nothing is queued. Use the list button on a song to play it next.</p></div>`;
+  paintGrid(
+    parts.length
+      ? parts.join("")
+      : `<div class="empty-state"><p>Nothing is queued. Use the list button on a song to play it next.</p></div>`,
+    motion,
+  );
   els.sectionTitle.textContent = "Queue";
   els.note.textContent = "";
   els.clearQueue.hidden = !app.next.length;
-  markActive();
 }
 
 function markActive() {
@@ -1077,13 +1171,22 @@ function markActive() {
 
 function refreshQueueUi() {
   updateCounts();
-  if (app.view.kind === "queue") renderList();
+  if (app.view.kind === "queue") renderList("flip");
+}
+
+// Queue rows are redrawn on every change: put keyboard focus back.
+function focusQueueRow(i, act) {
+  const rows = $$('.song-card[data-q="next"]', els.grid);
+  const row = rows[Math.min(i, rows.length - 1)];
+  if (!row) return;
+  const btn = $(`[data-act="${act}"]:not(:disabled)`, row) || $('[data-act="qremove"]', row);
+  btn.focus({ preventScroll: true });
 }
 
 function updateCounts() {
   els.countAll.textContent = app.lib.length ? app.lib.length.toLocaleString() : "";
   els.countFav.textContent = favSet.size ? String(favSet.size) : "";
-  els.countQueue.textContent = app.next.length ? String(app.next.length) : "";
+  roll(els.countQueue, app.next.length ? String(app.next.length) : "");
 }
 
 function syncNavState() {
@@ -1239,6 +1342,7 @@ function buildEqUi() {
   els.eqSliders.addEventListener("input", (e) => {
     const input = e.target.closest("input[data-i]");
     if (!input) return;
+    stopGlide?.();
     setEqBand(Number(input.dataset.i), Number(input.value));
     els.eqPreset.value = presetFor(eqValues);
     store.set(KEY.eqPreset, els.eqPreset.value);
@@ -1264,6 +1368,7 @@ function presetFor(values) {
 function setEqBand(i, value) {
   eqValues[i] = value;
   if (filters[i]) filters[i].gain.value = value;
+  updatePreamp();
   paintDb(i, value);
   store.set(KEY.eq, eqValues);
 }
@@ -1277,6 +1382,7 @@ function paintDb(i, value) {
   if (input) input.setAttribute("aria-valuetext", `${value > 0 ? "plus " : value < 0 ? "minus " : ""}${Math.abs(value)} decibels`);
 }
 
+let stopGlide = null;
 function applyPreset(name) {
   let values = EQ_PRESETS[name];
   if (name === "custom") {
@@ -1284,11 +1390,16 @@ function applyPreset(name) {
     values = Array.isArray(saved) && saved.length === EQ_BANDS.length ? saved : EQ_PRESETS.flat;
   }
   if (!values) return;
-  values.forEach((v, i) => {
-    setEqBand(i, v);
-    const input = $(`input[data-i="${i}"]`, els.eqSliders);
-    if (input) input.value = v;
-  });
+  const inputs = values.map((_, i) => $(`input[data-i="${i}"]`, els.eqSliders));
+  const from = eqValues.slice();
+  const to = values.slice();
+  to.forEach((v, i) => setEqBand(i, v)); // the sound changes at once
+  stopGlide?.();
+  stopGlide = tween(0, 1, (k) => {
+    inputs.forEach((input, i) => {
+      if (input) input.value = from[i] + (to[i] - from[i]) * k;
+    });
+  }, { duration: 320 });
   els.eqPreset.value = name;
   store.set(KEY.eqPreset, name);
 }
@@ -1299,6 +1410,7 @@ function syncEqUi() {
     if (input) input.value = v;
     paintDb(i, v);
   });
+  updatePreamp();
   els.eqPreset.value = presetFor(eqValues);
 }
 
@@ -1401,6 +1513,12 @@ function openAddToPlaylist(track) {
   modalManager.open("add-to-playlist-modal");
 }
 
+function queueNext(track) {
+  app.next.push(track);
+  refreshQueueUi();
+  toast(`Playing next: ${track.name}`, "success");
+}
+
 /* ---------- Keyboard shortcuts ---------- */
 
 function wireKeys() {
@@ -1494,20 +1612,26 @@ function wireUi() {
         toggleFavorite(t);
         break;
       case "queue":
-        app.next.push(t);
-        refreshQueueUi();
-        toast(`Playing next: ${t.name}`, "success");
+        queueNext(t);
         break;
       case "playlist":
         openAddToPlaylist(t);
         break;
       case "remove":
         removeFromPlaylist(app.view.key, t.id);
-        renderList();
+        renderList("flip");
         break;
       case "qremove":
         app.next.splice(i, 1);
         refreshQueueUi();
+        focusQueueRow(i, "qremove");
+        break;
+      case "qup":
+        if (i > 0) {
+          app.next.splice(i - 1, 0, ...app.next.splice(i, 1));
+          refreshQueueUi();
+          focusQueueRow(i - 1, "qup");
+        }
         break;
       default: {
         // play
@@ -1517,11 +1641,13 @@ function wireUi() {
           else if (q === "next") {
             const [picked] = app.next.splice(i, 1);
             app.auto = false;
+            app.dir = 1;
             playTrack(picked);
             updateCounts();
           } else if (q === "up") {
             app.ctx.pos += 1 + i;
             app.auto = false;
+            app.dir = 1;
             playTrack(app.ctx.tracks[app.ctx.order[app.ctx.pos]]);
           }
         } else if (app.current && t.id === app.current.id && app.loadedId === t.id) togglePlay();
@@ -1589,7 +1715,7 @@ function wireUi() {
   els.sort.addEventListener("change", () => {
     prefs.sort = els.sort.value;
     savePrefs();
-    renderList();
+    renderList("flip");
   });
 
   // Section actions
@@ -1605,11 +1731,11 @@ function wireUi() {
   els.clearQueue.addEventListener("click", () => {
     app.next = [];
     refreshQueueUi();
-    renderList();
   });
 
   // Player bar
   els.playBtn.addEventListener("click", () => togglePlay());
+  els.title.addEventListener("click", showCurrent);
   $("#next-btn").addEventListener("click", () => advance(1));
   $("#prev-btn").addEventListener("click", previous);
   els.shuffle.addEventListener("click", () => setShuffle(!prefs.shuffle));
@@ -1665,6 +1791,10 @@ function wireUi() {
     toast(added ? `Added to the playlist` : "Already in that playlist", added ? "success" : "");
     modalManager.close("add-to-playlist-modal");
   });
+  $("#play-next-btn").addEventListener("click", () => {
+    modalManager.close("add-to-playlist-modal");
+    if (trackToAdd) queueNext(trackToAdd);
+  });
   $("#quick-playlist-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const input = $("#quick-playlist-name");
@@ -1695,7 +1825,7 @@ function greet() {
 function afterLibrary() {
   const shows = new Set(app.lib.map((t) => t.folder)).size;
   els.summary.textContent = app.lib.length
-    ? `${app.lib.length.toLocaleString()} songs from ${shows.toLocaleString()} shows. Press ? for keyboard shortcuts.`
+    ? `${app.lib.length.toLocaleString()} songs from ${shows.toLocaleString()} shows.${matchMedia("(pointer: coarse)").matches ? "" : " Press ? for keyboard shortcuts."}`
     : "";
   renderFolders();
   renderSidebarPlaylists();
@@ -1740,6 +1870,7 @@ function init() {
     countQueue: $("#count-queue"),
     title: $("#current-track-title"),
     artist: $("#current-track-artist"),
+    art: $(".now-playing-art"),
     fav: $("#favorite-btn"),
     shuffle: $("#shuffle-btn"),
     repeat: $("#repeat-btn"),

@@ -351,7 +351,6 @@
                   <div
                     class="markers-layer"
                     id="markers-layer"
-                    aria-hidden="true"
                   ></div>
                 </div>
               </div>
@@ -373,6 +372,17 @@
                   <button class="ghost-btn" id="empty-add-btn" type="button">
                     <i data-lucide="plus"></i> Add empty track
                   </button>
+                </div>
+                <div class="restore-box" id="restore-box" hidden>
+                  <p id="restore-text"></p>
+                  <div class="lanes-empty-actions">
+                    <button class="ghost-btn" id="restore-btn" type="button">
+                      <i data-lucide="folder-open"></i> Open last project
+                    </button>
+                    <button class="ghost-btn" id="restore-discard-btn" type="button">
+                      Delete it
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -487,11 +497,35 @@
                 </button>
                 <button
                   class="toolbar-btn"
+                  id="mark-in-btn"
+                  title="Start the selection at the playhead ([)"
+                  aria-label="Start the selection at the playhead"
+                >
+                  <i data-lucide="arrow-right-from-line"></i>
+                </button>
+                <button
+                  class="toolbar-btn"
+                  id="mark-out-btn"
+                  title="End the selection at the playhead (])"
+                  aria-label="End the selection at the playhead"
+                >
+                  <i data-lucide="arrow-left-from-line"></i>
+                </button>
+                <button
+                  class="toolbar-btn"
                   id="trim-btn"
                   title="Trim to Selection"
                   aria-label="Trim to selection"
                 >
                   <i data-lucide="crop"></i>
+                </button>
+                <button
+                  class="toolbar-btn"
+                  id="silence-btn"
+                  title="Silence the selection, keep the timing (Shift+Del)"
+                  aria-label="Silence the selection"
+                >
+                  <i data-lucide="eraser"></i>
                 </button>
                 <button
                   class="toolbar-btn"
@@ -527,6 +561,14 @@
                   aria-label="Add marker"
                 >
                   <i data-lucide="bookmark"></i>
+                </button>
+                <button
+                  class="toolbar-btn"
+                  id="align-btn"
+                  title="Move the selected track so its sound starts at the playhead (P)"
+                  aria-label="Start the selected track at the playhead"
+                >
+                  <i data-lucide="align-start-vertical"></i>
                 </button>
               </div>
               <span class="toolbar-sep" aria-hidden="true"></span>
@@ -1182,6 +1224,8 @@
             <span id="status-tracks">0 tracks</span>
             <span class="status-sep">·</span>
             <span id="status-duration">00:00.0</span>
+            <span class="status-sep">·</span>
+            <span id="status-saved">new project</span>
           </div>
         </div>
       </div>
@@ -1252,6 +1296,7 @@
               <dt><kbd>Ctrl</kbd> <kbd>A</kbd></dt><dd>Select the whole project</dd>
               <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Set selection start or end at the playhead</dd>
               <dt><kbd>Del</kbd></dt><dd>Delete the selection</dd>
+              <dt><kbd>Shift</kbd> <kbd>Del</kbd></dt><dd>Silence the selection, keep the timing</dd>
               <dt><kbd>D</kbd></dt><dd>Duplicate the selected track</dd>
               <dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Export</dd>
             </dl>
@@ -1264,6 +1309,8 @@
               <dt><kbd>S</kbd></dt><dd>Snap to the beat grid</dd>
               <dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Select a track (focus its header)</dd>
               <dt><kbd>Alt</kbd> <kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>Move the track up or down</dd>
+              <dt><kbd>P</kbd></dt><dd>Start the selected track at the playhead</dd>
+              <dt><kbd>Alt</kbd> drag, or <kbd>Alt</kbd> <kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Move a track earlier or later</dd>
               <dt><kbd>Enter</kbd></dt><dd>Rename the focused track</dd>
               <dt><kbd>?</kbd></dt><dd>This list</dd>
             </dl>
